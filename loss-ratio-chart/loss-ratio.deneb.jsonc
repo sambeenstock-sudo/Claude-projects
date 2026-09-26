@@ -5,6 +5,12 @@
     "subtitle": "Incurred vs expected loss ratio by year (left axis), with large-loss share and earned premium (right axis)"
   },
   "data": {"name": "dataset"},
+  "transform": [
+    {
+      "calculate": "format((datum['Incurred Loss Ratio'] - datum['Calendar Year ELR']) * 100, '+.1f') + ' pts'",
+      "as": "vs Expected"
+    }
+  ],
 
   // Shared x and tooltip - inherited by every layer below
   "encoding": {
@@ -18,12 +24,20 @@
       {"field": "Calendar Year", "type": "ordinal", "title": "Year"},
       {"field": "Incurred Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Incurred LR"},
       {"field": "Calendar Year ELR", "type": "quantitative", "format": ".1%", "title": "Expected LR"},
+      {"field": "vs Expected", "type": "nominal", "title": "Incurred vs expected"},
       {"field": "Incurred Large Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Large loss LR"},
       {"field": "Sum of Earned Premium", "type": "quantitative", "format": "$,.0f", "title": "Earned premium"}
     ]
   },
 
   "layer": [
+    {
+      // Hover band - soft column highlight behind the hovered year
+      "mark": {"type": "bar", "y": 0, "y2": "height", "color": "#3d3d3a", "cornerRadius": 6},
+      "encoding": {
+        "opacity": {"condition": {"param": "hover", "empty": false, "value": 0.06}, "value": 0}
+      }
+    },
     {
       // Earned premium soft fill - sits behind the bars (right axis drawn by the line layer)
       "mark": {
@@ -45,8 +59,69 @@
           "type": "quantitative",
           "scale": {"nice": 4},
           "axis": {"format": ".0%", "title": null, "tickCount": 5, "grid": true}
+        }
+      },
+      "layer": [
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "color": {"datum": "Incurred loss ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Gradient sheen - lightens the top of each incurred bar
+          "mark": {
+            "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4,
+            "color": {
+              "gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
+              "stops": [{"offset": 0, "color": "rgba(255,255,255,0.28)"}, {"offset": 0.65, "color": "rgba(255,255,255,0)"}]
+            }
+          },
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Large Loss Ratio"},
+            "color": {"datum": "Large loss portion"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          "mark": {
+            "type": "tick",
+            "thickness": 3,
+            "cornerRadius": 1.5,
+            "size": {"expr": "bandwidth('x') * 1.25"}
+          },
+          "encoding": {
+            "y": {"field": "Calendar Year ELR"},
+            "color": {"datum": "Expected loss ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        }
+      ]
+    },
+    {
+      // Earned premium line - right axis, drawn on top of the bars
+      "mark": {
+        "type": "line",
+        "interpolate": "monotone",
+        "strokeWidth": 2
+      },
+      "encoding": {
+        "y": {
+          "field": "Sum of Earned Premium",
+          "type": "quantitative",
+          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": null}
         },
         "color": {
+          "datum": "Earned premium",
           "type": "nominal",
           "scale": {
             "domain": ["Incurred loss ratio", "Large loss portion", "Expected loss ratio", "Earned premium"],
@@ -64,60 +139,32 @@
             }
           }
         }
-      },
-      "layer": [
-        {
-          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
-          "encoding": {
-            "y": {"field": "Incurred Loss Ratio"},
-            "color": {"datum": "Incurred loss ratio"}
-          }
-        },
-        {
-          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
-          "encoding": {
-            "y": {"field": "Incurred Large Loss Ratio"},
-            "color": {"datum": "Large loss portion"}
-          }
-        },
-        {
-          "mark": {
-            "type": "tick",
-            "thickness": 3,
-            "opacity": 1,
-            "cornerRadius": 1.5,
-            "size": {"expr": "bandwidth('x') * 1.25"}
-          },
-          "encoding": {
-            "y": {"field": "Calendar Year ELR"},
-            "color": {"datum": "Expected loss ratio"}
-          }
-        }
-      ]
+      }
     },
     {
-      // Earned premium line - right axis, drawn on top of the bars
-      "mark": {
-        "type": "line",
-        "interpolate": "monotone",
-        "strokeWidth": 2,
-        "point": {"filled": true, "size": 55, "stroke": "#ffffff", "strokeWidth": 1.5}
-      },
+      // Earned premium points - same scale as the line, fade with hover
+      "mark": {"type": "point", "filled": true, "size": 55, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1},
       "encoding": {
-        "y": {
-          "field": "Sum of Earned Premium",
-          "type": "quantitative",
-          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": null}
-        },
-        "color": {"datum": "Earned premium"}
+        "y": {"field": "Sum of Earned Premium", "type": "quantitative", "axis": null},
+        "color": {"value": "#3d3d3a"},
+        "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
       }
+    },
+    {
+      // Hover catcher - invisible full-height column per year; owns the hover
+      // selection and shows the tooltip anywhere in the column
+      "params": [{
+        "name": "hover",
+        "select": {"type": "point", "fields": ["Calendar Year"], "on": "mouseover", "clear": "mouseout"}
+      }],
+      "mark": {"type": "bar", "y": 0, "y2": "height", "fill": "transparent", "cursor": "pointer"}
     }
   ],
   "resolve": {"scale": {"y": "independent"}, "axis": {"y": "independent"}},
 
   "config": {
     "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
-    "background": "#ffffff",
+    "background": "transparent",
     "padding": {"left": 8, "right": 16, "top": 8, "bottom": 8},
     "view": {"stroke": null},
     "title": {

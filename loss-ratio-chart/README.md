@@ -2,7 +2,7 @@
 
 - `loss-ratio.deneb.jsonc` – redesigned spec. Paste into a Power BI Deneb visual (Vega-Lite provider).
 - `original.deneb.json` – the previous spec, kept for reference.
-- `before.png` / `after.png` – both specs rendered with the same sample data.
+- `before.png` / `after.png` / `after-hover.png` – previous and current version rendered with the same sample data (hover shows the focus effect and tooltip).
 
 Required dataset fields (names unchanged from the original):
 `Calendar Year`, `Incurred Loss Ratio`, `Calendar Year ELR`,
@@ -20,3 +20,13 @@ Required dataset fields (names unchanged from the original):
 | Legend names that didn't match the plotted layers | One colour scale driven by `datum` so every legend entry matches a mark |
 | `x` and tooltips repeated per layer | Declared once on the parent and inherited |
 | Styling scattered through layers | Single `config` block (fonts, grid, axes, legend, palette) |
+
+## Interaction and polish
+
+- **Hover focus** – an invisible full-height column per year owns a `hover` point
+  selection; the hovered year gets a soft background band and every other year
+  fades to 30%. The tooltip appears anywhere in the column.
+- **Bar sheen** – a white-to-transparent gradient overlay lightens the top of each
+  incurred bar.
+- **Tooltip** – adds `Incurred vs expected` in percentage points.
+- **Transparent background** – the chart sits on the Power BI visual/card background.
