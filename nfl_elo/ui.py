@@ -1,0 +1,175 @@
+"""Shared Streamlit helpers: cached data/model loaders, sidebar controls, chart styling."""
+from __future__ import annotations
+
+import dataclasses
+from datetime import date
+
+import pandas as pd
+import streamlit as st
+
+from .config import ModelConfig
+from .data import espn, nflverse
+from .model.injuries import apply_overrides, key_players, load_overrides
+from .model.predict import build_model, compare_to_vegas, current_week, predict_games, vegas_lines
+
+# Reference palette (dataviz skill): categorical slots 1-2 and a blue/red diverging pair.
+MODEL_COLOR = "#2a78d6"
+VEGAS_COLOR = "#eb6834"
+POS_COLOR = "#2a78d6"
+NEG_COLOR = "#e34948"
+TEAM_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
+
+
+# --------------------------------------------------------------------------- data
+@st.cache_data(ttl=3600, show_spinner="Loading nflverse schedules…")
+def get_schedule() -> pd.DataFrame:
+    return nflverse.load_schedules()
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner="Loading QB game logs…")
+def get_qb_games(last_season: int) -> pd.DataFrame:
+    return nflverse.load_qb_games(list(range(1999, last_season + 1)))
+
+
+@st.cache_resource(show_spinner="Running Elo model over every game since 1999…", max_entries=8)
+def get_model(cfg_key: tuple, _cfg: ModelConfig):
+    sched = get_schedule()
+    return build_model(_cfg, sched, get_qb_games(int(sched["season"].max())))
+
+
+@st.cache_data(ttl=1800, show_spinner="Fetching ESPN lines…")
+def get_espn_lines(season: int, week: int, seasontype: int) -> tuple[pd.DataFrame | None, str | None]:
+    try:
+        return espn.fetch_week_lines(season, week, seasontype), None
+    except Exception as e:  # network blocked, endpoint changed, ...
+        return None, f"{type(e).__name__}: {e}"
+
+
+@st.cache_data(ttl=1800, show_spinner="Fetching injury reports…")
+def get_auto_injuries(season: int) -> tuple[pd.DataFrame, str]:
+    """ESPN injuries, falling back to the latest official report on nflverse."""
+    try:
+        df = espn.fetch_injuries()
+        if not df.empty:
+            return df, "ESPN"
+    except Exception:
+        pass
+    rep = nflverse.load_injury_reports(season)
+    rep = rep[rep["week"] == rep["week"].max()]
+    df = pd.DataFrame({
+        "team": rep["team"], "player": rep["full_name"], "position": rep["position"],
+        "status": rep["report_status"], "detail": rep["report_primary_injury"],
+        "source": "NFL report",
+    }).dropna(subset=["status"])
+    return df.reset_index(drop=True), f"nflverse official report (week {int(rep['week'].max())})"
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner="Loading snap counts…")
+def get_snaps(season: int) -> pd.DataFrame:
+    return nflverse.load_snap_counts([season - 1, season])
+
+
+def get_injuries(season: int) -> tuple[pd.DataFrame, str]:
+    auto, src = get_auto_injuries(season)
+    return apply_overrides(auto, load_overrides()), src
+
+
+def get_keys(season: int, week: int) -> pd.DataFrame:
+    try:
+        return key_players(get_snaps(season), season, before_week=week)
+    except Exception:
+        return pd.DataFrame(columns=["team", "player", "position", "share", "games", "name_key"])
+
+
+# ----------------------------------------------------------------------- controls
+TUNABLES = [
+    # (field, label, min, max, step, help)
+    ("k", "K-factor (in-season)", 5.0, 60.0, 1.0, "How fast ratings react to each result."),
+    ("prior_games", "Prior strength (games)", 0.0, 16.0, 0.5,
+     "Weight on the preseason prior = this / (this + games played)."),
+    ("regress_to_mean", "Offseason regression", 0.0, 1.0, 0.05,
+     "Share of last season's rating pulled back to the league mean."),
+    ("record_weight", "Weight of last season's record", 0.0, 1.0, 0.05,
+     "How much of the preseason prior comes from last season's (regressed) win %."),
+    ("hfa", "Home-field advantage (Elo)", 0.0, 100.0, 1.0, "25 Elo ≈ 1 point."),
+    ("travel_per_1000mi", "Travel penalty per 1000 mi", 0.0, 20.0, 0.5, None),
+    ("bye_bonus", "Off-bye bonus", 0.0, 60.0, 1.0, None),
+    ("short_week_penalty", "Short-week penalty", 0.0, 40.0, 1.0, None),
+    ("rest_per_day", "Rest advantage per day", 0.0, 10.0, 0.5, "Capped at 3 days."),
+    ("qb_scale", "QB value scale", 0.0, 40.0, 1.0,
+     "Elo per EPA/game difference between today's starter and the team's usual QB."),
+    ("injury_scale", "Non-QB injury scale", 0.0, 3.0, 0.1, "Multiplier on position-based penalties."),
+    ("qb_injury_min_penalty", "Min. penalty: starting QB out", 0.0, 150.0, 5.0, None),
+]
+
+
+def sidebar_config() -> ModelConfig:
+    default = ModelConfig()
+    if "cfg" not in st.session_state:
+        st.session_state.cfg = default
+    cfg: ModelConfig = st.session_state.cfg
+    with st.sidebar.expander("Model settings", expanded=False):
+        vals = {}
+        for f, label, lo, hi, step, help_ in TUNABLES:
+            vals[f] = st.slider(label, lo, hi, float(getattr(cfg, f)), step, help=help_, key=f"cfg_{f}")
+        if st.button("Reset to defaults"):
+            for f, *_ in TUNABLES:
+                st.session_state.pop(f"cfg_{f}", None)
+            st.session_state.cfg = default
+            st.rerun()
+    cfg = dataclasses.replace(cfg, **vals)
+    st.session_state.cfg = cfg
+    return cfg
+
+
+def season_week_picker(sched: pd.DataFrame) -> tuple[int, int]:
+    seasons = sorted(sched["season"].unique(), reverse=True)
+    today = pd.Timestamp(date.today())
+    live = sched[sched["gameday"] >= today - pd.Timedelta(days=200)]
+    default_season = int(live["season"].min()) if not live.empty else int(seasons[0])
+    season = st.sidebar.selectbox("Season", seasons, index=seasons.index(default_season))
+    weeks = sorted(sched.loc[sched["season"] == season, "week"].unique())
+    cw = current_week(sched, season)
+    week = st.sidebar.selectbox("Week", weeks, index=weeks.index(cw) if cw in weeks else len(weeks) - 1,
+                                format_func=lambda w: f"Week {w}" + (" (current)" if w == cw else ""))
+    return int(season), int(week)
+
+
+# ------------------------------------------------------------------ predictions
+def week_table(cfg: ModelConfig, season: int, week: int, use_injuries: bool = True) -> tuple[pd.DataFrame, dict]:
+    """Predictions + Vegas comparison for a week, plus provenance info."""
+    sched = get_schedule()
+    model = get_model(cfg.key(), cfg)
+    games = sched[(sched["season"] == season) & (sched["week"] == week)]
+    info = {}
+    injuries = keys = None
+    if use_injuries and (~games["completed"]).any():
+        injuries, info["injury_source"] = get_injuries(season)
+        keys = get_keys(season, week)
+    preds = predict_games(model, games, injuries, keys)
+    seasontype = 2 if (games["game_type"] == "REG").all() else 3
+    espn_week = week if seasontype == 2 else {19: 1, 20: 2, 21: 3, 22: 5}.get(week, week - 18)
+    espn_df, err = get_espn_lines(season, espn_week, seasontype) if (~games["completed"]).any() else (None, None)
+    info["espn_error"] = err
+    lines = vegas_lines(games, espn_df)
+    return compare_to_vegas(preds, lines, cfg), info
+
+
+def pct(x) -> str:
+    return "–" if pd.isna(x) else f"{x:.0%}"
+
+
+def signed(x, digits: int = 1) -> str:
+    return "–" if pd.isna(x) else f"{x:+.{digits}f}"
+
+
+def style_fig(fig, height: int = 380):
+    fig.update_layout(
+        template="plotly_white", height=height, margin=dict(l=10, r=10, t=30, b=10),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        hoverlabel=dict(font_size=13),
+    )
+    fig.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(128,128,128,0.4)")
+    fig.update_yaxes(gridcolor="rgba(128,128,128,0.15)", zeroline=False)
+    return fig

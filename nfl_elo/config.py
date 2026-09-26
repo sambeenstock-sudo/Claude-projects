@@ -1,0 +1,95 @@
+"""All tunable model constants in one place.
+
+Every value is in Elo points unless noted. 25 Elo points ~= 1 point of spread.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+
+ELO_PER_POINT = 25.0
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    # --- core Elo -----------------------------------------------------------
+    mean_elo: float = 1505.0
+    k: float = 26.0                    # K for the in-season "form" rating
+    use_mov: bool = True               # margin-of-victory multiplier (538 style)
+
+    # --- preseason prior ----------------------------------------------------
+    regress_to_mean: float = 0.45        # share of last season's final rating pulled to the mean
+    record_weight: float = 0.15        # how much of the prior comes from last season's win %
+    record_regress_games: float = 8.0  # pseudo-games of .500 added to last season's record
+
+    # --- prior vs. this season ---------------------------------------------
+    # weight on the preseason prior = prior_games / (prior_games + games_played)
+    prior_games: float = 2.0
+
+    # --- home field / travel -----------------------------------------------
+    hfa: float = 48.0
+    travel_per_1000mi: float = 8.0     # extra penalty for the travelling team
+
+    # --- rest ---------------------------------------------------------------
+    bye_bonus: float = 25.0            # coming off a bye (>= 13 days rest)
+    short_week_penalty: float = 10.0   # <= 5 days rest
+    rest_per_day: float = 2.0          # per day of rest advantage (capped at 3 days)
+
+    # --- quarterbacks -------------------------------------------------------
+    qb_scale: float = 12.0             # Elo per QB EPA/game above the team's usual QB
+    qb_ewma_games: float = 20.0        # memory of QB value (games)
+    qb_prior_games: float = 6.0        # shrinkage of a QB with few games toward replacement
+    team_qb_ewma_games: float = 16.0   # memory of the team's "usual" QB value
+
+    # --- injuries -----------------------------------------------------------
+    key_snap_share: float = 0.60       # snap share needed to count as a key player
+    status_out: float = 1.0
+    status_doubtful: float = 0.75
+    status_questionable: float = 0.25
+    injury_scale: float = 1.0          # global multiplier on non-QB injury penalties
+    non_qb_injury_cap: float = 45.0    # max total non-QB injury penalty per team
+    qb_injury_min_penalty: float = 40.0  # floor when the starting QB is out
+
+    position_weights: dict = field(default_factory=lambda: {
+        # offense
+        "T": 6.0, "G": 3.5, "C": 3.5, "OL": 4.0,
+        "WR": 5.0, "TE": 3.5, "RB": 3.0, "FB": 1.0,
+        # defense
+        "DE": 5.5, "EDGE": 5.5, "OLB": 4.0, "DT": 3.5, "NT": 3.0, "DL": 4.0,
+        "LB": 3.0, "ILB": 3.0, "MLB": 3.0,
+        "CB": 5.0, "S": 3.5, "FS": 3.5, "SS": 3.5, "DB": 3.5,
+        # special teams
+        "K": 2.0, "P": 1.0, "LS": 0.5,
+    })
+    unit_caps: dict = field(default_factory=lambda: {
+        "OL": 16.0, "SKILL": 14.0, "FRONT": 16.0, "SECONDARY": 14.0, "ST": 3.0,
+    })
+
+    # --- win prob -> spread -------------------------------------------------
+    spread_sd: float = 13.5            # SD of NFL margin around the spread
+
+    def status_mult(self, status: str | None) -> float:
+        s = (status or "").strip().lower()
+        if s.startswith(("out", "ir", "injured reserve", "pup", "suspended", "nfi")):
+            return self.status_out
+        if s.startswith("doubt"):
+            return self.status_doubtful
+        if s.startswith("quest"):
+            return self.status_questionable
+        return 0.0
+
+    def key(self) -> tuple:
+        """Hashable representation (for caching)."""
+        d = asdict(self)
+        d["position_weights"] = tuple(sorted(d["position_weights"].items()))
+        d["unit_caps"] = tuple(sorted(d["unit_caps"].items()))
+        return tuple(sorted(d.items()))
+
+
+UNIT_OF_POSITION = {
+    "T": "OL", "G": "OL", "C": "OL", "OL": "OL",
+    "WR": "SKILL", "TE": "SKILL", "RB": "SKILL", "FB": "SKILL",
+    "DE": "FRONT", "EDGE": "FRONT", "OLB": "FRONT", "DT": "FRONT", "NT": "FRONT", "DL": "FRONT",
+    "LB": "FRONT", "ILB": "FRONT", "MLB": "FRONT",
+    "CB": "SECONDARY", "S": "SECONDARY", "FS": "SECONDARY", "SS": "SECONDARY", "DB": "SECONDARY",
+    "K": "ST", "P": "ST", "LS": "ST",
+}

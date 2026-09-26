@@ -1,0 +1,65 @@
+import pandas as pd
+import streamlit as st
+
+from nfl_elo import ui
+
+cfg = ui.sidebar_config()
+sched = ui.get_schedule()
+season, week = ui.season_week_picker(sched)
+use_inj = st.sidebar.toggle("Apply injury adjustments", value=True)
+
+st.title(f"🏈 {season} · Week {week} predictions")
+df, info = ui.week_table(cfg, season, week, use_inj)
+if info.get("injury_source"):
+    st.caption(f"Injuries: {info['injury_source']} (plus any manual overrides). "
+               "Completed games show the model's pre-game numbers.")
+
+ADJ_LABELS = {
+    "adj_hfa": "Home field", "adj_travel": "Travel", "adj_rest_bye": "Bye / short week",
+    "adj_rest_days": "Rest-day edge", "adj_qb": "QB change vs. usual starter", "adj_injuries": "Injuries",
+}
+
+for r in df.sort_values(["gameday", "gametime"]).itertuples():
+    fav, fav_p = (r.home_team, r.p_home) if r.p_home >= 0.5 else (r.away_team, 1 - r.p_home)
+    with st.container(border=True):
+        c1, c2, c3, c4 = st.columns([2.2, 1.4, 1.4, 1.4])
+        at = "vs" if r.neutral else "@"
+        c1.markdown(f"### {r.away_team} {at} {r.home_team}")
+        c1.caption(f"{pd.Timestamp(r.gameday):%a %b %d} · {r.gametime} ET"
+                   + (" · neutral site" if r.neutral else "")
+                   + f"  \n{r.away_qb or '?'} vs {r.home_qb or '?'}")
+        c2.metric(f"Model: {fav}", ui.pct(fav_p), help="Model win probability for its favourite")
+        c3.metric("Model spread", f"{fav} {-abs(r.model_margin):.1f}")
+        if pd.notna(r.vegas_p_home):
+            vfav_p = r.vegas_p_home if fav == r.home_team else 1 - r.vegas_p_home
+            c4.metric("Vegas (no-vig)", ui.pct(vfav_p), delta=f"{(fav_p - vfav_p) * 100:+.1f} pts edge",
+                      delta_color="normal")
+        else:
+            c4.metric("Vegas (no-vig)", "–")
+
+        if r.completed:
+            winner = r.home_team if r.home_score > r.away_score else r.away_team
+            ok = "✅" if winner == fav else "❌"
+            st.markdown(f"**Final:** {r.away_team} {int(r.away_score)} – {r.home_team} {int(r.home_score)} {ok}")
+
+        with st.expander("Why? Rating breakdown"):
+            rows = [
+                ("Home rating", r.home_elo, f"prior weight {r.home_prior_w:.0%}"),
+                ("Away rating", -r.away_elo, f"prior weight {r.away_prior_w:.0%}"),
+            ]
+            for col, label in ADJ_LABELS.items():
+                v = getattr(r, col, 0.0) or 0.0
+                if abs(v) >= 0.05:
+                    rows.append((label, v, ""))
+            rows.append(("Net Elo edge (home)", r.elo_diff, f"≈ {r.model_margin:+.1f} pts, home win {r.p_home:.1%}"))
+            bd = pd.DataFrame(rows, columns=["Component", "Elo (home +)", "Note"])
+            st.dataframe(bd, hide_index=True, width="stretch",
+                         column_config={"Elo (home +)": st.column_config.NumberColumn(format="%+.1f")})
+            if getattr(r, "qb_injury_note", None):
+                st.warning(f"QB on injury report: {r.qb_injury_note}")
+            if pd.notna(r.home_spread):
+                vs = r.home_spread
+                st.caption(f"Vegas line ({r.line_source}): {r.home_team} {vs:+.1f}"
+                           + (f", ML {r.home_team} {r.home_ml:+.0f} / {r.away_team} {r.away_ml:+.0f}"
+                              if pd.notna(r.home_ml) else "")
+                           + (f", total {r.total:.1f}" if pd.notna(r.total) else ""))

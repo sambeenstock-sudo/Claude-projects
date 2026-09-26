@@ -1,54 +1,59 @@
 # CLAUDE.md
 
-This file gives AI assistants (and future contributors) guidance for working in this repository.
-
-## Status: empty repository
-
-This repository currently has no commits, source files, or configuration beyond this file. There is
-no existing codebase structure, build system, or convention set to document yet. This file is a
-starter template — replace each placeholder section below as real content is added, rather than
-leaving it as-is once the project has code.
+Guidance for AI assistants and contributors working in this repository.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
-- **Status:** newly initialized, pre-first-commit.
+An NFL game-prediction app built on an Elo model, with a Streamlit UI that compares model
+probabilities to Vegas implied odds. See README.md for the feature list and model description.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
-/
-├── src/          # ...
-├── tests/        # ...
-└── ...
+app.py              Streamlit entrypoint; registers pages with st.navigation
+views/              one module per page (this_week, model_vs_vegas, power_ratings, injuries, backtest, about)
+nfl_elo/
+  config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
+  odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
+  ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling
+  data/
+    cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails)
+    nflverse.py     schedules, QB game EPA, snap counts, injury reports; FRANCHISE + STADIUMS maps
+    espn.py         ESPN scoreboard/odds/injuries with defensive parsers (two odds formats)
+  model/
+    elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
+    adjustments.py  HFA, travel, rest; home-perspective Elo deltas
+    injuries.py     key-player detection from snap share, position-weighted penalties, manual overrides
+    predict.py      build_model, predict_games, vegas_lines, compare_to_vegas
+    backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
+tests/              pytest (pure functions and fixtures; no network)
+data/               cache/ and overrides.json (both gitignored)
 ```
 
 ## Development setup
 
-TODO — document how to get a working environment, e.g.:
-- Language/runtime and version
-- Install command (`npm install`, `pip install -r requirements.txt`, etc.)
-- How to run the project locally
+- Python 3.11+. `pip install -r requirements.txt`
+- Run the app: `streamlit run app.py`
+- The first run needs network access to GitHub (nflverse releases). ESPN access is optional
+  because every ESPN call has an nflverse fallback.
 
 ## Common commands
 
-TODO — fill in once tooling exists:
-- Build: `TODO`
-- Test: `TODO`
-- Lint / format: `TODO`
+- Test: `pytest`
+- Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
 
 ## Conventions
 
-TODO — capture project-specific conventions as they're established:
-- Code style / formatting rules
-- Naming conventions
-- Directory/module organization patterns
-- Commit message or branching conventions
-
-## Notes for AI assistants
-
-- This repo has no established patterns yet — don't assume a framework, language, or structure;
-  confirm with the user or infer from newly added files.
-- Update this file as the codebase takes shape so it stays an accurate, comprehensive reference.
+- All adjustments are **home-perspective Elo points** (positive favors home). Spreads in
+  `home_spread` use betting convention (negative means home favored). nflverse `spread_line` is
+  the opposite sign (positive means home favored), so convert it with care.
+- Team abbreviations follow nflverse (`LA` Rams, `LV`, `LAC`, `WAS`). Normalize anything else
+  through `FRANCHISE` / `espn.norm_abbr`.
+- New tunables go into `ModelConfig` (and into `ui.TUNABLES` if they should be user-facing).
+  Keep them hashable through `ModelConfig.key()`, because the Streamlit model cache is keyed on it.
+- Don't mutate the cached `EloModel` from UI code. `predict_games` deepcopies the model before
+  it rolls into a new season.
+- After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
+  0.628; Vegas is about 0.607).
+- Charts use the reference palette in `ui.py` (blue = model, orange = Vegas) with thin lines and
+  hover tooltips.

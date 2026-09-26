@@ -1,0 +1,82 @@
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from nfl_elo import ui
+
+cfg = ui.sidebar_config()
+sched = ui.get_schedule()
+season, week = ui.season_week_picker(sched)
+threshold = st.sidebar.slider("Flag edges above (win-prob points)", 0.0, 15.0, 4.0, 0.5) / 100
+use_inj = st.sidebar.toggle("Apply injury adjustments", value=True)
+
+st.title(f"💰 Model vs Vegas · {season} Week {week}")
+df, info = ui.week_table(cfg, season, week, use_inj)
+
+sources = df["line_source"].dropna().unique()
+if info.get("espn_error"):
+    st.info("ESPN lines unavailable right now; using the lines published by nflverse. "
+            f"({info['espn_error'][:160]})")
+st.caption("Line source: " + (", ".join(sources) if len(sources) else "none") +
+           ". Vegas probabilities have the vig removed; when no moneyline exists they are "
+           f"derived from the spread (σ = {cfg.spread_sd} pts).")
+
+if df["vegas_p_home"].isna().all():
+    st.warning("No Vegas lines found for this week.")
+    st.stop()
+
+df = df.sort_values("edge", ascending=False)
+df["matchup"] = df["away_team"] + " @ " + df["home_team"]
+
+# --- dumbbell: model vs vegas home-win probability ------------------------------------------
+fig = go.Figure()
+for r in df.itertuples():
+    fig.add_trace(go.Scatter(x=[r.vegas_p_home, r.p_home], y=[r.matchup] * 2, mode="lines",
+                             line=dict(color="rgba(128,128,128,0.45)", width=2),
+                             hoverinfo="skip", showlegend=False))
+fig.add_trace(go.Scatter(
+    x=df["vegas_p_home"], y=df["matchup"], mode="markers", name="Vegas (no-vig)",
+    marker=dict(color=ui.VEGAS_COLOR, size=11, line=dict(color="white", width=2)),
+    hovertemplate="%{y}<br>Vegas home win: %{x:.1%}<extra></extra>"))
+fig.add_trace(go.Scatter(
+    x=df["p_home"], y=df["matchup"], mode="markers", name="Model",
+    marker=dict(color=ui.MODEL_COLOR, size=11, line=dict(color="white", width=2)),
+    hovertemplate="%{y}<br>Model home win: %{x:.1%}<extra></extra>"))
+fig.add_vline(x=0.5, line=dict(color="rgba(128,128,128,0.5)", width=1, dash="dot"))
+fig.update_xaxes(tickformat=".0%", range=[0, 1], title="Home team win probability")
+fig.update_yaxes(autorange="reversed", title=None)
+st.plotly_chart(ui.style_fig(fig, height=max(320, 34 * len(df) + 80)), width="stretch")
+
+# --- table --------------------------------------------------------------------------------
+table = pd.DataFrame({
+    "Game": df["matchup"],
+    "Kickoff": pd.to_datetime(df["gameday"]).dt.strftime("%a %m/%d") + " " + df["gametime"].fillna(""),
+    "Model home %": df["p_home"],
+    "Vegas home %": df["vegas_p_home"],
+    "Model line (home)": -df["model_margin"],
+    "Vegas line (home)": df["home_spread"],
+    "Value side": df["value_side"],
+    "Edge": df["edge"],
+    "EV / $100": df["ev_per_100"],
+    "Kelly": df["kelly"],
+    "Flag": ["🔥" if e >= threshold else "" for e in df["edge"].fillna(0)],
+    "Source": df["line_source"],
+})
+st.dataframe(
+    table, hide_index=True, width="stretch",
+    column_config={
+        "Model home %": st.column_config.NumberColumn(format="percent"),
+        "Vegas home %": st.column_config.NumberColumn(format="percent"),
+        "Edge": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=0.2),
+        "Model line (home)": st.column_config.NumberColumn(format="%+.1f"),
+        "Vegas line (home)": st.column_config.NumberColumn(format="%+.1f"),
+        "EV / $100": st.column_config.NumberColumn(format="$%.2f"),
+        "Kelly": st.column_config.NumberColumn(format="percent", help="Full-Kelly stake; most bettors use ¼ of this."),
+    },
+)
+flagged = table[table["Flag"] != ""]
+if len(flagged):
+    st.success(f"{len(flagged)} game(s) where the model disagrees with Vegas by ≥ {threshold:.0%}: "
+               + ", ".join(f"{g} → {s}" for g, s in zip(flagged["Game"], flagged["Value side"])))
+st.caption("Edge = model win % − Vegas no-vig win % for the side the model likes. EV uses that side's "
+           "moneyline. Vegas lines are very efficient: expect most edges to be model error, not free money.")
