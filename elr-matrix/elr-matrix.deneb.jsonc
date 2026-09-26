@@ -1,0 +1,188 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": {
+    "text": "Expected Loss Ratio Dashboard",
+    "subtitle": "ELR by program and ELR type · click a program to break it down by line of business"
+  },
+  "data": {"name": "dataset"},
+
+  // Pixel width of the label column on the left
+  "params": [{"name": "labelWidth", "value": 230}],
+
+  "width": {"step": 86},
+  "height": {"step": 30},
+
+  "transform": [
+    // One input row per Program x LOB x ELR Type. Fold turns each row into a LOB row,
+    // a Program row and a Section row; the aggregate then de-duplicates them.
+    {"calculate": "null", "as": "_Section"},
+    {"fold": ["ELR", "Program ELR", "_Section"], "as": ["Kind", "Value"]},
+    {"calculate": "datum.Kind === 'ELR' ? 'LOB' : datum.Kind === 'Program ELR' ? 'Program' : 'Section'", "as": "Level"},
+    {"calculate": "datum.Level === 'Section' ? '' : datum.Program", "as": "RowProgram"},
+    {"calculate": "datum.Level === 'LOB' ? datum.LOB : ''", "as": "RowLOB"},
+    {"calculate": "datum.Level === 'Section' ? '' : datum['ELR Type']", "as": "Type"},
+    {
+      "aggregate": [{"op": "max", "field": "Value", "as": "Value"}],
+      "groupby": ["Program Status", "RowProgram", "RowLOB", "Level", "Type"]
+    },
+    {"calculate": "datum['Program Status'] === 'Active'", "as": "IsActive"},
+    {"calculate": "upper(datum['Program Status']) + ' PROGRAMS'", "as": "SectionLabel"},
+
+    // Shade = where a cell sits within its own column (0 = lowest ELR, 1 = highest),
+    // so small catastrophe loads don't wash out the program-year columns
+    {
+      "joinaggregate": [{"op": "min", "field": "Value", "as": "vMin"}, {"op": "max", "field": "Value", "as": "vMax"}],
+      "groupby": ["Type", "Level"]
+    },
+    {"calculate": "datum.vMax > datum.vMin ? (datum.Value - datum.vMin) / (datum.vMax - datum.vMin) : 0.5", "as": "Shade"},
+
+    // Hide LOB rows unless their program has been clicked open
+    {"filter": {"or": [{"not": {"field": "Level", "equal": "LOB"}}, {"param": "expand", "empty": false}]}},
+
+    // Row order: Active before Inactive, then program, then its LOBs
+    {
+      "calculate": "(datum.IsActive ? '0' : '1') + (datum.Level === 'Section' ? '0' : '1' + datum.RowProgram + '\\t' + (datum.Level === 'Program' ? '0' : '1' + datum.RowLOB))",
+      "as": "RowKey"
+    },
+    // First record of each row - used by the per-row layers (labels, dividers, hover)
+    {"window": [{"op": "row_number", "as": "RowRank"}], "groupby": ["RowKey"]}
+  ],
+
+  "encoding": {
+    "y": {"field": "RowKey", "type": "ordinal", "axis": null, "scale": {"paddingInner": 0, "paddingOuter": 0}}
+  },
+
+  "layer": [
+    {
+      // Row hover highlight (behind everything)
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowRank === 1"}],
+      "mark": {"type": "rect", "cornerRadius": 6, "color": "#3d3d3a"},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth"}},
+        "x2": {"value": "width"},
+        "opacity": {"condition": {"param": "rowHover", "empty": false, "value": 0.05}, "value": 0}
+      }
+    },
+    {
+      // Divider above each program and section
+      "transform": [{"filter": "datum.Level !== 'LOB' && datum.RowRank === 1"}],
+      "mark": {"type": "rule", "color": "#e8e7e3", "strokeWidth": 1},
+      "encoding": {
+        "y": {"field": "RowKey", "type": "ordinal", "bandPosition": 0},
+        "x": {"value": {"expr": "-labelWidth"}},
+        "x2": {"value": "width"}
+      }
+    },
+
+    {
+      // Section headers - ACTIVE / INACTIVE
+      "transform": [{"filter": "datum.Level === 'Section' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "bottom", "dy": 10, "fontSize": 10.5, "fontWeight": 700, "color": "#8a8984"},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 4"}},
+        "text": {"field": "SectionLabel"}
+      }
+    },
+    {
+      // Expand / collapse chevron
+      "transform": [{"filter": "datum.Level === 'Program' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11, "color": "#8a8984"},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 4"}},
+        "text": {"condition": {"param": "expand", "empty": false, "value": "▾"}, "value": "▸"}
+      }
+    },
+    {
+      // Program names
+      "transform": [{"filter": "datum.Level === 'Program' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 12.5, "fontWeight": 600, "limit": {"expr": "labelWidth - 30"}},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 20"}},
+        "text": {"field": "RowProgram"},
+        "color": {"condition": {"test": "datum.IsActive", "value": "#0b0b0b"}, "value": "#8a8984"}
+      }
+    },
+    {
+      // LOB names (indented)
+      "transform": [{"filter": "datum.Level === 'LOB' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11.5, "color": "#52514e", "limit": {"expr": "labelWidth - 44"}},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 36"}},
+        "text": {"field": "RowLOB"}
+      }
+    },
+
+    {
+      // ELR cells - rounded tiles shaded by value
+      "transform": [{"filter": "datum.Level !== 'Section' && isValid(datum.Value)"}],
+      "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.88}, "height": {"band": 0.74}},
+      "encoding": {
+        "x": {
+          "field": "Type",
+          "type": "nominal",
+          "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "Catastrophe"],
+          "title": null,
+          "axis": {
+            "orient": "top",
+            "labelExpr": "datum.value === 'Prospective Rate Change' ? ['Prospective', 'rate change'] : ['', datum.value]",
+            "labelFontWeight": 600, "labelColor": "#52514e", "labelFontSize": 11,
+            "labelPadding": 23, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 13, "domain": false, "ticks": false, "grid": false
+          },
+          "scale": {"paddingInner": 0, "paddingOuter": 0}
+        },
+        "color": {
+          "field": "Shade",
+          "type": "quantitative",
+          "scale": {"domain": [0, 1], "range": ["#f3f7fd", "#86b6ef"]},
+          "legend": null
+        },
+        "opacity": {"condition": {"test": "datum.IsActive", "value": 1}, "value": 0.55}
+      }
+    },
+    {
+      // Cell values - bold on program rows, regular on LOB rows
+      "transform": [{"filter": "datum.Level === 'Program' && isValid(datum.Value)"}],
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5, "fontWeight": 600},
+      "encoding": {
+        "x": {"field": "Type", "type": "nominal", "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "Catastrophe"]},
+        "text": {"field": "Value", "type": "quantitative", "format": ".1%"},
+        "color": {"condition": {"test": "datum.IsActive", "value": "#0b0b0b"}, "value": "#8a8984"}
+      }
+    },
+    {
+      "transform": [{"filter": "datum.Level === 'LOB' && isValid(datum.Value)"}],
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11},
+      "encoding": {
+        "x": {"field": "Type", "type": "nominal", "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "Catastrophe"]},
+        "text": {"field": "Value", "type": "quantitative", "format": ".1%"},
+        "color": {"condition": {"test": "datum.IsActive", "value": "#3d3d3a"}, "value": "#8a8984"}
+      }
+    },
+
+    {
+      // Invisible full-width row catcher: hover highlight + click to expand/collapse
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowRank === 1"}],
+      "params": [
+        {"name": "rowHover", "select": {"type": "point", "fields": ["RowKey"], "on": "mouseover", "clear": "mouseout"}},
+        {"name": "expand", "select": {"type": "point", "fields": ["RowProgram"], "on": "click", "toggle": "true", "clear": false}}
+      ],
+      "mark": {"type": "rect", "fill": "transparent", "cursor": "pointer"},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth"}},
+        "x2": {"value": "width"}
+      }
+    }
+  ],
+
+  "config": {
+    "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
+    "background": "transparent",
+    "padding": {"left": 12, "right": 12, "top": 8, "bottom": 12},
+    "view": {"stroke": null},
+    "title": {
+      "anchor": "start", "offset": 20, "frame": "group", "dx": {"expr": "-labelWidth"},
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b",
+      "subtitleFontSize": 12, "subtitleColor": "#52514e", "subtitlePadding": 6
+    }
+  }
+}
