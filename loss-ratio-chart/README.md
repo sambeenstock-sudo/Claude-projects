@@ -16,12 +16,7 @@ Required dataset fields (names unchanged from the original):
 | Invisible 110% bar layer to pad the y-axis | Removed; `nice` scale rounding gives headroom |
 | Expected LR as a second bar beside each actual bar | Orange target tick across the incurred bar |
 | Large-loss triangles floating between bars | Darker inset bar showing the large-loss portion of the incurred bar |
-| Earned premium on a second right-hand % / $ axis | Its own grey strip under the ratio panel (same container, same x) |
+| Earned premium as a grey dashed line, not in a working legend entry | Smooth charcoal line (right `$` axis) with white-ringed points over a soft gradient fill behind the bars |
 | Legend names that didn't match the plotted layers | One colour scale driven by `datum` so every legend entry matches a mark |
 | `x` and tooltips repeated per layer | Declared once on the parent and inherited |
 | Styling scattered through layers | Single `config` block (fonts, grid, axes, legend, palette) |
-
-The two panels are drawn in one layered view by splitting the plot height
-(`range` expressions on each y scale), so the chart still fills the Deneb
-container when the visual is resized. Adjust the `0.72` / `0.80` fractions to
-change how much height each panel gets.
