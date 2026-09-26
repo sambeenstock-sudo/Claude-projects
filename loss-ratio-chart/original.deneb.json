@@ -1,0 +1,30 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": {"text": "Actual vs Expected CY/AY Loss Ratios","fontSize": 20,"fontWeight": "bold"},
+  "data": { "name": "dataset" },
+  "transform": [
+    {"fold": ["Calendar Year ELR","Incurred Loss Ratio"],"as": ["Series", "Value"]},
+    {"calculate": "datum.Series === 'Calendar Year ELR' ? 'Expected Loss Ratio' : 'Incurred Loss Ratio'","as": "SeriesClean"},
+    {"calculate": "datum.SeriesClean","as": "LegendSeries"},
+    {"calculate": "datum.Value * 1.1","as": "ValueBuffered"}
+  ],
+  "layer": [
+    {"layer": [
+        {"mark": {"type": "bar", "opacity": 0},"encoding": {"x": {"field": "Calendar Year","type": "nominal"},"xOffset": {"field": "SeriesClean","sort": ["Incurred Loss Ratio", "Expected Loss Ratio"]},"y": {"field": "ValueBuffered","type": "quantitative"}}},
+        {"mark": {"type": "bar"},"encoding": {
+            "x": {"field": "Calendar Year","type": "nominal","axis": {"title": "Calendar Year / Accident Year"}},
+            "xOffset": {"field": "SeriesClean","sort": ["Incurred Loss Ratio", "Expected Loss Ratio"]},
+            "y": {"field": "Value","type": "quantitative","axis": {"title": "Loss Ratios","gridDash": [4, 4],"format": ".0%"}},
+            "color": {"field": "LegendSeries","scale": {"domain": ["Incurred Loss Ratio","Expected Loss Ratio","Actual Incurred Large Loss Ratio","Earned Premium"],"range": ["#A0D1FF", "#B9EDAE", "#9e34eb", "#C0C0C0"]},"legend": {"title": null}},
+            "shape": {"field": "LegendSeries","scale": {"domain": ["Incurred Loss Ratio","Expected Loss Ratio","Large Loss Ratio","Earned Premium"],"range": ["circle", "circle", "triangle", "circle"]}},
+            "tooltip": [{"field": "Calendar Year", "type": "nominal"},{"field": "SeriesClean", "title": "Series"},{"field": "Value", "type": "quantitative", "format": ".1%"}]}},
+        {"transform": [{"calculate": "'Large Loss'", "as": "LegendSeries"}],
+          "mark": {"type": "line","point": {"filled": true, "shape": "triangle", "size": 250},"strokeWidth": 0},
+          "encoding": {"x": {"field": "Calendar Year", "type": "nominal"},"y": {"field": "Incurred Large Loss Ratio","type": "quantitative"},"color": {"value": "#9e34eb"}}}
+      ]},
+    {"transform": [{"calculate": "'Earned Premium'", "as": "LegendSeries"}],
+      "mark": {"type": "line", "point": true, "strokeWidth": 3, "strokeDash": [6, 4]},
+      "encoding": {"x": {"field": "Calendar Year", "type": "nominal"},"y": {"field": "Sum of Earned Premium","type": "quantitative","axis": {"title": "Earned Premium","orient": "right","format": "$,.0f"}},"color": {"value": "#C0C0C0"}}}
+  ],
+  "resolve": {"scale": {"x": "shared","y": "independent"}}
+}

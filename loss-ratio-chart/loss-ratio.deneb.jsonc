@@ -1,0 +1,125 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": {
+    "text": "Actual vs Expected CY/AY Loss Ratios",
+    "subtitle": "Incurred vs expected loss ratio by year, with large-loss share and earned premium"
+  },
+  "data": {"name": "dataset"},
+
+  // Shared x and tooltip - inherited by every layer below
+  "encoding": {
+    "x": {
+      "field": "Calendar Year",
+      "type": "ordinal",
+      "title": null,
+      "axis": {"labelAngle": 0, "labelPadding": 8}
+    },
+    "tooltip": [
+      {"field": "Calendar Year", "type": "ordinal", "title": "Year"},
+      {"field": "Incurred Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Incurred LR"},
+      {"field": "Calendar Year ELR", "type": "quantitative", "format": ".1%", "title": "Expected LR"},
+      {"field": "Incurred Large Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Large loss LR"},
+      {"field": "Sum of Earned Premium", "type": "quantitative", "format": "$,.0f", "title": "Earned premium"}
+    ]
+  },
+
+  "layer": [
+    {
+      // Loss ratio panel - top ~72% of the plot
+      "encoding": {
+        "y": {
+          "type": "quantitative",
+          "scale": {"range": [{"expr": "height * 0.72"}, 0], "nice": 4},
+          "axis": {"format": ".0%", "title": null, "tickCount": 5}
+        },
+        "color": {
+          "type": "nominal",
+          "scale": {
+            "domain": ["Incurred loss ratio", "Large loss portion", "Expected loss ratio"],
+            "range": ["#2a78d6", "#184f95", "#eb6834"]
+          },
+          "legend": {
+            "encode": {
+              "symbols": {
+                "update": {
+                  "shape": {"signal": "datum.value === 'Expected loss ratio' ? 'stroke' : 'square'"},
+                  "stroke": {"signal": "scale('color', datum.value)"},
+                  "strokeWidth": {"signal": "datum.value === 'Expected loss ratio' ? 3 : 0"}
+                }
+              }
+            }
+          }
+        }
+      },
+      "layer": [
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "color": {"datum": "Incurred loss ratio"}
+          }
+        },
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Large Loss Ratio"},
+            "color": {"datum": "Large loss portion"}
+          }
+        },
+        {
+          "mark": {
+            "type": "tick",
+            "thickness": 3,
+            "opacity": 1,
+            "cornerRadius": 1.5,
+            "size": {"expr": "bandwidth('x') * 1.25"}
+          },
+          "encoding": {
+            "y": {"field": "Calendar Year ELR"},
+            "color": {"datum": "Expected loss ratio"}
+          }
+        }
+      ]
+    },
+    {
+      // Earned premium strip - bottom ~20% of the plot, own scale
+      "mark": {"type": "bar", "color": "#b4b2ab", "cornerRadiusTopLeft": 3, "cornerRadiusTopRight": 3},
+      "encoding": {
+        "y": {
+          "field": "Sum of Earned Premium",
+          "type": "quantitative",
+          "scale": {"range": [{"expr": "height"}, {"expr": "height * 0.80"}], "nice": false},
+          "axis": {"orient": "left", "format": "$.2~s", "tickCount": 2, "title": "Earned premium", "titleAngle": 0, "titleAlign": "left", "titleBaseline": "bottom", "titleX": -45, "titleY": {"expr": "height * 0.80 - 6"}, "titleFontWeight": "normal", "titleColor": "#52514e", "titleFontSize": 11}
+        }
+      }
+    }
+  ],
+  "resolve": {"scale": {"y": "independent"}, "axis": {"y": "independent"}},
+
+  "config": {
+    "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
+    "background": "#ffffff",
+    "padding": {"left": 8, "right": 16, "top": 8, "bottom": 8},
+    "view": {"stroke": null},
+    "title": {
+      "anchor": "start", "offset": 16,
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b",
+      "subtitleFontSize": 12, "subtitleColor": "#52514e", "subtitlePadding": 6
+    },
+    "axis": {
+      "domain": false, "ticks": false,
+      "labelColor": "#52514e", "labelFontSize": 11, "labelPadding": 6,
+      "titleColor": "#52514e", "titleFontWeight": "normal",
+      "gridColor": "#e8e7e3", "gridDash": [3, 3]
+    },
+    "axisX": {"grid": false, "domain": true, "domainColor": "#c9c8c2"},
+    "axisY": {"grid": true},
+    "scale": {"bandPaddingInner": 0.38, "bandPaddingOuter": 0.25},
+    "legend": {
+      "orient": "top", "direction": "horizontal", "title": null,
+      "labelColor": "#52514e", "labelFontSize": 11,
+      "symbolSize": 120, "labelLimit": 240, "columnPadding": 20, "offset": 12
+    },
+    "tooltip": {}
+  }
+}
