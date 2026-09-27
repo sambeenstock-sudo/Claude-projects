@@ -14,6 +14,9 @@ pages = {
         st.Page("views/about.py", title="How the model works", icon="📖"),
         st.Page("views/totals_explainer.py", title="Over/under explained", icon="📐"),
     ],
+    "My bets": [
+        st.Page("views/bet_tracker.py", title="Bet tracker", icon="📒"),
+    ],
     "TD Scorers": [
         st.Page("views/td_scorers.py", title="TD Scorers", icon="🎯"),
         st.Page("views/td_top_bets.py", title="Top TD Bets", icon="🏆"),

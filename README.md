@@ -87,6 +87,19 @@ at real closing prices went 53.3% when the model disagreed by 3+ pts (333 bets, 
 (155 bets, +9.1% ROI). Those samples are too small to be conclusive. P(over) is calibrated, so a 3-point
 disagreement is worth about 54%, not the ~59% a naive model would claim.
 
+## 📒 Bet tracker
+
+Log every bet (moneyline, spread, total, team total, TD props, anything else). The form pre-fills the model's
+probability and the current price. After kickoff the **closing line** fills in automatically: nflverse closing lines and
+prices for game markets, and the last pre-kickoff sportsbook fetch for TD props. Results grade themselves from final
+scores and play-by-play (TD props where the player didn't play are marked void).
+
+**Closing-line value (CLV)** = no-vig closing probability × your decimal odds − 1: the expected return of your bet if the
+closing line is right. When the line moved (you took −3, it closed −4.5), the points are converted to probability too.
+Consistently positive CLV shows your edges are real within a few dozen bets. Win/loss records take hundreds. The page
+plots actual profit against CLV-expected profit, so you can see luck vs. skill, and breaks everything down by market.
+Bets are stored locally in `data/bets.json`, and you can export them to CSV.
+
 ## 🎯 TD scorers (anytime touchdown props)
 
 A separate model estimates each RB, WR, TE, QB and defense/special teams unit's chance to score a TD, and compares it
