@@ -13,3 +13,6 @@ data/totals_snapshots.json
 data/team_totals_odds.json
 data/team_totals_manual.json
 data/bets.json
+data/yardage_odds.json
+data/yardage_manual.json
+data/yardage_snapshots.json

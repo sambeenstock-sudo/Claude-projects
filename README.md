@@ -100,6 +100,23 @@ Consistently positive CLV shows your edges are real within a few dozen bets. Win
 plots actual profit against CLV-expected profit, so you can see luck vs. skill, and breaks everything down by market.
 Bets are stored locally in `data/bets.json`, and you can export them to CSV.
 
+## 📏 Yardage props (rushing, receiving, passing)
+
+> expected yards = team volume (carries / targets / attempts) × player share × efficiency
+
+- **Team volume:** team tendency + what the opponent faces + game script.
+- **Share:** recent usage, shrunk to the position average. Injured players' shares go to teammates, capped so no
+  team exceeds 100%.
+- **Efficiency:** yards per carry / target / attempt, shrunk hard toward the position average and adjusted for the
+  opponent's yards allowed.
+- **Wind:** lowers passing and receiving (about −14% and −11% at 20 mph).
+
+P(over) comes from the real distribution of actual ÷ projected yards in past games, so zero-catch games and blowouts
+happen at their true rates. **Holdout 2024–26:** lines at the model's 20/35/50/65/80th percentiles went over
+82/67/52/36/19% (rushing), 77/66/51/35/20% (receiving) and 83/67/52/35/18% (passing). Book lines come from The Odds API
+(player_rush_yds / player_reception_yds / player_pass_yds) or manual entry, with exact two-way de-vig. The tracker grades
+yardage bets from box scores.
+
 ## 🎯 TD scorers (anytime touchdown props)
 
 A separate model estimates each RB, WR, TE, QB and defense/special teams unit's chance to score a TD, and compares it

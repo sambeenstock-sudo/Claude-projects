@@ -24,7 +24,10 @@ from .odds import american_payout, american_to_prob, devig, normal_cdf
 BETS_PATH = Path(__file__).resolve().parents[1] / "data" / "bets.json"
 MARKETS = ["Moneyline", "Spread", "Total", "Team total", "Anytime TD", "First TD", "2+ TDs",
            "Rushing yards", "Receiving yards", "Passing yards", "Parlay", "Other"]
-SD = {"Spread": 13.5, "Total": 13.4, "Team total": 9.6}
+SD = {"Spread": 13.5, "Total": 13.4, "Team total": 9.6, "Rushing yards": 30.0, "Receiving yards": 30.0,
+      "Passing yards": 65.0}
+YARD_MARKETS = {"Rushing yards": ("rush", "rushing_yards"), "Receiving yards": ("rec", "receiving_yards"),
+                "Passing yards": ("pass", "passing_yards")}
 
 
 # ----------------------------------------------------------------------------- storage
@@ -150,11 +153,19 @@ def closing_for(bet: dict, game: pd.Series | None, td_close: dict | None = None)
 
 
 # ----------------------------------------------------------------------------- grading
-def grade(bet: dict, game: pd.Series | None, player_tds: int | None = None, played: bool | None = None) -> str:
+def grade(bet: dict, game: pd.Series | None, player_tds: int | None = None, played: bool | None = None,
+          player_yards: float | None = None) -> str:
     """'win' / 'loss' / 'push' / 'void' / 'pending'. Manual results are kept."""
     if bet.get("result_manual"):
         return bet.get("result", "pending")
     m, sel, line = bet.get("market"), bet.get("selection"), bet.get("line")
+    if m in YARD_MARKETS:
+        if played is False:
+            return "void"
+        if player_yards is None or line is None:
+            return "pending"
+        v = (player_yards - line) * (1 if str(bet.get("side", "Over")).lower().startswith("o") else -1)
+        return "win" if v > 0 else "loss" if v < 0 else "push"
     if m == "Anytime TD":
         if played is False:
             return "void"
@@ -190,7 +201,7 @@ def grade(bet: dict, game: pd.Series | None, player_tds: int | None = None, play
 
 
 # ----------------------------------------------------------------------------- frame + summary
-def enrich(bets: list[dict], schedule: pd.DataFrame, td_lookup=None) -> pd.DataFrame:
+def enrich(bets: list[dict], schedule: pd.DataFrame, td_lookup=None, yard_lookup=None) -> pd.DataFrame:
     """Attach closing info, grades and CLV. ``td_lookup(bet) -> (td_close dict|None, tds|None, played|None)``."""
     if not bets:
         return pd.DataFrame()
@@ -205,13 +216,22 @@ def enrich(bets: list[dict], schedule: pd.DataFrame, td_lookup=None) -> pd.DataF
         started = bool(g is not None and (g["completed"] or kicked.get(b["game_id"], False)))
         td_close, tds, played = (td_lookup(b) if td_lookup and b.get("market") in ("Anytime TD", "First TD", "2+ TDs")
                                  else (None, None, None))
-        c = closing_for(b, g, td_close) if (started or td_close) else {"close_line": np.nan, "close_odds": np.nan,
-                                                                       "p_close": np.nan}
+        yards = None
+        if b.get("market") in YARD_MARKETS and yard_lookup:
+            yc, yards, played = yard_lookup(b)
+            c = {"close_line": np.nan, "close_odds": np.nan, "p_close": np.nan}
+            if yc:
+                better = (yc["line"] - b["line"]) * (1 if str(b.get("side", "Over")).lower().startswith("o") else -1)
+                c = {"close_line": yc["line"], "close_odds": yc["odds"],
+                     "p_close": shift_prob(yc["p_side"], better, SD[b["market"]])}
+        else:
+            c = closing_for(b, g, td_close) if (started or td_close) else {"close_line": np.nan, "close_odds": np.nan,
+                                                                           "p_close": np.nan}
         if b.get("close_odds_manual") not in (None, ""):
             c["close_odds"] = float(b["close_odds_manual"])
             if pd.isna(c["p_close"]):
                 c["p_close"] = american_to_prob(c["close_odds"])
-        res = grade(b, g, tds, played)
+        res = grade(b, g, tds, played, yards)
         odds, stake = float(b["odds"]), float(b.get("stake") or 0)
         dec = decimal(odds)
         r = {**b, **c, "result": res, "decimal": dec, "implied": american_to_prob(odds),
@@ -312,5 +332,52 @@ def make_td_lookup(default_margin: float = 0.12):
                 if gid in set(played["game_id"]):
                     played_flag = bool(((played["game_id"] == gid) & (played["player_id"] == pid)).any()) or (tds or 0) > 0
         return td_close, tds, played_flag
+
+    return lookup
+
+
+def make_yard_lookup():
+    """Closing yardage line (last pre-kickoff fetch) and the player's actual yards."""
+    from .model.injuries import norm_name
+    from .td import data as tdd
+    from .yards import model as ym
+    from .yards import service as ys
+
+    cache: dict = {}
+
+    def stats(season):
+        if season not in cache:
+            try:
+                cache[season] = ym.load_stats(season, season)
+            except Exception:
+                cache[season] = pd.DataFrame()
+        return cache[season]
+
+    def lookup(bet):
+        stat, col = YARD_MARKETS[bet["market"]]
+        gid, season, pid = bet.get("game_id"), int(bet.get("season") or 0), bet.get("player_id")
+        games = pd.DataFrame({"game_id": [gid]})
+        cl = ys.consensus_lines(games, season, int(bet.get("week") or 0), stat)
+        close = None
+        if not cl.empty:
+            r = cl[cl["player"].map(norm_name) == norm_name(bet.get("selection"))]
+            if not r.empty:
+                r = r.iloc[0]
+                over = str(bet.get("side", "Over")).lower().startswith("o")
+                pb = r["book_p_over"] if pd.notna(r["book_p_over"]) else 0.5
+                close = {"line": r["line"], "odds": r["best_over"] if over else r["best_under"],
+                         "p_side": pb if over else 1 - pb}
+        yards = played = None
+        st = stats(season)
+        if not st.empty and gid in set(st["game_id"]):
+            row = st[(st["game_id"] == gid) & (st["player_id"] == pid)]
+            yards = float(row[col].sum()) if not row.empty else 0.0
+            try:
+                pl = tdd.load_played(season, season)
+                if gid in set(pl["game_id"]):
+                    played = bool(((pl["game_id"] == gid) & (pl["player_id"] == pid)).any()) or not row.empty
+            except Exception:
+                pass
+        return close, yards, played
 
     return lookup

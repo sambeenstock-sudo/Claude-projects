@@ -10,13 +10,14 @@ from nfl_elo.odds import margin_to_prob
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 
+
 st.title("📒 Bet tracker")
 st.caption("Log every bet. After kickoff the closing line fills in automatically, and results grade themselves from final "
            "scores and play-by-play. **Closing-line value (CLV)** tells you within a few dozen bets whether you're "
            "beating the market. Win/loss records need hundreds.")
 
 raw = bk.load_bets()
-df = bk.enrich(raw, sched, bk.make_td_lookup())
+df = bk.enrich(raw, sched, bk.make_td_lookup(), bk.make_yard_lookup())
 s = bk.summary(df) if not df.empty else {}
 
 # ------------------------------------------------------------------ summary
@@ -132,6 +133,32 @@ with st.expander("➕ Log a bet", expanded=not raw):
             if pd.notna(r.get(ocol)):
                 default_odds = r[ocol]
         bet.update(selection=name, player_id=pid)
+    elif market in bk.YARD_MARKETS:
+        from nfl_elo.td import data as tdd  # noqa: E402
+        from nfl_elo.yards import model as ym  # noqa: E402
+        from nfl_elo.yards import service as ys  # noqa: E402
+
+        stat, _ = bk.YARD_MARKETS[market]
+        from nfl_elo.yards import ui as yui  # noqa: E402
+
+        yfit, yframes = yui.get_model()
+        yp = ys.week_yards(yfit, yframes, sched, season, week, ui.get_injuries(season)[0])
+        yp = yp[(yp["game_id"] == g["game_id"]) & (yp[f"exp_{stat}"] >= ym.MIN_LINE_EXP[stat] * 0.6)]
+        yp = ys.attach_lines(yp, ys.consensus_lines(games, season, week, stat), yfit, stat)
+        yp = yp.sort_values(f"exp_{stat}", ascending=False)
+        if yp.empty:
+            st.info("No projected players for this game.")
+            st.stop()
+        labels = (yp["player"] + " (" + yp["team"] + ")").tolist()
+        r = yp.iloc[labels.index(c1.selectbox("Player", labels, key="bt_yplayer"))]
+        side = c2.selectbox("Side", ["Over", "Under"], key="bt_yside")
+        default_line = float(r["line"]) if pd.notna(r["line"]) else float(np.floor(r[f"med_{stat}"]) + 0.5)
+        line = c3.number_input("Line", value=default_line, step=0.5, key=f"bt_yline_{r['player_id']}_{stat}")
+        po = float(ym.prob_over([line], [r[f"exp_{stat}"]], yfit, stat)[0])
+        model_p = po if side == "Over" else 1 - po
+        pr = r["best_over"] if side == "Over" else r["best_under"]
+        default_odds = pr if pd.notna(pr) else -115.0
+        bet.update(selection=r["player"], player_id=r["player_id"], side=side, line=float(line))
     else:
         bet["selection"] = c1.text_input("Selection / description", key="bt_sel")
         ln = c2.text_input("Line (optional)", key="bt_line_txt")
@@ -168,7 +195,8 @@ show["when"] = pd.to_datetime(show["gameday"].fillna(show["placed_at"])).dt.strf
 show = show.sort_values("placed_at", ascending=False)
 table = pd.DataFrame({
     "id": show["id"], "Date": show["when"], "Game": show.get("matchup"), "Market": show["market"],
-    "Pick": show["selection"].astype(str) + show["line"].map(lambda x: f" {x:+g}" if isinstance(x, (int, float)) and pd.notna(x)
+    "Pick": show["selection"].astype(str) + (" " + show["side"].fillna("") if "side" in show else "")
+    + show["line"].map(lambda x: f" {x:+g}" if isinstance(x, (int, float)) and pd.notna(x)
                                                              else "") if "line" in show else show["selection"],
     "Odds": show["odds"], "Stake": show["stake"], "Book": show.get("book"),
     "Model %": show.get("model_prob"), "Close line": show["close_line"], "Close odds": show["close_odds"],

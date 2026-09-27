@@ -33,6 +33,9 @@ nfl_elo/
     service.py      weekly game + team totals, EV with pushes, team-total odds (Odds API / manual)
     backtest.py     RMSE vs closing totals, bet simulation at real O/U prices; CLI: python -m nfl_elo.totals.backtest
     ui.py           Streamlit helpers (cached model/backtest, kickoff lock, TD-model link)
+  yards/            yardage props: model.py (volume × share × efficiency, empirical outcome ratios),
+                    service.py (weekly projections, injury share redistribution, Odds API / manual lines),
+                    backtest.py (calibration by percentile; CLI: python -m nfl_elo.yards.backtest), ui.py (cached fit)
   bets.py           bet tracker: storage (data/bets.json), closing lines, grading, CLV, summary
   td/               anytime-TD model (separate from Elo)
     data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
