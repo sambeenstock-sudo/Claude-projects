@@ -12,6 +12,11 @@ s = tui.td_settings()
 
 st.title(f"🏆 Top TD bets · {season} Week {week}")
 players, dst, info = tui.td_week(season, week, cfg, s)
+MARKET_NAMES = {"anytime": "Anytime TD", "first": "First TD scorer", "2plus": "2+ TDs"}
+market = st.radio("Market", list(MARKET_NAMES), format_func=MARKET_NAMES.get, horizontal=True, key="td_market")
+if not players.empty:
+    players = tui.market_view(players, market)
+    dst = tui.market_view(dst, market) if market != "2plus" else dst.iloc[0:0]
 if players.empty:
     st.warning("No predictions for this week yet.")
     st.stop()
@@ -71,9 +76,9 @@ with tab2:
             fig.add_trace(go.Scatter(x=best["p_td"], y=lab, mode="markers", name="Model",
                                      marker=dict(color=ui.MODEL_COLOR, size=11, line=dict(color="white", width=2)),
                                      hovertemplate="%{y}<br>Model %{x:.1%}<extra></extra>"))
-            fig.update_xaxes(tickformat=".0%", title="Probability to score a TD")
+            fig.update_xaxes(tickformat=".1%", title="Probability", nticks=8)
             fig.update_yaxes(autorange="reversed")
-            st.plotly_chart(ui.style_fig(fig, height=80 + 30 * len(best)), width="stretch")
+            st.plotly_chart(ui.style_fig(fig, height=max(240, 100 + 30 * len(best))), width="stretch")
             show(best, "Sorted by edge. EV and Kelly use the best available price. Books price these markets with "
                        "a large margin and sharp information (injuries, game plans), so treat edges as leads to check.")
 

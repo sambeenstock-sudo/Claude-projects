@@ -12,8 +12,13 @@ sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched)
 s = tui.td_settings()
 
-st.title(f"🎯 Anytime TD scorers · {season} Week {week}")
+st.title(f"🎯 TD scorers · {season} Week {week}")
 players, dst, info = tui.td_week(season, week, cfg, s)
+MARKET_NAMES = {"anytime": "Anytime TD", "first": "First TD scorer", "2plus": "2+ TDs"}
+market = st.radio("Market", list(MARKET_NAMES), format_func=MARKET_NAMES.get, horizontal=True, key="td_market")
+if not players.empty:
+    players = tui.market_view(players, market)
+    dst = tui.market_view(dst, market) if market != "2plus" else dst.iloc[0:0]
 if players.empty:
     st.warning("No candidates for this week yet (players need at least one touch in their team's last 4 games).")
     st.stop()
@@ -60,21 +65,35 @@ st.dataframe(table, hide_index=True, width="stretch", height=min(700, 36 * len(t
              column_config={**tui.pct_cols(), "headshot": st.column_config.ImageColumn("", width="small")})
 
 # ---------------------------------------------------------------- D/ST
-st.subheader("🛡️ Defense / special teams TD")
-dv = dst if game == "All games" else dst[dst["matchup_str"] == game]
-dtable = pd.DataFrame({
-    "": ["🔒" if x else "" for x in dv["locked"]],
-    "D/ST": dv["team"], "Opp": dv["opp"], "p_td": dv["p_td"], "Model odds": dv["fair_odds"].map(tui.american),
-    "book_fair": dv["book_fair"],
-    "Best price": dv["best_odds"].map(tui.american), "Book": dv["best_book"].fillna(""),
-    "edge": dv["edge"], "ev_per_100": dv["ev_per_100"],
-    "Opp giveaways/g": dv["opp_giveaways"], "Own takeaways/g": dv["team_takeaways"],
-}).sort_values("p_td", ascending=False)
-st.dataframe(dtable, hide_index=True, width="stretch",
-             column_config={**tui.pct_cols(), "p_td": st.column_config.ProgressColumn("Model %", format="percent",
-                                                                                      min_value=0, max_value=0.3),
-                            "Opp giveaways/g": st.column_config.NumberColumn(format="%.2f"),
-                            "Own takeaways/g": st.column_config.NumberColumn(format="%.2f")})
+if market == "first":
+    st.caption("First TD probabilities: each scorer's expected TDs ÷ the game's total expected TDs (both offenses and both "
+               "D/STs) × P(at least one TD). Book prices are de-vigged by normalizing each book's full list.")
+    nt = dst.drop_duplicates("game_id")[["matchup_str", "p_no_td"]].rename(columns={"matchup_str": "Game",
+                                                                                    "p_no_td": "No TD scorer"})
+    if game != "All games":
+        nt = nt[nt["Game"] == game]
+    with st.expander("\"No touchdown scorer\" by game"):
+        st.dataframe(nt, hide_index=True, width="stretch",
+                     column_config={"No TD scorer": st.column_config.NumberColumn(format="percent")})
+if market == "2plus":
+    st.caption("2+ TDs: from the player's expected TDs (Poisson), with a fitted correction because multi-TD games are "
+               "slightly more common than Poisson predicts.")
+if not dst.empty:
+    st.subheader("🛡️ Defense / special teams TD")
+    dv = dst if game == "All games" else dst[dst["matchup_str"] == game]
+    dtable = pd.DataFrame({
+        "": ["🔒" if x else "" for x in dv["locked"]],
+        "D/ST": dv["team"], "Opp": dv["opp"], "p_td": dv["p_td"], "Model odds": dv["fair_odds"].map(tui.american),
+        "book_fair": dv["book_fair"],
+        "Best price": dv["best_odds"].map(tui.american), "Book": dv["best_book"].fillna(""),
+        "edge": dv["edge"], "ev_per_100": dv["ev_per_100"],
+        "Opp giveaways/g": dv["opp_giveaways"], "Own takeaways/g": dv["team_takeaways"],
+    }).sort_values("p_td", ascending=False)
+    st.dataframe(dtable, hide_index=True, width="stretch",
+                 column_config={**tui.pct_cols(), "p_td": st.column_config.ProgressColumn("Model %", format="percent",
+                                                                                          min_value=0, max_value=0.3),
+                                "Opp giveaways/g": st.column_config.NumberColumn(format="%.2f"),
+                                "Own takeaways/g": st.column_config.NumberColumn(format="%.2f")})
 
 # ---------------------------------------------------------------- drill-down
 st.subheader("🔍 Why? Player breakdown")

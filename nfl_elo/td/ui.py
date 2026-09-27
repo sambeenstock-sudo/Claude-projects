@@ -36,9 +36,9 @@ def _backtest(version: tuple):
     sched = gui.get_schedule()
     last = int(sched.loc[sched["completed"], "season"].max())
     train, test = list(range(2017, last - 2)), list(range(last - 2, last + 1))
-    fit, m, t = tdb.run(sched, train, test)
+    fit, m, t, extra = tdb.run(sched, train, test, extras=True)
     return {"fit": fit, "metrics": m, "test": t, "train": train, "test_seasons": test,
-            "calibration": tdb.calibration(t), "by_position": tdb.by_position(t)}
+            "calibration": tdb.calibration(t), "by_position": tdb.by_position(t), "extra": extra}
 
 
 def get_td_backtest():
@@ -89,11 +89,37 @@ def game_lines_for_week(elo_cfg, season, week) -> pd.DataFrame:
     return out
 
 
-def _add_value(df: pd.DataFrame) -> pd.DataFrame:
-    df["edge"] = df["p_td"] - df["book_fair"]
-    df["ev_per_100"] = [expected_value(p, o) if pd.notna(o) else np.nan for p, o in zip(df["p_td"], df["best_odds"])]
-    df["kelly"] = [kelly_fraction(p, o) if pd.notna(o) else np.nan for p, o in zip(df["p_td"], df["best_odds"])]
+# market -> (model probability column, model fair-odds column, column suffix)
+MARKETS = {"anytime": ("p_td", "fair_odds", ""), "first": ("p_first_td", "fair_odds_first", "_first"),
+           "2plus": ("p_2plus", "fair_odds_2plus", "_2plus")}
+ODDS_COLS = ["book_fair", "best_odds", "best_book", "n_books", "method", "edge", "ev_per_100", "kelly"]
+
+
+def _attach_market(df: pd.DataFrame, cons: pd.DataFrame, pcol: str, suffix: str) -> pd.DataFrame:
+    m = tdo.match_players(cons, df[["game_id", "player"]])
+    for c in ("book_fair", "best_odds", "best_book", "n_books", "method"):
+        df[c + suffix] = m[c].values
+    p, o = df[pcol], df["best_odds" + suffix]
+    df["edge" + suffix] = p - df["book_fair" + suffix]
+    df["ev_per_100" + suffix] = [expected_value(a, b) if pd.notna(b) else np.nan for a, b in zip(p, o)]
+    df["kelly" + suffix] = [kelly_fraction(a, b) if pd.notna(b) else np.nan for a, b in zip(p, o)]
     return df
+
+
+def market_view(df: pd.DataFrame, market: str) -> pd.DataFrame:
+    """Copy of ``df`` where the generic columns (p_td, fair_odds, book_fair, ...) hold ``market``'s values."""
+    pcol, fcol, suf = MARKETS[market]
+    out = df.copy()
+    if market == "anytime":
+        return out
+    if pcol in out:
+        out["p_td"] = out[pcol]
+    if fcol in out:
+        out["fair_odds"] = out[fcol]
+    for c in ODDS_COLS:
+        if c + suf in out:
+            out[c] = out[c + suf]
+    return out
 
 
 def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
@@ -116,18 +142,20 @@ def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.
     if players.empty:
         return players, dst, info
 
-    cons = tdo.odds_for_week(games, season, week, s["margin"])
-    players = _add_value(tdo.match_players(cons, players))
-    dst = dst.assign(player=dst["team"] + " D/ST", p_td=dst["p_dst"])
-    dst = _add_value(tdo.match_players(cons, dst))
+    dst = dst.assign(player=dst["team"] + " D/ST", p_td=dst["p_dst"], p_first_td=dst["p_first_dst"],
+                     p_2plus=np.nan, fair_odds_2plus=np.nan)
+    for market, (pcol, _, suf) in MARKETS.items():
+        cons = tdo.odds_for_week(games, season, week, s["margin"], market)
+        players = _attach_market(players, cons, pcol, suf)
+        dst = _attach_market(dst, cons, pcol, suf)
 
     skey = _settings_key(s)
-    vals = ["p_td", "p_if_plays", "lam_final", "fair_odds", "book_fair", "best_odds", "best_book", "n_books",
-            "play_prob", "status", "edge", "ev_per_100", "kelly"] + list(tdm.PARTS) + ["lam_boost"]
+    mvals = [c + suf for _, (_, _, suf) in MARKETS.items() for c in ODDS_COLS if c != "method"]
+    vals = ["p_td", "p_if_plays", "p_first_td", "p_2plus", "lam_final", "fair_odds", "fair_odds_first",
+            "fair_odds_2plus", "play_prob", "status"] + mvals + list(tdm.PARTS) + ["lam_boost"]
     players = lock_table(players.assign(_s=skey), games, ["game_id", "player_id", "_s"], vals, TD_SNAPSHOTS)
     dst = lock_table(dst.assign(_s=skey), games, ["game_id", "player", "_s"],
-                     ["p_td", "lam_dst", "fair_odds", "book_fair", "best_odds", "best_book", "edge", "ev_per_100",
-                      "kelly"], TD_SNAPSHOTS)
+                     ["p_td", "p_first_td", "lam_dst", "fair_odds", "fair_odds_first"] + mvals, TD_SNAPSHOTS)
     info["odds_players"] = int(players["best_odds"].notna().sum())
     info["fetched"] = {gid: v.get("fetched_at") for gid, v in tdo.load_store().items() if gid in set(games["game_id"])}
     return players, dst, info
@@ -159,9 +187,12 @@ def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame)
         with c2:
             pending = int((~games["completed"]).sum())
             st.metric("Games not started", pending, help="Each game costs 1 credit per fetch.")
-            if st.button(f"Fetch odds (~{pending} credits)", disabled=not key or pending == 0, type="primary"):
+            mk = st.multiselect("Markets", list(tdo.MARKET_LABELS), default=["anytime"],
+                                format_func=tdo.MARKET_LABELS.get, key="td_fetch_mk")
+            if st.button(f"Fetch odds (~{pending * max(1, len(mk))} credits)", disabled=not key or pending == 0 or not mk,
+                         type="primary"):
                 try:
-                    res = tdo.fetch_week(key, games)
+                    res = tdo.fetch_week(key, games, markets=tuple(mk))
                     st.success(f"Fetched {res['fetched']} games. Credits left: {res['credits_remaining']}")
                 except Exception as e:
                     st.error(f"Fetch failed: {e}")
@@ -176,10 +207,13 @@ def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame)
         allm = tdo.load_manual()
         mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
         rest = [m for m in allm if m not in mine]
-        df = pd.DataFrame(mine, columns=["label", "book", "yes_odds", "no_odds"])
+        df = pd.DataFrame(mine, columns=["label", "market", "book", "yes_odds", "no_odds"])
+        df["market"] = df["market"].fillna("anytime")
         ed = st.data_editor(df, num_rows="dynamic", width="stretch", key=f"td_manual_{season}_{week}",
                             column_config={
                                 "label": st.column_config.SelectboxColumn("Player / D/ST", options=sorted(opts), required=True),
+                                "market": st.column_config.SelectboxColumn("Market", options=list(tdo.MARKET_LABELS),
+                                                                           default="anytime", required=True),
                                 "book": st.column_config.TextColumn("Book", default="Manual"),
                                 "yes_odds": st.column_config.NumberColumn("Yes odds", format="%+d", required=True),
                                 "no_odds": st.column_config.NumberColumn("No odds (optional)", format="%+d"),

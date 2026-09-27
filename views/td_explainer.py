@@ -209,7 +209,40 @@ if have or st.button("Run the study (about a minute)"):
     st.caption("Grey bars: removing the factor changes nothing (or helps slightly). Its information is already carried "
                "by other factors, or it's noise.")
 
-st.header("8 · Known limitations")
+st.header("8 · First TD scorer and 2+ TDs")
+ex = bt["extra"]
+st.markdown(f"""
+Both come from the same expected-TD numbers, so nothing new has to be estimated per player.
+
+- **2+ TDs:** P(2+) = 1 − e^(−λ)(1 + λ), where λ is the player's expected TDs. Multi-TD games are slightly more common
+  than a pure Poisson process allows, so the result is scaled by a fitted **{fit.p2_scale:.2f}**.
+- **First TD scorer:** all scorers in a game "race" to the first TD. With expected-TD rates λ for every player and both
+  D/STs (total Λ for the game): P(player first) = λ / Λ × (1 − e^(−Λ)). "No touchdown scorer" = e^(−Λ).
+  Who gets the opening kickoff isn't known in advance, so it's ignored.
+- **Book prices:** first-TD lists are one big multi-way market, so each book's full list (including "No TD scorer") is
+  normalized to 100%. 2+ TD prices are de-vigged like anytime TDs.
+
+**Holdout check ({bt['test_seasons'][0]}–{bt['test_seasons'][-1]}, {ex['games']} games):**
+2+ TDs predicted {ex['p2_pred']:.2%} vs actual {ex['p2_actual']:.2%} ·
+first TD scorer predicted {ex['first_pred']:.2%} vs actual {ex['first_actual']:.2%} per player ·
+no-TD games predicted {ex['no_td_pred']:.2%} vs actual {ex['no_td_actual']:.2%}.
+""")
+c1, c2 = st.columns(2)
+for col, key, title in ((c1, "cal_first", "First TD scorer calibration"), (c2, "cal_2plus", "2+ TDs calibration")):
+    cal = ex[key]
+    f = go.Figure()
+    hi = float(max(cal["predicted"].max(), cal["actual"].max())) * 1.1
+    f.add_trace(go.Scatter(x=[0, hi], y=[0, hi], mode="lines", name="Perfect",
+                           line=dict(color="rgba(128,128,128,.6)", dash="dot", width=1), hoverinfo="skip"))
+    f.add_trace(go.Scatter(x=cal["predicted"], y=cal["actual"], mode="lines+markers", name="Model", customdata=cal["n"],
+                           line=dict(color=ui.MODEL_COLOR, width=2), marker=dict(size=9),
+                           hovertemplate="Predicted %{x:.1%}<br>Actual %{y:.1%}<br>%{customdata} player-games<extra></extra>"))
+    f.update_xaxes(tickformat=".0%", title="Predicted")
+    f.update_yaxes(tickformat=".0%", title="Actual")
+    col.markdown(f"**{title}**")
+    col.plotly_chart(ui.style_fig(f, 300), width="stretch")
+
+st.header("9 · Known limitations")
 st.markdown("""
 - **Rookies and players with no touches** in their team's last 4 games aren't modeled until they get usage.
 - **Backtest assumes you know who's active** (it scores players who took a snap). In real use, a questionable

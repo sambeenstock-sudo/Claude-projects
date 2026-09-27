@@ -161,6 +161,12 @@ def grade(bet: dict, game: pd.Series | None, player_tds: int | None = None, play
         if player_tds is None:
             return "pending"
         return "win" if player_tds > 0 else "loss"
+    if m == "First TD":  # player_tds carries 1 if he scored the game's first TD
+        if played is False:
+            return "void"
+        if player_tds is None:
+            return "pending"
+        return "win" if player_tds > 0 else "loss"
     if m == "2+ TDs":
         if played is False:
             return "void"
@@ -273,15 +279,19 @@ def make_td_lookup(default_margin: float = 0.12):
 
     def lookup(bet):
         gid, name = bet.get("game_id"), bet.get("selection")
-        rows = [dict(r, game_id=gid) for r in store.get(gid, {}).get("rows", [])]
+        mkt = {"Anytime TD": "anytime", "First TD": "first", "2+ TDs": "2plus"}.get(bet.get("market"))
+        rows = [dict(r, game_id=gid) for r in store.get(gid, {}).get("rows", []) if r.get("market", "anytime") == mkt]
         rows += [{"game_id": gid, "book": m.get("book") or "Manual", "player": m["player"], "side": "Yes",
-                  "price": float(m["yes_odds"])} for m in manual if m.get("game_id") == gid and m.get("yes_odds")]
+                  "price": float(m["yes_odds"])} for m in manual
+                 if m.get("game_id") == gid and m.get("yes_odds") and (m.get("market") or "anytime") == mkt]
         td_close = None
-        if rows and bet.get("market") == "Anytime TD":
+        if rows and mkt:
             df = pd.DataFrame(rows)
+            dv_all = tdo.devig_first_td(df, default_margin) if mkt == "first" else None
             df = df[df["player"].map(norm_name) == norm_name(name)]
             if not df.empty:
-                dv = tdo.devig_rows(df, default_margin)
+                dv = (dv_all[dv_all["player"].map(norm_name) == norm_name(name)] if mkt == "first"
+                      else tdo.devig_rows(df, default_margin))
                 same = dv[dv["book"] == bet.get("book")]
                 pick = same.iloc[0] if not same.empty else dv.loc[dv["yes"].idxmax()]
                 td_close = {"odds": pick["yes"], "fair": float(dv["fair"].median())}
@@ -293,8 +303,14 @@ def make_td_lookup(default_margin: float = 0.12):
             if gid in set(use["game_id"]):
                 r = use[(use["game_id"] == gid) & (use["player_id"] == pid)]
                 tds = int(r["tds"].sum()) if not r.empty else 0
+                if mkt == "first":
+                    try:
+                        ft = tdd.first_td_table(season).set_index("game_id")["first_td_player"]
+                        tds = int(ft.get(gid) == pid)
+                    except Exception:
+                        tds = None
                 if gid in set(played["game_id"]):
-                    played_flag = bool(((played["game_id"] == gid) & (played["player_id"] == pid)).any()) or tds > 0
+                    played_flag = bool(((played["game_id"] == gid) & (played["player_id"] == pid)).any()) or (tds or 0) > 0
         return td_close, tds, played_flag
 
     return lookup

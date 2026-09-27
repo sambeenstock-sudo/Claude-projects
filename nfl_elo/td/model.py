@@ -70,6 +70,7 @@ class TDFit:
     w_pos: np.ndarray | None = None
     gamma: float = 0.0
     calib: tuple = (0.0, 1.0)
+    p2_scale: float = 1.0           # multi-TD games are a bit more common than Poisson says
     dst_coef: np.ndarray | None = None
     train_seasons: tuple = ()
 
@@ -412,7 +413,21 @@ def fit_model(schedule, train_seasons, cfg: TDConfig | None = None, frames=None)
         return float(-np.sum(yb * np.log(q) + (1 - yb) * np.log(1 - q)))
 
     fit.calib = tuple(minimize(cal_nll, [0.0, 1.0], method="Nelder-Mead").x)
+    p_cal = calibrate(1 - np.exp(-lam0 * mf ** fit.gamma), fit)
+    pred2 = two_plus(p_cal, 1.0).sum()
+    fit.p2_scale = float((y >= 2).sum() / pred2) if pred2 > 0 else 1.0
     return fit, frames
+
+
+def lam_from_p(p):
+    """Expected TDs implied by a (calibrated) probability of at least one."""
+    return -np.log(1 - np.clip(p, 1e-9, 0.999))
+
+
+def two_plus(p_one, scale: float = 1.0):
+    """P(2+ TDs) given P(1+), Poisson with a fitted overdispersion scale."""
+    lam = lam_from_p(p_one)
+    return np.clip(scale * (1 - np.exp(-lam) * (1 + lam)), 0, np.asarray(p_one))
 
 
 def _logit(p):

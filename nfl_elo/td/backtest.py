@@ -54,6 +54,33 @@ def by_position(t: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def extra_markets(fit, p: pd.DataFrame, trx: pd.DataFrame, test_seasons) -> dict:
+    """Holdout calibration of the 2+ TD and first-TD-scorer probabilities."""
+    from . import data as tdd
+
+    t = p[p["season"].isin(test_seasons) & p["completed"]].merge(tdm._played(), on=["game_id", "player_id"])
+    p2 = tdm.two_plus(t["p_td"].values, fit.p2_scale)
+    y2 = (t["tds"] >= 2).astype(int).values
+    b = pd.cut(p2, [0, .02, .05, .08, .12, .2, 1])
+    cal2 = pd.DataFrame({"p": p2, "y": y2, "b": b}).groupby("b", observed=True).agg(
+        predicted=("p", "mean"), actual=("y", "mean"), n=("y", "size")).reset_index(drop=True)
+
+    tt = trx[trx["season"].isin(test_seasons) & trx["off_td"].notna()]
+    lam = (tt["lam_off"] + tt["lam_dst"]).groupby(tt["game_id"]).sum()
+    first = pd.concat([tdd.first_td_table(s) for s in test_seasons]).drop_duplicates("game_id").set_index("game_id")
+    t = t[t["game_id"].isin(lam.index) & t["game_id"].isin(first.index)].copy()
+    L = t["game_id"].map(lam)
+    t["p_first"] = tdm.lam_from_p(t["p_td"].values) / L * (1 - np.exp(-L))
+    t["y_first"] = (t["player_id"] == t["game_id"].map(first["first_td_player"])).astype(int)
+    bf = pd.cut(t["p_first"], [0, .02, .04, .06, .08, .1, .15, 1])
+    calf = t.groupby(bf, observed=True).agg(predicted=("p_first", "mean"), actual=("y_first", "mean"),
+                                            n=("y_first", "size")).reset_index(drop=True)
+    return {"p2_pred": float(p2.mean()), "p2_actual": float(y2.mean()), "cal_2plus": cal2,
+            "first_pred": float(t["p_first"].mean()), "first_actual": float(t["y_first"].mean()), "cal_first": calf,
+            "no_td_pred": float(np.exp(-lam).mean()), "no_td_actual": float(first["first_td_team"].isna().mean()),
+            "games": int(len(lam))}
+
+
 IMPORTANCE_GROUPS = {
     "Target share (receiving volume)": ("player", ["targets_sh"]),
     "Carry share (rushing volume)": ("player", ["carries_sh"]),
@@ -97,10 +124,12 @@ def factor_importance(schedule, train, test, cfg=None) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("logloss_increase", ascending=False)
 
 
-def run(schedule, train, test, cfg=None):
+def run(schedule, train, test, cfg=None, extras: bool = False):
     fit, frames = tdm.fit_model(schedule, train, cfg)
     p, trx = tdm.score_frame(fit, frames)
     m, t = evaluate(p, trx, test)
+    if extras:
+        return fit, m, t, extra_markets(fit, p, trx, test)
     return fit, m, t
 
 

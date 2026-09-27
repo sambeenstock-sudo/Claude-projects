@@ -128,8 +128,9 @@ with st.expander("➕ Log a bet", expanded=not raw):
             name, pid = r["player"], r["player_id"]
             col = {"Anytime TD": "p_td", "First TD": "p_first_td", "2+ TDs": "p_2plus"}[market]
             model_p = r[col] if col in r and pd.notna(r.get(col)) else np.nan
-            if market == "Anytime TD" and pd.notna(r["best_odds"]):
-                default_odds = r["best_odds"]
+            ocol = {"Anytime TD": "best_odds", "First TD": "best_odds_first", "2+ TDs": "best_odds_2plus"}[market]
+            if pd.notna(r.get(ocol)):
+                default_odds = r[ocol]
         bet.update(selection=name, player_id=pid)
     else:
         bet["selection"] = c1.text_input("Selection / description", key="bt_sel")

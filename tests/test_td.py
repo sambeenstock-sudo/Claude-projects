@@ -146,3 +146,30 @@ def test_lock_table_freezes_props(tmp_path):
     live = df.assign(p_td=0.9, best_odds=-500.0)
     out = lock_table(live, games, ["game_id", "player_id"], ["p_td", "best_odds"], path, during)
     assert out["locked"].iloc[0] and out["p_td"].iloc[0] == 0.40 and out["best_odds"].iloc[0] == 150.0
+
+
+# ------------------------------------------------------------------ first TD / 2+ TDs
+def test_two_plus_poisson():
+    p1 = np.array([0.5])
+    lam = -np.log(0.5)
+    assert tdm.two_plus(p1, 1.0)[0] == pytest.approx(1 - np.exp(-lam) * (1 + lam))
+    assert tdm.two_plus(np.array([0.3]), 5.0)[0] <= 0.3  # never above P(1+)
+
+
+def test_first_td_list_normalization():
+    rows = pd.DataFrame([{"game_id": "g", "book": "B", "player": f"p{i}", "side": "Yes", "price": 500.0} for i in range(12)]
+                        + [{"game_id": "g", "book": "B", "player": "No Touchdown Scorer", "side": "Yes", "price": 3000.0}])
+    d = tdo.devig_first_td(rows, 0.1)
+    assert d["fair"].sum() == pytest.approx(1.0)
+    short = tdo.devig_first_td(rows.head(3), 0.1)
+    assert short["fair"].iloc[0] == pytest.approx((100 / 600) / 1.25)
+
+
+def test_parse_multiple_markets():
+    ev = {"bookmakers": [{"title": "DK", "markets": [
+        {"key": "player_1st_td", "outcomes": [{"name": "Derrick Henry", "price": 450}]},
+        {"key": "player_tds_over", "outcomes": [{"name": "Over", "description": "Derrick Henry", "price": 380, "point": 1.5},
+                                                {"name": "Over", "description": "Derrick Henry", "price": 900, "point": 2.5}]},
+    ]}]}
+    rows = tdo.parse_event_props(ev)
+    assert {(r["market"], r["price"]) for r in rows} == {("first", 450.0), ("2plus", 380.0)}

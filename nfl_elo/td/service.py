@@ -157,6 +157,17 @@ def week_predictions(fit, frames, schedule, season, week, injuries=None, rosters
     p["p_td"] = p["p_if_plays"] * p["play_prob"]
     p["fair_odds"] = [prob_to_american(x) if 0.001 < x < 0.999 else np.nan for x in p["p_td"]]
 
+    # 2+ TDs and first TD scorer
+    p["p_2plus"] = p["play_prob"] * tdm.two_plus(p["p_if_plays"].values, fit.p2_scale)
+    game_lam = (trx["lam_off"] + trx["lam_dst"]).groupby(trx["game_id"]).sum()
+    trx["game_lam"] = trx["game_id"].map(game_lam)
+    trx["p_no_td"] = np.exp(-trx["game_lam"])
+    trx["p_first_dst"] = trx["lam_dst"] / trx["game_lam"] * (1 - trx["p_no_td"])
+    lam_g = p["game_id"].map(game_lam)
+    p["p_first_td"] = p["play_prob"] * tdm.lam_from_p(p["p_if_plays"].values) / lam_g * (1 - np.exp(-lam_g))
+    for col, src in (("fair_odds_first", "p_first_td"), ("fair_odds_2plus", "p_2plus")):
+        p[col] = [prob_to_american(x) if 0.001 < x < 0.999 else np.nan for x in p[src]]
+
     # season-to-date production
     use = tdd.load_all(season, season)[0]
     std = use[use["week"] < week].groupby("player_id").agg(season_tds=("tds", "sum"), season_games=("game_id", "nunique"))
@@ -172,6 +183,7 @@ def week_predictions(fit, frames, schedule, season, week, injuries=None, rosters
     trx = trx.merge(sched, on="game_id", how="left")
     trx["matchup_str"] = trx["away_team"] + " @ " + trx["home_team"]
     trx["fair_odds"] = [prob_to_american(x) for x in trx["p_dst"]]
+    trx["fair_odds_first"] = [prob_to_american(x) for x in trx["p_first_dst"]]
     return p, trx
 
 

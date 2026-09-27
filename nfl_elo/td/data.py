@@ -118,6 +118,29 @@ def _team_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
     return team
 
 
+def _first_td_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    """Who scored each game's first touchdown (player id; D/ST flagged by team)."""
+    t = p[(p["touchdown"] == 1) & p["td_team"].notna() & (p["two_point_attempt"].fillna(0) == 0)]
+    first = t.groupby("game_id", sort=False).head(1).copy()
+    first["dst"] = (first["td_team"] == first["defteam"]) | (
+        (first["return_touchdown"] == 1) & (first["play_type"] == "kickoff") & (first["td_team"] == first["return_team"]))
+    out = first[["game_id", "td_player_id", "td_team", "dst"]].rename(
+        columns={"td_player_id": "first_td_player", "td_team": "first_td_team"})
+    games = pd.DataFrame({"game_id": p["game_id"].unique()})
+    return games.merge(out, on="game_id", how="left")
+
+
+def first_td_table(season: int) -> pd.DataFrame:
+    cache: dict = {}
+
+    def pbp():
+        if "p" not in cache:
+            cache["p"] = _load_pbp(season)
+        return cache["p"]
+
+    return cached_frame(f"td_first_{season}", _ttl(season), lambda: _first_td_from_pbp(pbp()))
+
+
 def season_tables(season: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(player usage, team totals) for one season, cached."""
     cache: dict = {}

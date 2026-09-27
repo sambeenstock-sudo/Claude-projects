@@ -117,6 +117,12 @@ games), plus returns and a position baseline. This is adjusted for the injury re
 teammates at the same position). Team TDs come from the Vegas implied team total, or from team form and opponent
 defense when there's no line. All weights are fit by maximum likelihood on 2017–present play-by-play.
 
+**First TD scorer and 2+ TDs** use the same expected-TD numbers (switch markets at the top of the TD pages).
+2+ TDs = Poisson P(≥2) with a fitted correction for multi-TD games. First TD = the player's share of the game's total
+expected TDs (both offenses and both D/STs) × P(any TD), which also gives the "no TD scorer" price. Book first-TD lists
+are de-vigged by normalizing each book's whole list. Holdout check: first TD predicted 4.33% vs actual 4.42% per player;
+2+ TDs 3.11% vs 3.28%.
+
 **Backtest** (fit on 2017–2023, tested on 2024–2026): log loss 0.435, vs 0.488 for "everyone scores at the average rate"
 and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 

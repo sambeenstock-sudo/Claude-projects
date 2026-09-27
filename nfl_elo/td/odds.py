@@ -37,6 +37,10 @@ ODDS_STORE = DATA_DIR / "td_odds.json"
 MANUAL_PATH = DATA_DIR / "td_manual_odds.json"
 API = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl"
 MARKET = "player_anytime_td"
+# our market name -> The Odds API market key
+API_MARKETS = {"anytime": "player_anytime_td", "first": "player_1st_td", "2plus": "player_tds_over"}
+KEY_TO_MARKET = {v: k for k, v in API_MARKETS.items()}
+MARKET_LABELS = {"anytime": "Anytime TD", "first": "First TD", "2plus": "2+ TDs"}
 
 
 # ---------------------------------------------------------------------------- API key
@@ -61,18 +65,21 @@ def parse_event_props(event: dict) -> list[dict]:
     rows = []
     for bk in event.get("bookmakers", []):
         for mk in bk.get("markets", []):
-            if mk.get("key") != MARKET:
+            market = KEY_TO_MARKET.get(mk.get("key"))
+            if market is None:
                 continue
             for o in mk.get("outcomes", []):
                 name, desc = o.get("name"), o.get("description")
+                if market == "2plus" and o.get("point") is not None and abs(float(o["point"]) - 1.5) > 1e-9:
+                    continue  # only the 2+ (over 1.5) line
                 if name in ("Yes", "No", "Over", "Under"):
                     player, side = desc, "No" if name in ("No", "Under") else "Yes"
-                else:  # some books put the player in `name`
+                else:  # some books put the player in `name` (and first-TD lists are just names)
                     player, side = name, "No" if (desc or "").lower() in ("no", "under") else "Yes"
                 price = o.get("price")
                 if player and price is not None:
                     rows.append({"book": bk.get("title") or bk.get("key"), "player": player,
-                                 "side": side, "price": float(price)})
+                                 "side": side, "price": float(price), "market": market})
     return rows
 
 
@@ -81,7 +88,8 @@ def _abbr(full_name: str) -> str | None:
     return TEAM_NAMES.get(full_name)
 
 
-def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None) -> dict:
+def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None,
+               markets: tuple = ("anytime",)) -> dict:
     """Fetch props for this week's games that haven't kicked off. Returns info dict.
 
     Started games are skipped so their stored (pre-game) prices are never overwritten.
@@ -103,12 +111,16 @@ def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None) -
         if not ev:
             continue
         resp = requests.get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
-            "apiKey": api_key, "regions": "us", "markets": MARKET, "oddsFormat": "american"})
+            "apiKey": api_key, "regions": "us", "markets": ",".join(API_MARKETS[m] for m in markets),
+            "oddsFormat": "american"})
         if resp.status_code != 200:
             continue
         remaining = resp.headers.get("x-requests-remaining", remaining)
-        store[g.game_id] = {"fetched_at": now.isoformat(timespec="minutes"),
-                            "rows": parse_event_props(resp.json())}
+        new_rows = parse_event_props(resp.json())
+        fetched_markets = {r["market"] for r in new_rows} | set(markets)
+        kept = [r for r in store.get(g.game_id, {}).get("rows", [])
+                if r.get("market", "anytime") not in fetched_markets]  # keep other markets' earlier prices
+        store[g.game_id] = {"fetched_at": now.isoformat(timespec="minutes"), "rows": kept + new_rows}
         fetched += 1
     save_store(store)
     return {"fetched": fetched, "skipped_started": skipped, "credits_remaining": remaining}
@@ -170,6 +182,29 @@ def devig_rows(rows: pd.DataFrame, default_margin: float) -> pd.DataFrame:
     return w
 
 
+def devig_first_td(rows: pd.DataFrame, default_margin: float) -> pd.DataFrame:
+    """First-TD lists are one multi-way market: normalize each book's list to sum to 1.
+
+    Books list most players plus "No Touchdown Scorer"; if a list is short (< 12 outcomes) we
+    can't see the whole market, so fall back to a (larger) assumed margin.
+    """
+    out = []
+    y = rows[rows["side"] == "Yes"]
+    for (gid, book), d in y.groupby(["game_id", "book"]):
+        d = d.copy()
+        d["p"] = d["price"].map(american_to_prob)
+        tot = d["p"].sum()
+        if len(d) >= 12 and tot > 1:
+            d["fair"], d["method"] = d["p"] / tot, f"normalized list ({tot - 1:.0%} margin)"
+        else:
+            m = max(default_margin, 0.25)
+            d["fair"], d["method"] = d["p"] / (1 + m), f"partial list, {m:.0%} margin"
+        out.append(d.rename(columns={"price": "yes"}).assign(no=np.nan))
+    if not out:
+        return pd.DataFrame(columns=["game_id", "book", "player", "yes", "no", "fair", "method"])
+    return pd.concat(out, ignore_index=True)[["game_id", "book", "player", "yes", "no", "fair", "method"]]
+
+
 def consensus(devigged: pd.DataFrame) -> pd.DataFrame:
     """One row per (game, player): median fair prob, best price and its book."""
     if devigged.empty:
@@ -184,15 +219,19 @@ def consensus(devigged: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-def odds_for_week(games: pd.DataFrame, season: int, week: int, default_margin: float) -> pd.DataFrame:
-    """All stored API odds + manual odds for the week's games, de-vigged and consolidated."""
+def odds_for_week(games: pd.DataFrame, season: int, week: int, default_margin: float,
+                  market: str = "anytime") -> pd.DataFrame:
+    """Stored API odds + manual odds for one market, de-vigged and consolidated."""
     store = load_store()
     rows = []
     for gid in games["game_id"]:
         for r in store.get(gid, {}).get("rows", []):
-            rows.append({"game_id": gid, **r})
+            if r.get("market", "anytime") == market:
+                rows.append({"game_id": gid, **r})
     for m in load_manual():
         if int(m.get("season", 0)) != season or int(m.get("week", 0)) != week:
+            continue
+        if (m.get("market") or "anytime") != market:
             continue
         gid = m.get("game_id")
         if not gid:
@@ -204,6 +243,8 @@ def odds_for_week(games: pd.DataFrame, season: int, week: int, default_margin: f
             rows.append({"game_id": gid, "book": m.get("book") or "Manual", "player": m["player"],
                          "side": "No", "price": float(m["no_odds"])})
     df = pd.DataFrame(rows, columns=["game_id", "book", "player", "side", "price"])
+    if market == "first":
+        return consensus(devig_first_td(df, default_margin))
     return consensus(devig_rows(df, default_margin))
 
 
@@ -213,6 +254,7 @@ def match_players(cons: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
         return players.assign(book_fair=np.nan, best_odds=np.nan, best_book=None, n_books=0, method=None)
     c = cons.copy()
     c["name_key"] = c["player"].map(norm_name)
+    c = c.drop_duplicates(["game_id", "name_key"])
     p = players.copy()
     p["name_key"] = p["player"].map(norm_name)
     return p.merge(c.drop(columns=["player"]), on=["game_id", "name_key"], how="left")
