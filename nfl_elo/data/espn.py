@@ -95,7 +95,15 @@ def parse_odds_item(item: dict) -> dict:
     if total is None:
         total = _num(_nested(item, "total", "over", "close", "line"))
 
+    over = _num(item.get("overOdds"))
+    if over is None:
+        over = _num(_nested(item, "total", "over", "close", "odds"))
+    under = _num(item.get("underOdds"))
+    if under is None:
+        under = _num(_nested(item, "total", "under", "close", "odds"))
     return {
+        "over_odds": over,
+        "under_odds": under,
         "provider": _nested(item, "provider", "name"),
         "home_ml": home_ml,
         "away_ml": away_ml,
@@ -150,7 +158,7 @@ def parse_scoreboard(data: dict) -> list[dict]:
 def consensus(items: list[dict]) -> dict:
     """Median across books of each odds field."""
     out = {}
-    for k in ("home_ml", "away_ml", "home_spread", "total"):
+    for k in ("home_ml", "away_ml", "home_spread", "total", "over_odds", "under_odds"):
         vals = [i[k] for i in items if i.get(k) is not None]
         out[k] = statistics.median(vals) if vals else None
     out["provider"] = f"consensus of {len(items)} books" if len(items) > 1 else (

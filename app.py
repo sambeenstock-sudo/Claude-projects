@@ -7,10 +7,12 @@ pages = {
     "Games": [
         st.Page("views/this_week.py", title="This Week", icon="🏈", default=True),
         st.Page("views/model_vs_vegas.py", title="Model vs Vegas", icon="💰"),
+        st.Page("views/totals.py", title="Over / Under", icon="🔢"),
         st.Page("views/power_ratings.py", title="Power Ratings", icon="📈"),
         st.Page("views/injuries.py", title="Injuries", icon="🩹"),
         st.Page("views/backtest.py", title="Backtest", icon="🧪"),
         st.Page("views/about.py", title="How the model works", icon="📖"),
+        st.Page("views/totals_explainer.py", title="Over/under explained", icon="📐"),
     ],
     "TD Scorers": [
         st.Page("views/td_scorers.py", title="TD Scorers", icon="🎯"),

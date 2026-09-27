@@ -26,7 +26,7 @@ ET = ZoneInfo("America/New_York")
 MODEL_COLS = ["home_elo", "away_elo", "home_prior_w", "away_prior_w", "adj_hfa", "adj_travel",
               "adj_rest_bye", "adj_rest_days", "adj_qb", "adj_injuries", "qb_injury_note",
               "elo_diff", "p_home", "model_margin"]
-LINE_COLS = ["home_ml", "away_ml", "home_spread", "total", "line_source"]
+LINE_COLS = ["home_ml", "away_ml", "home_spread", "total", "over_odds", "under_odds", "line_source"]
 
 
 def kickoff_times(games: pd.DataFrame) -> pd.Series:
@@ -96,14 +96,14 @@ def freeze(games: pd.DataFrame, preds: pd.DataFrame, lines: pd.DataFrame, closin
     close = closing.set_index("game_id")
     for i, gid in lines["game_id"].items():
         if not started.get(gid, True):
-            store["lines"][gid] = {c: _clean(lines.at[i, c]) for c in LINE_COLS}
+            store["lines"][gid] = {c: _clean(lines.at[i, c]) for c in LINE_COLS if c in lines}
             store["lines"][gid]["saved_at"] = stamp
             changed = True
             continue
         snap = store["lines"].get(gid)
         src = snap if snap else (close.loc[gid].to_dict() if gid in close.index else {})
         for c in LINE_COLS:
-            if c in src:
+            if c in src and c in lines:
                 lines.at[i, c] = src[c]
         if not snap and gid in close.index:
             lines.at[i, "line_source"] = "nflverse closing line"

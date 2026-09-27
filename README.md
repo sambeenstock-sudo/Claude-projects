@@ -63,6 +63,30 @@ with nflverse's closing line.
 Every model constant can be changed live under **Model settings** in the sidebar. The backtest
 re-runs with your settings, so you can check whether a change actually helps.
 
+## 🔢 Over / under (game totals and team totals)
+
+The Elo model only predicts the *gap* between teams, so totals use a second model that rates each **offense and
+defense in points**:
+
+> team points = league average + own offense + opponent defense ± home/2 + QB change + (dome + wind)/2
+
+Ratings update after every game (faster in a team's first 4 games), are regressed 40% toward average each offseason,
+and adjust for the starting QB. Wind comes from the live Open-Meteo forecast (free, no key) for outdoor games. Cold was
+tested and adds nothing once wind is known.
+
+- **Over / Under page:** model total vs Vegas total, a calibrated lean, edge vs the no-vig over/under price, EV, and
+  the model's historical record at that size of disagreement. Also covers team totals (vs the Vegas implied team total,
+  plus prices you fetch from The Odds API or type in) and a per-game breakdown.
+- **Over/under explained:** every factor, the out-of-sample backtest, and what each factor is worth.
+- **Power Ratings** now shows each team's offense and defense in points.
+- The **TD model** uses these projected points for games with no Vegas line yet. This tested better than its old
+  fallback.
+
+**Backtest 2020–2025** (tuned on 2008–2019): RMSE 13.21 pts vs 13.08 for the Vegas closing total. Betting the lean
+at real closing prices went 53.3% when the model disagreed by 3+ pts (333 bets, +2.5% ROI) and 56.8% at 4+ pts
+(155 bets, +9.1% ROI). Those samples are too small to be conclusive. P(over) is calibrated, so a 3-point
+disagreement is worth about 54%, not the ~59% a naive model would claim.
+
 ## 🎯 TD scorers (anytime touchdown props)
 
 A separate model estimates each RB, WR, TE, QB and defense/special teams unit's chance to score a TD, and compares it

@@ -66,12 +66,27 @@ def game_lines_for_week(elo_cfg, season, week) -> pd.DataFrame:
     """Spread/total per game: ESPN or nflverse lines, else the Elo model's margin."""
     wk, _ = gui.week_table(elo_cfg, season, week, use_injuries=False)
     has_spread = wk["home_spread"].notna()
-    return pd.DataFrame({
+    out = pd.DataFrame({
         "game_id": wk["game_id"], "home_team": wk["home_team"],
         "home_margin": np.where(has_spread, -wk["home_spread"], wk["model_margin"]),
         "total": wk["total"],
         "source": np.where(has_spread, wk["line_source"].fillna("Vegas"), "Elo model margin"),
     })
+    # No Vegas total → use the points model's projection (tested: beats the team-form fallback).
+    missing = out["total"].isna()
+    if missing.any():
+        from ..totals.ui import model_points_for_week
+
+        pts = model_points_for_week(season, week).set_index("game_id")
+        for i in out.index[missing]:
+            gid = out.at[i, "game_id"]
+            if gid in pts.index:
+                hp, ap = pts.at[gid, "home_pts"], pts.at[gid, "away_pts"]
+                out.at[i, "total"] = hp + ap
+                if not has_spread[i]:
+                    out.at[i, "home_margin"] = hp - ap
+                out.at[i, "source"] = "Points model (no Vegas line yet)"
+    return out
 
 
 def _add_value(df: pd.DataFrame) -> pd.DataFrame:

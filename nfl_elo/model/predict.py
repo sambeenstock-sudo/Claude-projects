@@ -84,6 +84,8 @@ def vegas_lines(games: pd.DataFrame, espn: pd.DataFrame | None) -> pd.DataFrame:
     out["away_ml"] = games["away_moneyline"].values
     out["home_spread"] = -games["spread_line"].values  # nflverse: + = home favored
     out["total"] = games["total_line"].values
+    out["over_odds"] = games["over_odds"].values if "over_odds" in games else np.nan
+    out["under_odds"] = games["under_odds"].values if "under_odds" in games else np.nan
     out["line_source"] = np.where(games["home_moneyline"].notna() | games["spread_line"].notna(), "nflverse", None)
 
     if espn is not None and not espn.empty:
@@ -95,7 +97,7 @@ def vegas_lines(games: pd.DataFrame, espn: pd.DataFrame | None) -> pd.DataFrame:
                 continue
             er = e.loc[key]
             got = False
-            for col in ("home_ml", "away_ml", "home_spread", "total"):
+            for col in ("home_ml", "away_ml", "home_spread", "total", "over_odds", "under_odds"):
                 v = er.get(col)
                 if v is not None and not (isinstance(v, float) and math.isnan(v)):
                     out.at[i, col] = v

@@ -27,6 +27,12 @@ nfl_elo/
     injuries.py     key-player detection from snap share, position-weighted penalties, manual overrides
     predict.py      build_model, predict_games, vegas_lines, compare_to_vegas
     backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
+  totals/           points model for over/unders (offense/defense ratings in points)
+    model.py        TotalsConfig, TotalsModel engine, prob_over (pushes), lean_probs (calibrated vs lines)
+    weather.py      Open-Meteo kickoff forecasts (outdoor games), cached; failures -> no adjustment
+    service.py      weekly game + team totals, EV with pushes, team-total odds (Odds API / manual)
+    backtest.py     RMSE vs closing totals, bet simulation at real O/U prices; CLI: python -m nfl_elo.totals.backtest
+    ui.py           Streamlit helpers (cached model/backtest, kickoff lock, TD-model link)
   td/               anytime-TD model (separate from Elo)
     data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
@@ -49,6 +55,7 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, odds_api_
 
 - Test: `pytest`
 - Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
+- Totals backtest: `python -m nfl_elo.totals.backtest --seasons 2020-2025` (RMSE ~13.21 vs Vegas 13.08)
 - TD backtest: `python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026` (log loss ~0.435)
 
 ## Conventions

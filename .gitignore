@@ -9,3 +9,6 @@ data/odds_api_key.txt
 data/td_odds.json
 data/td_manual_odds.json
 data/td_snapshots.json
+data/totals_snapshots.json
+data/team_totals_odds.json
+data/team_totals_manual.json

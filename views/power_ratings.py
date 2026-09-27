@@ -10,17 +10,27 @@ model = ui.get_model(cfg)
 
 st.title("📈 Power ratings")
 r = model.ratings_frame()
+from nfl_elo.totals import ui as tot_ui  # noqa: E402
+
+pts = tot_ui.get_totals_model().ratings_frame()
+r = r.merge(pts, on="team", how="left")
+r.index = range(1, len(r) + 1)
 m = cfg.mean_elo
 r["vs_avg_pts"] = (r["elo"] - m) / ELO_PER_POINT
 st.caption(f"Ratings entering the next game, season {model.season}. "
            "Rating = prior weight × preseason prior + (1 − prior weight) × in-season form. "
            "'vs avg' is the point spread against a league-average team on a neutral field.")
 st.dataframe(
-    r[["team", "elo", "vs_avg_pts", "record", "point_diff", "prior", "form", "prior_weight", "qb", "qb_value"]],
+    r[["team", "elo", "vs_avg_pts", "off_pts", "def_pts", "record", "point_diff", "prior", "form", "prior_weight",
+       "qb", "qb_value"]],
     width="stretch", height=min(1200, 36 * len(r) + 40),
     column_config={
         "team": "Team", "elo": st.column_config.NumberColumn("Elo", format="%.0f"),
         "vs_avg_pts": st.column_config.NumberColumn("vs avg (pts)", format="%+.1f"),
+        "off_pts": st.column_config.NumberColumn("Offense (pts)", format="%+.1f",
+                                                 help="Points scored above an average offense (from the over/under model)"),
+        "def_pts": st.column_config.NumberColumn("Defense (pts)", format="%+.1f",
+                                                 help="Points allowed above average; negative = good defense"),
         "record": "Record", "point_diff": st.column_config.NumberColumn("Pt diff", format="%+d"),
         "prior": st.column_config.NumberColumn("Preseason prior", format="%.0f"),
         "form": st.column_config.NumberColumn("In-season form", format="%.0f"),
