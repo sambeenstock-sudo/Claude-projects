@@ -42,6 +42,13 @@ after games finish. The app re-checks every 1–3 hours, rebuilds the ratings wh
 arrive, and opens on the current week. The sidebar shows **Results through …** so you can see how
 current it is. To pull the latest scores, lines and injuries right now, click **🔄 Refresh data**.
 
+**Pre-game numbers lock at kickoff.** Every time you open a week, the model's prediction and the
+Vegas line for games that haven't started are saved to `data/snapshots.json`, and each save
+overwrites the previous one. From kickoff on, the app shows the last pre-kickoff save and never
+recalculates it, so live odds and later model updates can't change it. If you never opened the
+app before a game, it shows the model's pre-game number (the model never uses in-game scores)
+with nflverse's closing line.
+
 ## Pages
 
 | Page | What it shows |

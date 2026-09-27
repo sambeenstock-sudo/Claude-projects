@@ -50,6 +50,8 @@ st.plotly_chart(ui.style_fig(fig, height=max(320, 34 * len(df) + 80)), width="st
 # --- table --------------------------------------------------------------------------------
 table = pd.DataFrame({
     "Game": df["matchup"],
+    "Status": ["🔒 Final" if c else "🔒 Live" if lk else "Upcoming"
+               for c, lk in zip(df["completed"], df["locked"])],
     "Kickoff": pd.to_datetime(df["gameday"]).dt.strftime("%a %m/%d") + " " + df["gametime"].fillna(""),
     "Model home %": df["p_home"],
     "Vegas home %": df["vegas_p_home"],
@@ -74,9 +76,11 @@ st.dataframe(
         "Kelly": st.column_config.NumberColumn(format="percent", help="Full-Kelly stake; most bettors use ¼ of this."),
     },
 )
-flagged = table[table["Flag"] != ""]
+flagged = table[(table["Flag"] != "") & (table["Status"] == "Upcoming")]
 if len(flagged):
-    st.success(f"{len(flagged)} game(s) where the model disagrees with Vegas by ≥ {threshold:.0%}: "
+    st.success(f"{len(flagged)} upcoming game(s) where the model disagrees with Vegas by ≥ {threshold:.0%}: "
                + ", ".join(f"{g} → {s}" for g, s in zip(flagged["Game"], flagged["Value side"])))
+st.caption("🔒 = kicked off: the model number and line are the last ones saved before kickoff "
+           "(or nflverse's closing line if the app wasn't opened pre-game); they never change after.")
 st.caption("Edge = model win % − Vegas no-vig win % for the side the model likes. EV uses that side's "
            "moneyline. Vegas lines are very efficient: expect most edges to be model error, not free money.")

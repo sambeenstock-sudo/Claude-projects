@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import dataclasses
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
 
+from . import snapshots
 from .config import ModelConfig
 from .data import espn, nflverse
 from .model.injuries import apply_overrides, key_players, load_overrides
@@ -178,11 +179,19 @@ def week_table(cfg: ModelConfig, season: int, week: int, use_injuries: bool = Tr
         injuries, info["injury_source"] = get_injuries(season)
         keys = get_keys(season, week)
     preds = predict_games(model, games, injuries, keys)
-    seasontype = 2 if (games["game_type"] == "REG").all() else 3
-    espn_week = week if seasontype == 2 else {19: 1, 20: 2, 21: 3, 22: 5}.get(week, week - 18)
-    espn_df, err = get_espn_lines(season, espn_week, seasontype) if (~games["completed"]).any() else (None, None)
+
+    # Only ask ESPN when something hasn't kicked off; started games are locked (see snapshots.py).
+    not_started = (snapshots.kickoff_times(games) > datetime.now(snapshots.ET)).fillna(False)
+    espn_df, err = None, None
+    if not_started.any():
+        seasontype = 2 if (games["game_type"] == "REG").all() else 3
+        espn_week = week if seasontype == 2 else {19: 1, 20: 2, 21: 3, 22: 5}.get(week, week - 18)
+        espn_df, err = get_espn_lines(season, espn_week, seasontype)
     info["espn_error"] = err
     lines = vegas_lines(games, espn_df)
+    closing = vegas_lines(games, None)
+    preds, lines = snapshots.freeze(games, preds, lines, closing,
+                                    snapshots.settings_key(cfg.key(), use_injuries))
     return compare_to_vegas(preds, lines, cfg), info
 
 

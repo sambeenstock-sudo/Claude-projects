@@ -15,6 +15,7 @@ views/              one module per page (this_week, model_vs_vegas, power_rating
 nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
+  snapshots.py      locks each game's model + line at kickoff (data/snapshots.json)
   ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling
   data/
     cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails)
@@ -27,7 +28,7 @@ nfl_elo/
     predict.py      build_model, predict_games, vegas_lines, compare_to_vegas
     backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
 tests/              pytest (pure functions and fixtures; no network)
-data/               cache/ and overrides.json (both gitignored)
+data/               cache/, overrides.json and snapshots.json (all gitignored)
 ```
 
 ## Development setup

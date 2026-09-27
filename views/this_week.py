@@ -37,10 +37,15 @@ for r in df.sort_values(["gameday", "gametime"]).itertuples():
         else:
             c4.metric("Vegas (no-vig)", "–")
 
+        lock = ("🔒 pre-game numbers locked" + (f" (saved {pd.Timestamp(r.locked_at):%a %I:%M %p} ET)"
+                                                 if r.locked_at else "")) if r.locked else ""
         if r.completed:
             winner = r.home_team if r.home_score > r.away_score else r.away_team
             ok = "✅" if winner == fav else "❌"
-            st.markdown(f"**Final:** {r.away_team} {int(r.away_score)} – {r.home_team} {int(r.home_score)} {ok}")
+            st.markdown(f"**Final:** {r.away_team} {int(r.away_score)} – {r.home_team} {int(r.home_score)} {ok}"
+                        + (f"  \n<small>{lock}</small>" if lock else ""), unsafe_allow_html=True)
+        elif r.locked:
+            st.markdown(f"**🔴 In progress** · {lock}")
 
         with st.expander("Why? Rating breakdown"):
             rows = [
