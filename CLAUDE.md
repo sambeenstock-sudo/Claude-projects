@@ -39,6 +39,7 @@ nfl_elo/
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
     service.py      weekly predictions: roster/injury handling, redistribution, D/ST, explain_row
     odds.py         The Odds API client, manual odds, de-vig (two-way exact / yes-only margin), consensus
+    sgp.py          same-game parlay pricing: game simulation + pair corrections + game-leg lifts
     backtest.py     out-of-sample evaluation + factor-importance study; CLI: python -m nfl_elo.td.backtest
     ui.py           Streamlit helpers for the TD pages (cached fit, settings, odds panel)
 tests/              pytest (pure functions and fixtures; no network)

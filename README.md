@@ -123,6 +123,13 @@ expected TDs (both offenses and both D/STs) × P(any TD), which also gives the "
 are de-vigged by normalizing each book's whole list. Holdout check: first TD predicted 4.33% vs actual 4.42% per player;
 2+ TDs 3.11% vs 3.28%.
 
+**SGP builder** prices same-game parlays of TD scorers (anytime / 2+ / first TD) with the game total and winner.
+Legs in a game are linked: teammates compete for TDs (two RBs on one team hit together ~30% less often than
+independence says) and shootouts lift everyone. The price comes from a game simulation (shared pace factor, limited
+scoring chances per team, TDs split by share), with per-pair corrections and player × over/under/winner lifts measured
+on 2017–2023. On 2024–2026 games, treating teammates as independent overpriced same-team triples by 34%. The model was
+within 5%. Enter your book's SGP price to see EV, and log the bet straight to the tracker.
+
 **Backtest** (fit on 2017–2023, tested on 2024–2026): log loss 0.435, vs 0.488 for "everyone scores at the average rate"
 and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 
