@@ -35,6 +35,13 @@ streamlit run app.py
 The first run downloads every game since 1999 plus QB game logs from nflverse (about 30 s). The
 data is cached in `data/cache/`.
 
+## Keeping it up to date
+
+There's nothing to load by hand. Scores come from nflverse, which usually posts results a few hours
+after games finish. The app re-checks every 1–3 hours, rebuilds the ratings whenever new results
+arrive, and opens on the current week. The sidebar shows **Results through …** so you can see how
+current it is. To pull the latest scores, lines and injuries right now, click **🔄 Refresh data**.
+
 ## Pages
 
 | Page | What it shows |

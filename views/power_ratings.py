@@ -6,7 +6,7 @@ from nfl_elo import ui
 from nfl_elo.config import ELO_PER_POINT
 
 cfg = ui.sidebar_config()
-model = ui.get_model(cfg.key(), cfg)
+model = ui.get_model(cfg)
 
 st.title("📈 Power ratings")
 r = model.ratings_frame()

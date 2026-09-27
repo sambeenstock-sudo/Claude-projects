@@ -6,7 +6,7 @@ from nfl_elo.model.backtest import by_season, calibration, metrics, scored_games
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-model = ui.get_model(cfg.key(), cfg)
+model = ui.get_model(cfg)
 
 st.title("🧪 Backtest vs Vegas closing lines")
 st.caption("Every game is predicted with only information available before kickoff (ratings, rest, "

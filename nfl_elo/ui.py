@@ -26,15 +26,36 @@ def get_schedule() -> pd.DataFrame:
     return nflverse.load_schedules()
 
 
-@st.cache_data(ttl=12 * 3600, show_spinner="Loading QB game logs…")
+@st.cache_data(ttl=3600, show_spinner="Loading QB game logs…")
 def get_qb_games(last_season: int) -> pd.DataFrame:
-    return nflverse.load_qb_games(list(range(1999, last_season + 1)))
+    return nflverse.load_qb_games(list(range(1999, last_season + 1)), ttl_hours=3.0)
 
 
-@st.cache_resource(show_spinner="Running Elo model over every game since 1999…", max_entries=8)
-def get_model(cfg_key: tuple, _cfg: ModelConfig):
+def data_version(sched: pd.DataFrame) -> tuple:
+    """Changes whenever a new result lands, so the cached model is rebuilt."""
+    done = sched[sched["completed"]]
+    return (len(done), str(done["game_id"].iloc[-1]) if len(done) else "")
+
+
+@st.cache_resource(show_spinner="Running Elo model over every game since 1999…", max_entries=4)
+def _build_model(cfg_key: tuple, version: tuple, _cfg: ModelConfig):
     sched = get_schedule()
     return build_model(_cfg, sched, get_qb_games(int(sched["season"].max())))
+
+
+def get_model(cfg: ModelConfig):
+    return _build_model(cfg.key(), data_version(get_schedule()), cfg)
+
+
+def refresh_data() -> None:
+    """Drop every cached download so the next run fetches fresh results, lines and injuries."""
+    from .data.cache import CACHE_DIR
+
+    if CACHE_DIR.exists():
+        for f in CACHE_DIR.iterdir():
+            f.unlink(missing_ok=True)
+    st.cache_data.clear()
+    st.cache_resource.clear()
 
 
 @st.cache_data(ttl=1800, show_spinner="Fetching ESPN lines…")
@@ -119,6 +140,16 @@ def sidebar_config() -> ModelConfig:
             st.rerun()
     cfg = dataclasses.replace(cfg, **vals)
     st.session_state.cfg = cfg
+
+    done = get_schedule().query("completed")
+    if len(done):
+        last = done.iloc[-1]
+        st.sidebar.caption(f"Results through **{last['season']} week {last['week']}** "
+                           f"({pd.Timestamp(last['gameday']):%a %b %d}: {last['away_team']} @ {last['home_team']})")
+    if st.sidebar.button("🔄 Refresh data", help="Re-download scores, lines and injuries now "
+                         "(otherwise they refresh automatically every 1–3 hours)."):
+        refresh_data()
+        st.rerun()
     return cfg
 
 
@@ -139,7 +170,7 @@ def season_week_picker(sched: pd.DataFrame) -> tuple[int, int]:
 def week_table(cfg: ModelConfig, season: int, week: int, use_injuries: bool = True) -> tuple[pd.DataFrame, dict]:
     """Predictions + Vegas comparison for a week, plus provenance info."""
     sched = get_schedule()
-    model = get_model(cfg.key(), cfg)
+    model = get_model(cfg)
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     info = {}
     injuries = keys = None
