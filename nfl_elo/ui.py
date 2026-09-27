@@ -38,10 +38,29 @@ def data_version(sched: pd.DataFrame) -> tuple:
     return (len(done), str(done["game_id"].iloc[-1]) if len(done) else "")
 
 
+@st.cache_data(ttl=3 * 3600, show_spinner="Rating every offense and defense by play-by-play efficiency…")
+def get_efficiency(version: tuple) -> pd.DataFrame:
+    from .model import efficiency
+    try:
+        return efficiency.team_ratings(get_schedule())
+    except Exception:  # no play-by-play available -> Elo runs without it
+        return pd.DataFrame(columns=["game_id", "team", "net_pass", "net_rush"])
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner="Rebuilding past injury reports (first run takes about a minute)…")
+def get_injury_history(version: tuple) -> pd.DataFrame:
+    from .model import injury_history
+    try:
+        return injury_history.history(get_schedule())
+    except Exception:
+        return pd.DataFrame()
+
+
 @st.cache_resource(show_spinner="Running Elo model over every game since 1999…", max_entries=4)
 def _build_model(cfg_key: tuple, version: tuple, _cfg: ModelConfig):
     sched = get_schedule()
-    return build_model(_cfg, sched, get_qb_games(int(sched["season"].max())))
+    return build_model(_cfg, sched, get_qb_games(int(sched["season"].max())), get_efficiency(version),
+                       get_injury_history(version))
 
 
 def get_model(cfg: ModelConfig):
@@ -118,9 +137,12 @@ TUNABLES = [
     ("bye_bonus", "Off-bye bonus", 0.0, 60.0, 1.0, None),
     ("short_week_penalty", "Short-week penalty", 0.0, 40.0, 1.0, None),
     ("rest_per_day", "Rest advantage per day", 0.0, 10.0, 0.5, "Capped at 3 days."),
+    ("eff_pass_w", "Passing efficiency weight", 0.0, 300.0, 5.0,
+     "Elo points per EPA/play of net passing advantage (offense minus opponent's pass defense)."),
     ("qb_scale", "QB value scale", 0.0, 40.0, 1.0,
      "Elo per EPA/game difference between today's starter and the team's usual QB."),
-    ("injury_scale", "Non-QB injury scale", 0.0, 3.0, 0.1, "Multiplier on position-based penalties."),
+    ("injury_scale", "Non-QB injury scale", 0.0, 6.0, 0.1,
+     "Multiplier on position-based penalties (fit on past injury reports: 3.0)."),
     ("qb_injury_min_penalty", "Min. penalty: starting QB out", 0.0, 150.0, 5.0, None),
 ]
 

@@ -16,7 +16,8 @@ if info.get("injury_source"):
 
 ADJ_LABELS = {
     "adj_hfa": "Home field", "adj_travel": "Travel", "adj_rest_bye": "Bye / short week",
-    "adj_rest_days": "Rest-day edge", "adj_qb": "QB change vs. usual starter", "adj_injuries": "Injuries",
+    "adj_rest_days": "Rest-day edge", "adj_qb": "QB change vs. usual starter",
+    "adj_efficiency": "Play-by-play passing efficiency", "adj_injuries": "Injuries",
 }
 
 for r in df.sort_values(["gameday", "gametime"]).itertuples():
@@ -68,3 +69,6 @@ for r in df.sort_values(["gameday", "gametime"]).itertuples():
                            + (f", ML {r.home_team} {r.home_ml:+.0f} / {r.away_team} {r.away_ml:+.0f}"
                               if pd.notna(r.home_ml) else "")
                            + (f", total {r.total:.1f}" if pd.notna(r.total) else ""))
+                if pd.notna(r.ats_cover_p):
+                    st.caption(f"Against the spread: **{r.ats_side}** covers {r.ats_cover_p:.0%} of non-push outcomes "
+                               f"(push {r.ats_push_p:.1%}, key numbers included).")

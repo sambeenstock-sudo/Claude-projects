@@ -13,7 +13,7 @@ ELO_PER_POINT = 25.0
 class ModelConfig:
     # --- core Elo -----------------------------------------------------------
     mean_elo: float = 1505.0
-    k: float = 26.0                    # K for the in-season "form" rating
+    k: float = 22.0                    # K for the in-season "form" rating
     use_mov: bool = True               # margin-of-victory multiplier (538 style)
 
     # --- preseason prior ----------------------------------------------------
@@ -40,13 +40,24 @@ class ModelConfig:
     qb_prior_games: float = 6.0        # shrinkage of a QB with few games toward replacement
     team_qb_ewma_games: float = 16.0   # memory of the team's "usual" QB value
 
+    # --- play-by-play efficiency (Elo points per EPA/play of net advantage) ---
+    # Fit on 2008-2019: passing efficiency adds a little beyond Elo (holdout log loss 0.6285 -> 0.6280);
+    # rushing efficiency adds nothing, so its weight is 0.
+    eff_pass_w: float = 75.0
+    eff_rush_w: float = 0.0
+
     # --- injuries -----------------------------------------------------------
     key_snap_share: float = 0.60       # snap share needed to count as a key player
     status_out: float = 1.0
     status_doubtful: float = 0.75
     status_questionable: float = 0.25
-    injury_scale: float = 1.0          # global multiplier on non-QB injury penalties
-    non_qb_injury_cap: float = 45.0    # max total non-QB injury penalty per team
+    # Fit on historical official injury reports (2016-2021, checked on 2022-2025): injuries are
+    # worth ~3x the original hand-set position weights; holdout log loss 0.6280 -> 0.6265.
+    injury_scale: float = 3.0          # global multiplier on non-QB injury penalties
+    # fitted multipliers on each position unit's raw penalty (see model/injury_history.py)
+    injury_unit_mult: dict = field(default_factory=lambda: {
+        "OL": 1.0, "SKILL": 1.0, "FRONT": 1.0, "SECONDARY": 1.0, "ST": 1.0})
+    non_qb_injury_cap: float = 90.0    # max total non-QB injury penalty per team
     qb_injury_min_penalty: float = 40.0  # floor when the starting QB is out
 
     position_weights: dict = field(default_factory=lambda: {
@@ -82,6 +93,7 @@ class ModelConfig:
         d = asdict(self)
         d["position_weights"] = tuple(sorted(d["position_weights"].items()))
         d["unit_caps"] = tuple(sorted(d["unit_caps"].items()))
+        d["injury_unit_mult"] = tuple(sorted(d["injury_unit_mult"].items()))
         return tuple(sorted(d.items()))
 
 

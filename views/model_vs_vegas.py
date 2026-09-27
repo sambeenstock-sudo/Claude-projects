@@ -61,6 +61,7 @@ table = pd.DataFrame({
     "Edge": df["edge"],
     "EV / $100": df["ev_per_100"],
     "Kelly": df["kelly"],
+    "ATS pick": df["ats_side"], "Cover %": df["ats_cover_p"], "Push %": df["ats_push_p"],
     "Flag": ["🔥" if e >= threshold else "" for e in df["edge"].fillna(0)],
     "Source": df["line_source"],
 })
@@ -74,6 +75,10 @@ st.dataframe(
         "Vegas line (home)": st.column_config.NumberColumn(format="%+.1f"),
         "EV / $100": st.column_config.NumberColumn(format="$%.2f"),
         "Kelly": st.column_config.NumberColumn(format="percent", help="Full-Kelly stake; most bettors use ¼ of this."),
+        "Cover %": st.column_config.NumberColumn(format="percent",
+                                                 help="Model chance the ATS pick covers (pushes excluded), using the "
+                                                      "real distribution of NFL margins with key numbers 3, 7, 10, 14"),
+        "Push %": st.column_config.NumberColumn(format="percent", help="Chance the game lands exactly on the spread"),
     },
 )
 flagged = table[(table["Flag"] != "") & (table["Status"] == "Upcoming")]

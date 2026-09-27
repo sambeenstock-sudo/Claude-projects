@@ -79,8 +79,10 @@ def calibration(df: pd.DataFrame, bins: int = 10) -> pd.DataFrame:
     return out
 
 
-def run_backtest(cfg: ModelConfig, schedule: pd.DataFrame, qb_games, seasons: list[int]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    model = build_model(cfg, schedule, qb_games)
+def run_backtest(cfg: ModelConfig, schedule: pd.DataFrame, qb_games, seasons: list[int],
+                 efficiency: pd.DataFrame | None = None, injuries: pd.DataFrame | None = None
+                 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    model = build_model(cfg, schedule, qb_games, efficiency, injuries)
     df = scored_games(model.history_frame(), schedule)
     df = df[df["season"].isin(seasons)]
     return df, by_season(df)
@@ -102,7 +104,9 @@ def main() -> None:
     seasons = _parse_seasons(args.seasons)
     schedule = load_schedules()
     qb = load_qb_games(list(range(1999, int(schedule["season"].max()) + 1)))
-    df, seasonal = run_backtest(ModelConfig(), schedule, qb, seasons)
+    from . import efficiency, injury_history
+    df, seasonal = run_backtest(ModelConfig(), schedule, qb, seasons, efficiency.team_ratings(schedule),
+                                injury_history.history(schedule))
     pd.set_option("display.width", 200)
     print(seasonal.round(4).to_string(index=False))
     print("\nOverall:")

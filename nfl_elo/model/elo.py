@@ -87,8 +87,15 @@ class QBTracker:
 
 
 class EloModel:
-    def __init__(self, cfg: ModelConfig, qb_games: pd.DataFrame | None = None):
+    def __init__(self, cfg: ModelConfig, qb_games: pd.DataFrame | None = None,
+                 efficiency: pd.DataFrame | None = None, injuries: pd.DataFrame | None = None):
         self.cfg = cfg
+        # (game_id, team) -> non-QB injury penalty from that week's official report (injury_history.py)
+        from .injury_history import team_penalty
+        self.inj = team_penalty(injuries, cfg) if injuries is not None else {}
+        # (game_id, team) -> (net pass EPA/play, net rush EPA/play), pre-game (see efficiency.py)
+        self.eff = {} if efficiency is None else {
+            (r.game_id, r.team): (r.net_pass, r.net_rush) for r in efficiency.itertuples(index=False)}
         self.teams: dict[str, TeamState] = {}
         self.season: int | None = None
         self.history: list[dict] = []
@@ -128,13 +135,23 @@ class EloModel:
             return 0.0
         return self.cfg.qb_scale * (self.qb.value(qb_id) - t.qb_value)
 
-    def matchup(self, g) -> dict:
-        """Pre-game ratings, adjustments and probability for a schedule row."""
+    def matchup(self, g, report_injuries: bool = True) -> dict:
+        """Pre-game ratings, adjustments and probability for a schedule row.
+
+        ``report_injuries``: apply the historical official-report injury penalty (backtests and
+        rating updates). Live predictions pass False and apply the current report instead.
+        """
         home, away = g.home_team, g.away_team
         th, ta = self._team(home), self._team(away)
         adj = game_adjustments(home, away, bool(g.neutral), g.home_rest, g.away_rest, self.cfg)
         adj["qb"] = self.qb_adjustment(home, getattr(g, "home_qb_id", None)) - \
             self.qb_adjustment(away, getattr(g, "away_qb_id", None))
+        if self.eff and (self.cfg.eff_pass_w or self.cfg.eff_rush_w):
+            hp, hr = self.eff.get((g.game_id, home), (0.0, 0.0))
+            ap, ar = self.eff.get((g.game_id, away), (0.0, 0.0))
+            adj["efficiency"] = self.cfg.eff_pass_w * (hp - ap) + self.cfg.eff_rush_w * (hr - ar)
+        if report_injuries and self.inj:
+            adj["injuries"] = self.inj.get((g.game_id, away), 0.0) - self.inj.get((g.game_id, home), 0.0)
         rh, ra = th.rating(self.cfg), ta.rating(self.cfg)
         diff = rh - ra + sum(adj.values())
         return {

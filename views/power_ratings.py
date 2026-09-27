@@ -14,6 +14,11 @@ from nfl_elo.totals import ui as tot_ui  # noqa: E402
 
 pts = tot_ui.get_totals_model().ratings_frame()
 r = r.merge(pts, on="team", how="left")
+_eff = ui.get_efficiency(ui.data_version(ui.get_schedule()))
+if not _eff.empty:
+    _cur = _eff[_eff["game_id"].isin(ui.get_schedule().query("not completed")["game_id"])]
+    _last = (_cur if not _cur.empty else _eff).groupby("team").head(1)[["team", "off_pass", "def_pass"]]
+    r = r.merge(_last, on="team", how="left")
 r.index = range(1, len(r) + 1)
 m = cfg.mean_elo
 r["vs_avg_pts"] = (r["elo"] - m) / ELO_PER_POINT
@@ -21,7 +26,7 @@ st.caption(f"Ratings entering the next game, season {model.season}. "
            "Rating = prior weight × preseason prior + (1 − prior weight) × in-season form. "
            "'vs avg' is the point spread against a league-average team on a neutral field.")
 st.dataframe(
-    r[["team", "elo", "vs_avg_pts", "off_pts", "def_pts", "record", "point_diff", "prior", "form", "prior_weight",
+    r[["team", "elo", "vs_avg_pts", "off_pts", "def_pts"] + [c for c in ("off_pass", "def_pass") if c in r] + ["record", "point_diff", "prior", "form", "prior_weight",
        "qb", "qb_value"]],
     width="stretch", height=min(1200, 36 * len(r) + 40),
     column_config={
@@ -31,6 +36,10 @@ st.dataframe(
                                                  help="Points scored above an average offense (from the over/under model)"),
         "def_pts": st.column_config.NumberColumn("Defense (pts)", format="%+.1f",
                                                  help="Points allowed above average; negative = good defense"),
+        "off_pass": st.column_config.NumberColumn("Pass off. EPA", format="%+.3f",
+                                                  help="Passing EPA/play vs average (opponent-adjusted, no garbage time)"),
+        "def_pass": st.column_config.NumberColumn("Pass def. EPA", format="%+.3f",
+                                                  help="Passing EPA/play allowed vs average; negative = good"),
         "record": "Record", "point_diff": st.column_config.NumberColumn("Pt diff", format="%+d"),
         "prior": st.column_config.NumberColumn("Preseason prior", format="%.0f"),
         "form": st.column_config.NumberColumn("In-season form", format="%.0f"),

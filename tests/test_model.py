@@ -91,7 +91,7 @@ def _keys():
 
 
 def test_injury_penalties_key_players_and_status():
-    cfg = ModelConfig()
+    cfg = ModelConfig(injury_scale=1.0)
     inj = pd.DataFrame({"team": ["KC"] * 3, "player": ["A", "B", "C"], "position": ["T", "CB", "WR"],
                         "status": ["Out", "Questionable", "Out"], "detail": None, "source": "ESPN"})
     totals, detail = injury_penalties(inj, _keys(), cfg)
@@ -111,8 +111,16 @@ def test_manual_overrides_add_and_remove():
     assert totals["KC"] > 0  # manual player counts even without snap data
 
 
+def test_injury_scale_applied_after_unit_caps():
+    inj = pd.DataFrame({"team": ["KC"], "player": ["A"], "position": ["T"], "status": ["Out"], "detail": None,
+                        "source": "ESPN"})
+    one, _ = injury_penalties(inj, _keys(), ModelConfig(injury_scale=1.0))
+    three, _ = injury_penalties(inj, _keys(), ModelConfig(injury_scale=3.0))
+    assert three["KC"] == pytest.approx(3 * one["KC"])
+
+
 def test_injury_unit_cap():
-    cfg = ModelConfig()
+    cfg = ModelConfig(injury_scale=1.0)
     n = 6
     inj = pd.DataFrame({"team": ["KC"] * n, "player": list("abcdef"), "position": ["CB"] * n,
                         "status": ["Out"] * n, "detail": None, "source": "ESPN"})

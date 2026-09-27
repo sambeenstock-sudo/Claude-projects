@@ -114,15 +114,18 @@ def injury_penalties(injuries: pd.DataFrame, keys: pd.DataFrame, cfg: ModelConfi
         inj = inj[inj["pos"] != "QB"]
 
     inj["weight"] = inj["pos"].map(cfg.position_weights).fillna(2.0)
-    inj["raw"] = inj["weight"] * (inj["share"] / 0.85).clip(upper=1.0) * inj["mult"] * cfg.injury_scale
+    inj["raw"] = inj["weight"] * (inj["share"] / 0.85).clip(upper=1.0) * inj["mult"]
     inj["unit"] = inj["pos"].map(UNIT_OF_POSITION).fillna("OTHER")
 
+    # Same order as the backtest (injury_history.py): cap each unit's raw penalty, then apply the
+    # fitted unit multipliers and overall scale, then the team cap.
     totals: dict[str, float] = {}
     for team, t in inj.groupby("team"):
         total = 0.0
         for unit, u in t.groupby("unit"):
-            total += min(u["raw"].sum(), cfg.unit_caps.get(unit, 10.0))
-        totals[team] = min(total, cfg.non_qb_injury_cap)
+            total += min(u["raw"].sum(), cfg.unit_caps.get(unit, 10.0)) * cfg.injury_unit_mult.get(unit, 1.0)
+        totals[team] = min(total * cfg.injury_scale, cfg.non_qb_injury_cap)
+    inj["raw"] = inj["raw"] * cfg.injury_scale  # per-player detail shown in Elo points
     detail = inj[["team", "player", "pos", "status", "share", "mult", "raw", "unit", "source"]]
     return totals, detail.rename(columns={"raw": "elo_penalty"}).sort_values(
         ["team", "elo_penalty"], ascending=[True, False])

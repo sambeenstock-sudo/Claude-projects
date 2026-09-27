@@ -13,8 +13,9 @@ from .elo import EloModel
 from .injuries import injury_penalties, norm_name
 
 
-def build_model(cfg: ModelConfig, schedule: pd.DataFrame, qb_games: pd.DataFrame | None) -> EloModel:
-    return EloModel(cfg, qb_games).run(schedule)
+def build_model(cfg: ModelConfig, schedule: pd.DataFrame, qb_games: pd.DataFrame | None,
+                efficiency: pd.DataFrame | None = None, injuries: pd.DataFrame | None = None) -> EloModel:
+    return EloModel(cfg, qb_games, efficiency, injuries).run(schedule)
 
 
 def current_week(schedule: pd.DataFrame, season: int) -> int:
@@ -53,11 +54,13 @@ def predict_games(model: EloModel, games: pd.DataFrame, injuries: pd.DataFrame |
     for g in games.itertuples(index=False):
         if g.completed and not hist.empty and g.game_id in hist.index:
             r = hist.loc[g.game_id].to_dict()
-            r.update({"game_id": g.game_id, "adj_injuries": 0.0, "qb_injury_note": None})
+            r.update({"game_id": g.game_id, "adj_injuries": r.get("adj_injuries", 0.0), "qb_injury_note": None})
+            if pd.isna(r["adj_injuries"]):
+                r["adj_injuries"] = 0.0
         else:
             if model.season != g.season:
                 model.start_season(int(g.season))
-            r = model.matchup(g)
+            r = model.matchup(g, report_injuries=False)  # live report applied below
             qb_h, note_h = _qb_injury_penalty(model, g.home_team, g.home_qb_id, g.home_qb_name, injuries)
             qb_a, note_a = _qb_injury_penalty(model, g.away_team, g.away_qb_id, g.away_qb_name, injuries)
             inj = -(non_qb.get(g.home_team, 0.0) + qb_h) + (non_qb.get(g.away_team, 0.0) + qb_a)
@@ -141,4 +144,19 @@ def compare_to_vegas(preds: pd.DataFrame, lines: pd.DataFrame, cfg: ModelConfig)
         pick_p.append(p)
     df["value_side"], df["edge"], df["ev_per_100"], df["kelly"], df["value_side_p"] = side, edge, ev, kelly, pick_p
     df["spread_diff"] = df["model_margin"] - df["vegas_margin"]
+
+    # Against the spread, with key numbers (3, 7, ...): P(cover), P(push) for the side the model likes.
+    from .margins import default as margin_model
+    mm = margin_model()
+    side, cov, push = [], [], []
+    for r in df.itertuples():
+        if pd.isna(r.home_spread) or pd.isna(r.model_margin):
+            side.append(None); cov.append(np.nan); push.append(np.nan)
+            continue
+        c, pu, a = mm.cover(r.model_margin, r.home_spread)
+        home = c >= a
+        side.append(f"{r.home_team} {r.home_spread:+g}" if home else f"{r.away_team} {-r.home_spread:+g}")
+        cov.append((c if home else a) / max(c + a, 1e-12))
+        push.append(pu)
+    df["ats_side"], df["ats_cover_p"], df["ats_push_p"] = side, cov, push
     return df
