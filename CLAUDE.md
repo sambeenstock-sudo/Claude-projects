@@ -20,8 +20,19 @@ leaving it as-is once the project has code.
 /
 ├── cat-stretch/
 │   └── index.html   # Self-contained canvas animation (no build step): a fluffy cat stretching on a bed
+├── layla-bath/      # Photo-based WebGL animation of Layla in the sink (tap -> spray -> magic dry-off)
+│   ├── index.html   # Page + WebGL mesh-warp rig, water/towel/dryer effects (loads assets/ relatively)
+│   ├── assets/      # Generated: plate.jpg (decluttered sink), cat.webp (cutout), aux.png, shadow.png
+│   ├── source/      # Original photo and BiRefNet matte used to generate assets/
+│   └── tools/build_assets.py  # Regenerates assets/ from source/ (numpy, opencv, scipy, pillow)
 └── CLAUDE.md
 ```
+
+`layla-bath` must be served over HTTP (WebGL can't read images from `file://`), e.g.
+`npx http-server layla-bath`. Regenerate assets with
+`python3 layla-bath/tools/build_assets.py layla-bath/source/layla-sink.jpg layla-bath/source/layla-matte.png`.
+The matte came from `rembg` with the `birefnet-general` model. Add `#wet` or `#dry` to the URL to
+open mid-sequence.
 
 `cat-stretch/index.html` is plain HTML/CSS/JS drawn procedurally on a `<canvas>`; open it in a browser
 to run it. Append `#peak` to the URL to open at the peak of the stretch.

@@ -1,0 +1,997 @@
+<title>Layla's Sink Spa</title>
+<meta name="description" content="Layla, a fluffy lynx-point cat, relaxes in the bathroom sink until the tap sprays her. A magic towel and hair dryer then fluff her back up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;1,500&family=Nunito+Sans:wght@400;600;700&family=Great+Vibes&display=swap">
+<style>
+  :root {
+    --bg: #edf0f1;
+    --surface: #f8f9fa;
+    --ink: #1b2326;
+    --muted: #57666c;
+    --line: #cfd6d9;
+    --gold: #9a6d22;
+    --gold-soft: #f3e6c9;
+    --water: #2b7890;
+    --on-gold: #fffaf0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1315;
+      --surface: #182024;
+      --ink: #e5ebed;
+      --muted: #97a6ac;
+      --line: #2b373c;
+      --gold: #e2b461;
+      --gold-soft: #3a3020;
+      --water: #7cc3d8;
+      --on-gold: #1a1307;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1315;
+    --surface: #182024;
+    --ink: #e5ebed;
+    --muted: #97a6ac;
+    --line: #2b373c;
+    --gold: #e2b461;
+    --gold-soft: #3a3020;
+    --water: #7cc3d8;
+    --on-gold: #1a1307;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { background: var(--bg); }
+  body {
+    color: var(--ink);
+    font: 16px/1.55 "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-inline: 16px;
+    padding-block: 24px 40px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 20px; }
+  header { display: grid; gap: 6px; max-width: 60ch; }
+  .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  h1 {
+    margin: 0; font-family: "Playfair Display", Georgia, "Times New Roman", serif; font-weight: 500;
+    font-size: clamp(32px, 5vw, 50px); line-height: 1.05; text-wrap: balance;
+  }
+  h1 em { color: var(--gold); }
+  .lede { margin: 0; color: var(--muted); }
+  .layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .stage {
+    position: relative; margin: 0; border-radius: 16px; overflow: hidden;
+    flex: 0 1 auto; width: min(100%, calc((100vh - 60px) * .75), 640px); aspect-ratio: 1125 / 1500; max-width: 100%;
+    background: #d9dcdc; box-shadow: 0 30px 60px -34px rgba(10, 20, 25, .6); cursor: pointer;
+  }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .chip {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0;
+    padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap;
+    background: rgba(20, 28, 32, .62); color: #fff; pointer-events: none; transition: opacity .4s;
+    backdrop-filter: blur(4px);
+  }
+  .chip[data-off="true"] { opacity: 0; }
+  .loading {
+    position: absolute; inset: 0; display: grid; place-items: center; margin: 0;
+    color: #3f4a4e; font-weight: 700; background: #e6e8e8;
+  }
+  .panel { display: grid; gap: 16px; flex: 1 1 240px; max-width: 340px; }
+  .panel h2 { margin: 0; font-family: "Playfair Display", Georgia, serif; font-weight: 500; font-size: 22px; }
+  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
+  ol.steps li {
+    counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start;
+    padding: 9px 10px; border-radius: 10px; color: var(--muted); transition: background .3s, color .3s;
+  }
+  ol.steps li::before {
+    content: counter(s); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+    border: 1px solid var(--line); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  ol.steps li b { display: block; color: var(--ink); font-weight: 700; }
+  ol.steps li span { font-size: 14px; }
+  ol.steps li.on { background: var(--gold-soft); color: var(--ink); }
+  ol.steps li.on::before { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+  button {
+    font: inherit; font-weight: 700; font-size: 15px; border-radius: 99px; padding: 11px 18px; cursor: pointer;
+    border: 1px solid var(--gold); background: var(--gold); color: var(--on-gold); justify-self: start;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, .stage:focus-visible { outline: 3px solid var(--water); outline-offset: 3px; }
+  .note { margin: 0; font-size: 13px; color: var(--muted); }
+  @media (max-width: 760px) {
+    .stage { width: 100%; }
+    .panel { max-width: none; }
+  }
+</style>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Bathroom · one fluffy sink cat</p>
+    <h1>Layla's <em>sink spa</em></h1>
+    <p class="lede">Layla has claimed the sink, like always. Tap the sink to turn on the tap and see how she takes it.</p>
+  </header>
+
+  <div class="layout">
+    <figure class="stage" id="stage" tabindex="0" role="button" aria-label="Layla lying in the bathroom sink. Press to turn on the tap.">
+      <canvas id="bg"></canvas>
+      <canvas id="gl"></canvas>
+      <canvas id="fx"></canvas>
+      <p class="chip" id="chip">Tap the sink</p>
+      <p class="loading" id="loading">Warming up the bathroom…</p>
+    </figure>
+
+    <aside class="panel">
+      <h2>What happens</h2>
+      <ol class="steps" id="steps">
+        <li class="on"><div><b>Relaxing</b><span>Soft eyes, slow blinks, a lazy tail.</span></div></li>
+        <li><div><b>Splash</b><span>The tap sprays her fur.</span></div></li>
+        <li><div><b>Soggy and annoyed</b><span>Ears back, glaring, dripping.</span></div></li>
+        <li><div><b>Magic dry-off</b><span>A golden towel and hair dryer fly in.</span></div></li>
+        <li><div><b>Fluffy again</b><span>Back to her usual cloud of fur.</span></div></li>
+      </ol>
+      <button id="tap" type="button">Turn on the tap</button>
+      <p class="note">Her fur, face and sink come from your photo. Her ears, eyelids, tail and wet fur are animated on top.</p>
+    </aside>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const PW = 1125, PH = 1500;
+  const CROP = { x: 130, y: 400, w: 995, h: 770 };
+  const OUTLET = [603, 232];
+
+  // ---------- helpers ----------
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const win = (t, a, b, c, d) => smooth(a, b, t) * (1 - smooth(c, d, t));
+  const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const rnd = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  function pathAt(pts, t) { // piecewise-linear keyframes [[t, x, y], ...] with easing between
+    if (t <= pts[0][0]) return [pts[0][1], pts[0][2]];
+    for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) {
+      const u = easeIO((t - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
+      return [lerp(pts[i - 1][1], pts[i][1], u), lerp(pts[i - 1][2], pts[i][2], u)];
+    }
+    const l = pts[pts.length - 1]; return [l[1], l[2]];
+  }
+  function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; });
+  }
+
+  const stage = document.getElementById('stage');
+  const bg = document.getElementById('bg'), glc = document.getElementById('gl'), fx = document.getElementById('fx');
+  const bctx = bg.getContext('2d'), fctx = fx.getContext('2d');
+  const chip = document.getElementById('chip'), tapBtn = document.getElementById('tap');
+  const stepEls = [...document.querySelectorAll('#steps li')];
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- sprites ----------
+  function sprite(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); return c; }
+  const BEAD = sprite(48, (g, s) => {
+    const r = s / 2;
+    let gr = g.createRadialGradient(r, r * 1.1, r * .2, r, r, r * .95);
+    gr.addColorStop(0, 'rgba(210,225,235,0.10)'); gr.addColorStop(.7, 'rgba(120,140,155,0.28)'); gr.addColorStop(1, 'rgba(40,55,70,0.55)');
+    g.fillStyle = gr; g.beginPath(); g.arc(r, r, r * .92, 0, 7); g.fill();
+    gr = g.createRadialGradient(r * .68, r * .62, 0, r * .68, r * .62, r * .42);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(r * .68, r * .62, r * .42, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = s * .05;
+    g.beginPath(); g.arc(r, r, r * .7, .3, 1.5); g.stroke();
+  });
+  function starSprite(core, glow) {
+    return sprite(96, (g, s) => {
+      const r = s / 2;
+      let gr = g.createRadialGradient(r, r, 0, r, r, r);
+      gr.addColorStop(0, glow); gr.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      g.fillStyle = core;
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4, rr = i % 2 === 0 ? r * .95 : r * .12;
+        g.lineTo(r + Math.cos(a) * rr, r + Math.sin(a) * rr);
+      }
+      g.closePath(); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(r, r, r * .1, 0, 7); g.fill();
+    });
+  }
+  const STAR_GOLD = starSprite('rgba(255,226,150,1)', 'rgba(255,205,120,.55)');
+  const STAR_WHITE = starSprite('rgba(255,255,255,1)', 'rgba(210,235,255,.5)');
+
+  // ---------- towel texture ----------
+  function makeTowel() {
+    const W = 560, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const r = 26;
+    g.beginPath(); g.moveTo(r, 0); g.arcTo(W, 0, W, H, r); g.arcTo(W, H, 0, H, r); g.arcTo(0, H, 0, 0, r); g.arcTo(0, 0, W, 0, r); g.closePath();
+    g.save(); g.clip();
+    let gr = g.createLinearGradient(0, 0, W, H);
+    gr.addColorStop(0, '#f7efe1'); gr.addColorStop(.5, '#efe3cd'); gr.addColorStop(1, '#e6d6ba');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // terry loops
+    for (let i = 0; i < 26000; i++) {
+      const x = rnd() * W, y = rnd() * H, s = rnd();
+      g.strokeStyle = s < .55 ? `rgba(255,252,244,${.2 + rnd() * .3})` : `rgba(150,120,80,${.05 + rnd() * .08})`;
+      g.lineWidth = .6 + rnd() * .6;
+      g.beginPath(); g.arc(x, y, .7 + rnd() * 1.1, rnd() * 6, rnd() * 6 + 3); g.stroke();
+    }
+    // gold jacquard bands near both ends
+    for (const bx of [58, W - 58 - 46]) {
+      gr = g.createLinearGradient(bx, 0, bx + 46, 0);
+      gr.addColorStop(0, '#9c7426'); gr.addColorStop(.25, '#f2d78a'); gr.addColorStop(.5, '#c79a3f'); gr.addColorStop(.75, '#f6e2a4'); gr.addColorStop(1, '#8e6620');
+      g.fillStyle = gr; g.fillRect(bx, 0, 46, H);
+      g.fillStyle = 'rgba(255,245,215,.55)';
+      for (let y = 6; y < H; y += 18) {
+        g.beginPath(); g.moveTo(bx + 23, y); g.lineTo(bx + 33, y + 9); g.lineTo(bx + 23, y + 18); g.lineTo(bx + 13, y + 9); g.closePath(); g.fill();
+      }
+      g.fillStyle = 'rgba(120,85,25,.55)';
+      for (let y = 6; y < H; y += 18) { g.beginPath(); g.arc(bx + 23, y + 9, 2, 0, 7); g.fill(); }
+      g.strokeStyle = '#b48834'; g.lineWidth = 2;
+      for (const off of [-8, -4, 50, 54]) { g.beginPath(); g.moveTo(bx + off, 0); g.lineTo(bx + off, H); g.stroke(); }
+      for (let i = 0; i < 2500; i++) {
+        g.fillStyle = `rgba(${rnd() < .5 ? '255,240,200' : '90,60,20'},${.08 + rnd() * .1})`;
+        g.fillRect(bx - 10 + rnd() * 66, rnd() * H, 1.2, 1.2);
+      }
+    }
+    // embroidered monogram
+    g.save(); g.translate(W / 2, H / 2 + 8);
+    g.font = '150px "Great Vibes", "Snell Roundhand", "Apple Chancery", cursive';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(90,60,20,.35)'; g.fillText('L', 3, 4);
+    gr = g.createLinearGradient(-40, -60, 40, 60);
+    gr.addColorStop(0, '#f7e3a3'); gr.addColorStop(.45, '#c8973b'); gr.addColorStop(.7, '#f3d98f'); gr.addColorStop(1, '#9b7022');
+    g.fillStyle = gr; g.fillText('L', 0, 0);
+    g.restore();
+    // hemmed edge
+    gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, 'rgba(120,95,55,.25)'); gr.addColorStop(.04, 'rgba(120,95,55,0)'); gr.addColorStop(.96, 'rgba(120,95,55,0)'); gr.addColorStop(1, 'rgba(120,95,55,.3)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.restore();
+    return c;
+  }
+
+  // ---------- WebGL ----------
+  const gl = glc.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: true });
+  const HP = gl && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0 ? 'highp' : 'mediump';
+
+  const VS = `
+    attribute vec2 aPos; attribute vec2 aUv; attribute float aShade;
+    uniform vec2 uRes, uOff; varying vec2 vUv; varying float vShade;
+    void main(){ vUv = aUv; vShade = aShade; vec2 p = aPos + uOff; gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0); }`;
+  const FS_CAT = `
+    precision ${HP} float;
+    varying vec2 vUv; varying float vShade;
+    uniform sampler2D uCat, uAux;
+    uniform vec2 uTex;
+    uniform float uWet, uEyeAng;
+    uniform vec3 uDry;
+    uniform vec4 uEyeL, uEyeR;
+    uniform vec3 uLidL, uLidR;
+    vec2 lid(vec2 px, vec4 e, vec3 L, float inner, inout float shade){
+      vec2 d = px - e.xy;
+      float c = cos(uEyeAng), s = sin(uEyeAng);
+      vec2 l = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
+      float u = l.x / e.z, v = l.y / e.w;
+      float r2 = u * u + v * v;
+      if (r2 > 1.7) return px;
+      float fall = 1.0 - smoothstep(1.0, 1.7, r2);
+      float vl = -1.25 + 2.5 * L.x * (1.0 - 0.14 * u * u) + L.z * L.x * u * inner * 0.7;
+      float vb = 1.25 - 2.5 * L.y * (1.0 - 0.14 * u * u);
+      vec2 ls;
+      if (v < vl) {
+        ls = vec2(l.x, (-1.3 - (vl - v) * 0.55) * e.w);
+        shade *= mix(1.0, 0.42, fall * smoothstep(0.26, 0.0, vl - v) * step(0.03, L.x));
+      } else if (v > vb) {
+        ls = vec2(l.x, (1.3 + (v - vb) * 0.55) * e.w);
+        shade *= mix(1.0, 0.7, fall * smoothstep(0.2, 0.0, v - vb) * step(0.03, L.y));
+      } else return px;
+      vec2 src = e.xy + vec2(c * ls.x - s * ls.y, s * ls.x + c * ls.y);
+      return mix(px, src, fall);
+    }
+    void main(){
+      vec2 px = vUv * uTex;
+      float shade = 1.0;
+      px = lid(px, uEyeL, uLidL, 1.0, shade);
+      px = lid(px, uEyeR, uLidR, -1.0, shade);
+      vec4 c = texture2D(uCat, px / uTex);
+      vec3 aux = texture2D(uAux, vUv).rgb;
+      float d = aux.r, tail = aux.g, lic = aux.b;
+      vec2 dd = px - uDry.xy;
+      float wet = clamp(uWet - uDry.z * exp(-dot(dd, dd) / 26000.0), 0.0, 1.0);
+      float fl = mix(0.3, 1.0, tail);
+      float thr = wet * (0.04 + 0.5 * fl * fl) + (lic - 0.5) * 0.42 * wet * fl;
+      float keep = smoothstep(thr - 0.015, thr + 0.03, d);
+      keep = mix(1.0, keep, smoothstep(0.0, 0.08, wet));
+      float a = c.a * keep;
+      a = mix(a, smoothstep(0.25, 0.75, a), wet * 0.7);
+      vec3 col = c.rgb * shade * vShade;
+      vec3 wc = pow(col, vec3(1.45)) * (0.76 + 0.48 * lic);
+      wc += smoothstep(0.68, 0.94, lic) * 0.22 * vec3(0.9, 0.95, 1.0);
+      col = mix(col, wc, wet);
+      gl_FragColor = vec4(col * a, a);
+    }`;
+  const FS_SHADOW = `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uShadow, uAux; uniform float uWet;
+    void main(){
+      float s = texture2D(uShadow, vUv).r;
+      float tail = texture2D(uAux, vUv).g;
+      float a = smoothstep(0.12 + uWet * mix(0.25, 0.55, tail), 1.0, s) * 0.34;
+      gl_FragColor = vec4(vec3(0.05, 0.08, 0.1) * a, a);
+    }`;
+  const FS_TOWEL = `
+    precision mediump float;
+    varying vec2 vUv; varying float vShade;
+    uniform sampler2D uTowel; uniform float uAlpha, uShadow;
+    void main(){
+      vec4 t = texture2D(uTowel, vUv);
+      float a = t.a * uAlpha;
+      if (uShadow > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, a * 0.28); return; }
+      gl_FragColor = vec4(t.rgb * vShade * a, a);
+    }`;
+  function program(vs, fs) {
+    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aUv'); gl.bindAttribLocation(p, 2, 'aShade');
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+    return { p, u };
+  }
+  function texture(src) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  function mesh(nv, uv, idx) {
+    const m = { pos: new Float32Array(nv * 2), shade: new Float32Array(nv).fill(1), n: idx.length };
+    m.bPos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.bPos); gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.DYNAMIC_DRAW);
+    m.bUv = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.bUv); gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW);
+    m.bShade = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.bShade); gl.bufferData(gl.ARRAY_BUFFER, m.shade, gl.DYNAMIC_DRAW);
+    m.bIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    return m;
+  }
+  function drawMesh(m) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.bPos); gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.bUv); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.bShade); gl.bufferData(gl.ARRAY_BUFFER, m.shade, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx);
+    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
+  }
+
+  // ---------- rig ----------
+  const HEAD_C = [318, 650], NECK = [440, 770], BODY_C = [700, 880], TAIL_P = [1100, 690];
+  const EARS = [
+    { b: [322, 522], t: [311, 427], hw: 30 },
+    { b: [488, 616], t: [537, 585], hw: 27 }
+  ];
+  const EYE_ANG = 0.49;
+  const EYE_L = [275 - CROP.x, 633 - CROP.y, 19, 16];
+  const EYE_R = [370 - CROP.x, 684 - CROP.y, 30, 15];
+
+  let catMesh, rest, W8, towelMesh, towelTex, progCat, progTowel, progShadow, texCat, texAux, texShadow, auxData;
+  const STEP = 9;
+
+  function auxAt(x, y, ch) { // photo coords
+    const ix = clamp(Math.round(x - CROP.x), 0, CROP.w - 1), iy = clamp(Math.round(y - CROP.y), 0, CROP.h - 1);
+    return auxData[(iy * CROP.w + ix) * 4 + ch] / 255;
+  }
+
+  function buildRig() {
+    const cols = Math.ceil(CROP.w / STEP) + 1, rows = Math.ceil(CROP.h / STEP) + 1, nv = cols * rows;
+    const uv = new Float32Array(nv * 2);
+    rest = new Float32Array(nv * 2);
+    // per-vertex weights: head, ear0, ear1, tail, body, edge, nx, ny, inside
+    W8 = { head: new Float32Array(nv), ear0: new Float32Array(nv), ear1: new Float32Array(nv), tail: new Float32Array(nv),
+      body: new Float32Array(nv), edge: new Float32Array(nv), nx: new Float32Array(nv), ny: new Float32Array(nv), d: new Float32Array(nv), ph: new Float32Array(nv) };
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const k = j * cols + i;
+      const lx = Math.min(i * STEP, CROP.w), ly = Math.min(j * STEP, CROP.h);
+      const x = CROP.x + lx, y = CROP.y + ly;
+      rest[k * 2] = x; rest[k * 2 + 1] = y;
+      uv[k * 2] = lx / CROP.w; uv[k * 2 + 1] = ly / CROP.h;
+      const dh = Math.hypot(x - HEAD_C[0], y - HEAD_C[1]);
+      let hw = 1 - smooth(115, 195, dh);
+      hw *= smooth(40, 85, Math.hypot(x - 205, y - 758)); // keep the reaching paw planted
+      W8.head[k] = hw;
+      EARS.forEach((e, n) => {
+        const ax = e.t[0] - e.b[0], ay = e.t[1] - e.b[1], L = Math.hypot(ax, ay);
+        const ux = ax / L, uy = ay / L;
+        const s = ((x - e.b[0]) * ux + (y - e.b[1]) * uy) / L;
+        const q = Math.abs((x - e.b[0]) * -uy + (y - e.b[1]) * ux);
+        const wdt = e.hw * (1 - .75 * clamp(s, 0, 1)) + 10;
+        W8['ear' + n][k] = smooth(-.08, .28, s) * (1 - smooth(wdt, wdt + 18, q)) * (1 - smooth(1.25, 1.6, s));
+      });
+      const tw = auxAt(x, y, 1);
+      W8.tail[k] = tw * smooth(20, 260, Math.hypot(x - TAIL_P[0], y - TAIL_P[1])) * (1 - smooth(1080, 1122, x));
+      W8.body[k] = (1 - hw) * (1 - tw);
+      const d = auxAt(x, y, 0);
+      W8.d[k] = d;
+      W8.edge[k] = d > 0 ? 1 - smooth(0, .35, d) : 0;
+      const gx = auxAt(x + 4, y, 0) - auxAt(x - 4, y, 0), gy = auxAt(x, y + 4, 0) - auxAt(x, y - 4, 0);
+      const gl2 = Math.hypot(gx, gy) || 1;
+      W8.nx[k] = -gx / gl2; W8.ny[k] = -gy / gl2;
+      W8.ph[k] = rnd() * 6.283;
+    }
+    // triangles ordered back-to-front: body, tail, head, ears
+    const groups = [[], [], [], []];
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+      const ear = (W8.ear0[a] + W8.ear0[d] + W8.ear1[a] + W8.ear1[d]) / 2;
+      const g = ear > .12 ? 3 : W8.head[a] > .5 ? 2 : W8.tail[a] > .25 ? 1 : 0;
+      groups[g].push(a, b, c, b, d, c);
+    }
+    catMesh = mesh(nv, uv, new Uint16Array([].concat(...groups)));
+    catMesh.cols = cols; catMesh.rows = rows;
+
+    // towel grid
+    const tc = 26, tr = 19, tnv = tc * tr, tuv = new Float32Array(tnv * 2), tidx = [];
+    for (let j = 0; j < tr; j++) for (let i = 0; i < tc; i++) {
+      const k = j * tc + i; tuv[k * 2] = i / (tc - 1); tuv[k * 2 + 1] = j / (tr - 1);
+      if (i < tc - 1 && j < tr - 1) tidx.push(k, k + 1, k + tc, k + 1, k + tc + 1, k + tc);
+    }
+    towelMesh = mesh(tnv, tuv, new Uint16Array(tidx));
+    towelMesh.tc = tc; towelMesh.tr = tr;
+  }
+
+  // ---------- state ----------
+  let seqT = -1;          // seconds since the tap, or -1 when idle
+  let clock = 0;          // running time
+  let nextBlink = 3, blinkT = -1, earTw = [0, 0], nextTwitch = 4;
+  const S = {};           // per-frame animated values
+  const drops = [], beads = [], sparks = [], ripples = [];
+  const EASE_FRAME = [];
+
+  function computeState(dt) {
+    const T = seqT;
+    const on = T >= 0;
+    // idle blink & ear twitch
+    if (!reduce) {
+      if (clock > nextBlink && blinkT < 0) { blinkT = 0; }
+      if (blinkT >= 0) { blinkT += dt; if (blinkT > .5) { blinkT = -1; nextBlink = clock + 4 + rnd() * 4; } }
+      if (clock > nextTwitch) { earTw[rnd() < .5 ? 0 : 1] = 1; nextTwitch = clock + 4 + rnd() * 5; }
+    }
+    earTw = earTw.map(v => v * Math.exp(-dt * 5));
+    const blink = blinkT >= 0 ? Math.sin(Math.PI * clamp(blinkT / .5, 0, 1)) : 0;
+
+    S.jet = on ? smooth(0, .3, T) * (1 - smooth(2.7, 3.0, T)) : 0;
+    S.wet = on ? smooth(.45, 1.9, T) * (1 - smooth(5.3, 9.3, T)) : 0;
+    S.annoy = on ? smooth(.45, .9, T) * (1 - smooth(7.0, 8.7, T)) : 0;
+    S.flinch = on ? win(T, .35, .55, .7, 1.3) : 0;
+    S.shake = on ? win(T, 3.2, 3.3, 3.8, 3.95) : 0;
+    S.puff = on ? win(T, 8.9, 9.7, 10.6, 12.0) : 0;
+    S.magic = on ? win(T, 4.2, 4.6, 9.6, 10.4) : 0;
+    S.content = on ? win(T, 9.4, 10, 11.4, 12.2) : 0;
+    S.puddle = on ? smooth(.8, 2.6, T) * (1 - smooth(8.5, 11.5, T)) : 0;
+
+    // eyelids: [upper, lower, angry tilt]
+    let up = .3, lo = .12, tilt = 0;
+    up = lerp(up, .52, S.annoy); lo = lerp(lo, .28, S.annoy); tilt = lerp(0, .55, S.annoy);
+    const squeeze = on ? Math.max(win(T, .3, .45, .9, 1.3), S.shake, win(T, 5.2, 5.5, 7.2, 7.5) * .8, win(T, 7.4, 7.5, 8.0, 8.2)) : 0;
+    up = lerp(up, 1, squeeze * .92); lo = lerp(lo, .45, squeeze * .8);
+    const slow = on ? win(T, 9.9, 10.3, 10.7, 11.2) : 0; // content slow blink
+    up = lerp(up, 1, Math.max(blink, slow * .95)); lo = lerp(lo, .3, Math.max(blink, slow) * .6);
+    up = lerp(up, .42, S.content * (1 - slow));
+    S.lid = [up, lo, tilt];
+
+    // ears: rotation and flatten
+    S.ear = [
+      { r: lerp(0, -.82, S.annoy) - earTw[0] * .16 * Math.sin(clock * 30), k: lerp(1, .7, S.annoy) },
+      { r: lerp(-.42, .36, S.annoy) + earTw[1] * .16 * Math.sin(clock * 30), k: lerp(1, .76, S.annoy) }
+    ];
+    // head
+    const idleSway = reduce ? 0 : .012 * Math.sin(clock * .7);
+    S.headA = idleSway - .045 * S.annoy + .13 * Math.sin(T * 44) * S.shake;
+    S.headT = [9 * S.annoy - 4 * S.flinch, 7 * S.annoy + 5 * S.flinch];
+    if (on) { const pat = win(T, 7.45, 7.55, 7.95, 8.05); S.headT[1] += pat * 6 * Math.max(0, Math.sin((T - 7.45) * 12)); }
+    // tail
+    S.tailA = (reduce ? 0 : .03 * Math.sin(clock * .9)) + S.annoy * .075 * Math.sin(clock * 5.2) * (1 - S.wet * .4);
+    S.breath = reduce ? 0 : Math.sin(clock * 2 * Math.PI / 3.3);
+
+    // towel
+    S.towel = null;
+    if (on && T > 4.35 && T < 8.8) {
+      let cx, cy, rot, sc = 1, flutter, drape;
+      if (T < 5.1) {
+        const u = easeIO((T - 4.35) / .75);
+        cx = lerp(-260, 700, u) + Math.sin(u * 3) * 40; cy = lerp(160, 700, u) - Math.sin(u * Math.PI) * 120;
+        rot = lerp(-.7, -.14, u); sc = lerp(.7, 1, u); flutter = 1 - u * .8; drape = u;
+      } else if (T < 7.4) {
+        const u = (T - 5.1) / 2.3, rub = Math.sin((T - 5.1) * 2 * Math.PI * 2.1);
+        cx = lerp(720, 560, u) + rub * 30; cy = lerp(705, 690, u) + rub * 8;
+        rot = -.14 + .05 * rub; flutter = .15; drape = 1; S.rub = rub;
+      } else if (T < 8.05) {
+        const u = easeIO(clamp((T - 7.4) / .3, 0, 1));
+        cx = lerp(560, 385, u); cy = lerp(690, 610, u); rot = lerp(-.14, -.4, u); flutter = .15; drape = 1;
+        sc = 1 - .05 * Math.max(0, Math.sin((T - 7.45) * 12));
+      } else {
+        const u = easeIO((T - 8.05) / .75);
+        cx = lerp(385, -300, u); cy = lerp(610, 60, u) - Math.sin(u * Math.PI) * 80; rot = lerp(-.4, -1.0, u);
+        flutter = .2 + u; drape = 1 - u; sc = lerp(1, .8, u);
+      }
+      S.towel = { cx, cy, rot, sc, flutter, drape };
+    }
+    if (!(on && T > 5.1 && T < 7.4)) S.rub = 0;
+
+    // hair dryer
+    S.dryer = null; S.blow = 0;
+    if (on && T > 4.55 && T < 10.1) {
+      const aim = pathAt([[5.3, 930, 930], [6.4, 760, 720], [7.2, 560, 700], [8.0, 360, 620], [8.7, 420, 840], [9.4, 680, 780]], T);
+      const hover = [Math.min(aim[0] + 260, 930), aim[1] - 300];
+      let pos, blow = 0;
+      if (T < 5.3) { const u = easeIO((T - 4.55) / .75); pos = [lerp(1400, hover[0], u), lerp(120, hover[1], u) - Math.sin(u * Math.PI) * 60]; }
+      else if (T < 9.4) { pos = hover; blow = smooth(5.3, 5.6, T) * (1 - smooth(9.1, 9.4, T)); }
+      else { const u = easeIO((T - 9.4) / .7); pos = [lerp(hover[0], 1450, u), lerp(hover[1], 40, u)]; }
+      pos = [pos[0] + Math.sin(clock * 2.1) * 6, pos[1] + Math.cos(clock * 1.7) * 7];
+      S.dryer = { pos, aim, ang: Math.atan2(aim[1] - pos[1], aim[0] - pos[0]) };
+      S.blow = blow;
+    }
+    // impact point of the water
+    S.impact = pathAt([[.3, 640, 598], [1.3, 385, 585], [2.1, 520, 640], [2.8, 700, 620]], Math.max(T, 0));
+  }
+
+  // ---------- deform the cat ----------
+  function rot(x, y, cx, cy, a) { const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; }
+  function deformCat() {
+    const P = catMesh.pos, nv = rest.length / 2;
+    const e0 = EARS[0], e1 = EARS[1];
+    const breath = .0065 * S.breath, puffS = .02 * S.puff, flinchS = -.015 * S.flinch;
+    const tw = S.towel && S.towel.drape > .5 ? S.towel : null;
+    const aim = S.dryer ? S.dryer.aim : null;
+    for (let k = 0; k < nv; k++) {
+      let x = rest[k * 2], y = rest[k * 2 + 1];
+      // ears (in rest space, before the head moves)
+      for (let n = 0; n < 2; n++) {
+        const w = n ? W8.ear1[k] : W8.ear0[k];
+        if (w > 0) {
+          const e = n ? e1 : e0, st = S.ear[n];
+          const ax = e.t[0] - e.b[0], ay = e.t[1] - e.b[1], L = Math.hypot(ax, ay), ux = ax / L, uy = ay / L;
+          let dx = x - e.b[0], dy = y - e.b[1];
+          const along = dx * ux + dy * uy, kk = 1 + (st.k - 1) * w;
+          dx += ux * along * (kk - 1); dy += uy * along * (kk - 1);
+          [x, y] = rot(e.b[0] + dx, e.b[1] + dy, e.b[0], e.b[1], st.r * w);
+        }
+      }
+      // head
+      const hw = W8.head[k];
+      if (hw > 0) {
+        [x, y] = rot(x, y, NECK[0], NECK[1], S.headA * hw);
+        x += S.headT[0] * hw; y += S.headT[1] * hw;
+      }
+      // tail
+      const tw8 = W8.tail[k];
+      if (tw8 > 0) [x, y] = rot(x, y, TAIL_P[0], TAIL_P[1], S.tailA * tw8);
+      // breathing, flinch, puff
+      const bw = W8.body[k];
+      const sc = breath * bw + puffS + flinchS;
+      x += (x - BODY_C[0]) * sc; y += (y - BODY_C[1]) * sc - 1.5 * S.breath * bw;
+      const ew = W8.edge[k];
+      if (ew > 0) {
+        const push = S.puff * 7 * ew;
+        x += W8.nx[k] * push; y += W8.ny[k] * push;
+        if (aim && S.blow > 0) {
+          const dd = Math.hypot(x - aim[0], y - aim[1]), f = S.blow * Math.exp(-dd * dd / 30000) * ew;
+          x += Math.sin(clock * 23 + W8.ph[k]) * 3.2 * f; y += Math.cos(clock * 19 + W8.ph[k]) * 3.2 * f;
+        }
+      }
+      if (tw && S.rub) { // fur dragged under the towel
+        const dd = Math.hypot(x - tw.cx, y - tw.cy), f = Math.exp(-dd * dd / 60000) * W8.body[k];
+        x += S.rub * 5 * f; y += S.rub * 1.4 * f;
+      }
+      P[k * 2] = x; P[k * 2 + 1] = y;
+    }
+  }
+  function vpos(k) { return [catMesh.pos[k * 2], catMesh.pos[k * 2 + 1]]; }
+
+  function deformTowel() {
+    const t = S.towel, m = towelMesh, P = m.pos, Sh = m.shade;
+    const Wt = 560 * t.sc, Ht = 330 * t.sc, c = Math.cos(t.rot), s = Math.sin(t.rot);
+    for (let j = 0; j < m.tr; j++) for (let i = 0; i < m.tc; i++) {
+      const k = j * m.tc + i, u = i / (m.tc - 1) * 2 - 1, v = j / (m.tr - 1) * 2 - 1;
+      const wave = Math.sin(u * 5.5 - clock * 9) * t.flutter;
+      const fold = Math.sin(u * 8.5 + v * 1.8 + 1.3) * t.drape;
+      const hang = t.drape * (Math.sin(u * 3.1 + 2) * .5 + .5);
+      let lx = u * Wt / 2 * (1 - .1 * t.drape * v * v), ly = v * Ht / 2 * (1 - .12 * t.drape * u * u);
+      ly += wave * 22 + fold * 7 + t.drape * v * Math.abs(v) * (10 + 14 * hang) + Math.sin(u * 13 + v * 3) * 3 * t.drape * Math.abs(v);
+      lx += Math.cos(v * 4 - clock * 7) * t.flutter * 8;
+      P[k * 2] = t.cx + lx * c - ly * s; P[k * 2 + 1] = t.cy + lx * s + ly * c;
+      Sh[k] = .95 + .12 * Math.cos(u * 5.5 - clock * 9) * t.flutter + .16 * Math.cos(u * 8.5 + v * 1.8 + 1.3) * t.drape - .2 * t.drape * smooth(.55, 1, Math.abs(v)) - .08 * t.drape * smooth(.7, 1, Math.abs(u));
+    }
+  }
+
+  // ---------- particles ----------
+  function spawnBeads() {
+    const nv = rest.length / 2;
+    let tries = 0;
+    while (beads.length < 120 && tries++ < 20000) {
+      const k = Math.floor(rnd() * nv);
+      if (W8.d[k] < .12 || W8.ear0[k] > .1 || W8.ear1[k] > .1) continue;
+      const y = rest[k * 2 + 1];
+      if (rnd() > .35 + .65 * (1 - (y - 450) / 700)) continue; // more on top, where the water hits
+      beads.push({ k, th: .1 + rnd() * .75, r: 1.8 + rnd() * 3.4, slide: 0, sp: rnd() < .35 ? 6 + rnd() * 16 : 0, ox: (rnd() - .5) * 6, oy: (rnd() - .5) * 6 });
+    }
+  }
+  function frontY(x) { return 1177 - .0308 * x; }
+  function addDrop(x, y, vx, vy, life, size, floorY) { drops.push({ x, y, vx, vy, life, max: life, size, floorY }); }
+  function addSpark(x, y, spread, gold = true) {
+    sparks.push({ x, y, vx: (rnd() - .5) * spread, vy: (rnd() - .5) * spread - 20, life: .6 + rnd() * .7, max: 1.3, size: 10 + rnd() * 22, rot: rnd() * 3, gold });
+  }
+
+  function stepParticles(dt) {
+    const T = seqT;
+    // splash at the impact point
+    if (S.jet > .6) {
+      const [ix, iy] = S.impact;
+      for (let i = 0; i < 16; i++) {
+        const a = -Math.PI / 2 + (rnd() - .5) * 3.2, sp = 160 + rnd() * 480;
+        addDrop(ix + (rnd() - .5) * 30, iy + (rnd() - .5) * 12, Math.cos(a) * sp, Math.sin(a) * sp * .8, .45 + rnd() * .5, 1.8 + rnd() * 4, iy + 90 + rnd() * 180);
+      }
+    }
+    // head shake flings water
+    if (S.shake > .3) {
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * Math.PI * 2, sp = 260 + rnd() * 520;
+        const x = HEAD_C[0] + Math.cos(a) * 110, y = HEAD_C[1] + Math.sin(a) * 95;
+        addDrop(x, y, Math.cos(a) * sp, Math.sin(a) * sp * .8 - 60, .5 + rnd() * .4, 1.5 + rnd() * 3, 1400);
+      }
+    }
+    // clinging beads slide and drip off
+    for (const b of beads) {
+      if (b.sp && S.wet > b.th) {
+        b.slide += b.sp * dt;
+        if (b.slide > 26 + b.r * 4) {
+          const [x, y] = vpos(b.k);
+          addDrop(x + b.ox, y + b.oy + b.slide, 0, 40, 1.2, b.r * .9, Math.min(frontY(x) - 12, y + 120 + rnd() * 120));
+          b.slide = 0;
+        }
+      }
+    }
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt;
+      if (d.y > d.floorY && d.floorY < 1300) {
+        if (d.x > 170 && d.x < 1120 && d.y < frontY(d.x)) ripples.push({ x: d.x, y: d.floorY, age: 0 });
+        drops.splice(i, 1); continue;
+      }
+      if (d.life <= 0) drops.splice(i, 1);
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > .9) ripples.splice(i, 1); }
+    // magic sparkles
+    if (S.towel && S.magic > 0 && rnd() < .7) { const t = S.towel; addSpark(t.cx + (rnd() - .5) * 380, t.cy + (rnd() - .5) * 260, 60); }
+    if (S.dryer && S.magic > 0 && rnd() < .6) addSpark(S.dryer.pos[0] + (rnd() - .5) * 120, S.dryer.pos[1] + (rnd() - .5) * 90, 50);
+    if (T > 4.2 && T < 4.5) for (let i = 0; i < 3; i++) addSpark(640 + (rnd() - .5) * 900, 420 + rnd() * 700, 90);
+    if (T > 9.5 && T < 10.6 && rnd() < .8) addSpark(260 + rnd() * 820, 470 + rnd() * 650, 50, rnd() < .6);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 10 * dt; p.life -= dt; p.rot += dt * 1.5;
+      if (p.life <= 0) sparks.splice(i, 1);
+    }
+  }
+
+  // ---------- drawing: background canvas ----------
+  let plateImg, scale = 1;
+  function drawBg() {
+    bctx.setTransform(scale, 0, 0, scale, 0, 0);
+    bctx.drawImage(plateImg, 0, 0, PW, PH);
+    if (S.puddle > .01) {
+      const a = S.puddle;
+      bctx.save();
+      bctx.beginPath(); // sink floor only
+      bctx.moveTo(150, 560); bctx.lineTo(1125, 560); bctx.lineTo(1125, frontY(1125) - 1); bctx.lineTo(90, frontY(90) - 1); bctx.closePath(); bctx.clip();
+      for (const [cx, cy, rx, ry] of [[330, 1115, 260, 60], [640, 1128, 300, 48], [930, 1140, 230, 40], [215, 880, 70, 150]]) {
+        const g = bctx.createRadialGradient(cx, cy, 10, cx, cy, rx);
+        g.addColorStop(0, `rgba(90,120,140,${.16 * a})`); g.addColorStop(.8, `rgba(90,120,140,${.1 * a})`); g.addColorStop(1, 'rgba(90,120,140,0)');
+        bctx.save(); bctx.translate(cx, cy); bctx.scale(1, ry / rx); bctx.translate(-cx, -cy);
+        bctx.fillStyle = g; bctx.beginPath(); bctx.arc(cx, cy, rx, 0, 7); bctx.fill();
+        bctx.strokeStyle = `rgba(255,255,255,${.35 * a})`; bctx.lineWidth = 3;
+        bctx.beginPath(); bctx.arc(cx, cy, rx * .82, 3.6, 5.4); bctx.stroke();
+        bctx.restore();
+      }
+      for (const r of ripples) {
+        const t = r.age / .9, rad = 4 + t * 34;
+        bctx.strokeStyle = `rgba(255,255,255,${.55 * (1 - t)})`; bctx.lineWidth = 1.6;
+        bctx.beginPath(); bctx.ellipse(r.x, r.y, rad, rad * .38, 0, 0, 7); bctx.stroke();
+        bctx.strokeStyle = `rgba(60,80,95,${.25 * (1 - t)})`;
+        bctx.beginPath(); bctx.ellipse(r.x, r.y + 2, rad, rad * .38, 0, 0, 7); bctx.stroke();
+      }
+      bctx.restore();
+    }
+  }
+
+  // ---------- drawing: WebGL ----------
+  function drawGL() {
+    gl.viewport(0, 0, glc.width, glc.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(progShadow.p);
+    const q = progShadow.u;
+    gl.uniform2f(q.uRes, PW, PH); gl.uniform2f(q.uOff, 6, 11); gl.uniform1f(q.uWet, S.wet);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texShadow); gl.uniform1i(q.uShadow, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texAux); gl.uniform1i(q.uAux, 1);
+    drawMesh(catMesh);
+    gl.useProgram(progCat.p);
+    const u = progCat.u;
+    gl.uniform2f(u.uRes, PW, PH); gl.uniform2f(u.uOff, 0, 0); gl.uniform2f(u.uTex, CROP.w, CROP.h);
+    gl.uniform1f(u.uWet, S.wet); gl.uniform1f(u.uEyeAng, EYE_ANG);
+    gl.uniform3f(u.uDry, S.dryer ? S.dryer.aim[0] - CROP.x : 0, S.dryer ? S.dryer.aim[1] - CROP.y : 0, S.blow * .55);
+    gl.uniform4f(u.uEyeL, ...EYE_L); gl.uniform4f(u.uEyeR, ...EYE_R);
+    gl.uniform3f(u.uLidL, ...S.lid); gl.uniform3f(u.uLidR, ...S.lid);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texCat); gl.uniform1i(u.uCat, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texAux); gl.uniform1i(u.uAux, 1);
+    drawMesh(catMesh);
+    if (S.towel) {
+      deformTowel();
+      gl.useProgram(progTowel.p);
+      const v = progTowel.u;
+      gl.uniform2f(v.uRes, PW, PH); gl.uniform2f(v.uOff, 0, 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, towelTex); gl.uniform1i(v.uTowel, 0);
+      gl.uniform1f(v.uAlpha, 1);
+      // soft shadow first
+      const P = towelMesh.pos, save = P.slice();
+      for (let i = 0; i < P.length; i += 2) { P[i] += 10; P[i + 1] += 16; }
+      gl.uniform1f(v.uShadow, 1); drawMesh(towelMesh);
+      P.set(save);
+      gl.uniform1f(v.uShadow, 0); drawMesh(towelMesh);
+    }
+  }
+
+  // ---------- drawing: effects canvas ----------
+  function drawJet(g) {
+    if (S.jet <= 0) return;
+    const [ix, iy] = S.impact, [ox, oy] = OUTLET;
+    const cx = ox + (ix - ox) * .15, cy = oy + (iy - oy) * .55;
+    const N = 36, pts = [];
+    const end = S.jet;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N * end, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+      const x = a * ox + b * cx + c * ix, y = a * oy + b * cy + c * iy;
+      pts.push([x + Math.sin(t * 18 - clock * 40) * 1.6 * t, y, t]);
+    }
+    const stroke = (w, style, off = 0, dash = null, dOff = 0) => {
+      g.save(); g.strokeStyle = style; g.lineCap = 'round'; g.lineJoin = 'round';
+      if (dash) { g.setLineDash(dash); g.lineDashOffset = dOff; }
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0, t0] = pts[i - 1], [x1, y1, t1] = pts[i];
+        const nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1;
+        const ww = w(t1);
+        g.lineWidth = ww;
+        g.beginPath(); g.moveTo(x0 + nx / l * off * ww, y0 + ny / l * off * ww); g.lineTo(x1 + nx / l * off * ww, y1 + ny / l * off * ww); g.stroke();
+      }
+      g.restore();
+    };
+    stroke(t => 30 + 60 * t, 'rgba(228,240,250,0.10)');
+    stroke(t => 17 + 22 * t, 'rgba(188,212,232,0.30)');
+    stroke(t => 10 + 14 * t, 'rgba(238,246,252,0.34)');
+    stroke(t => 3, 'rgba(55,85,110,0.30)', 2.6);
+    stroke(t => 3, 'rgba(55,85,110,0.24)', -2.6);
+    stroke(t => 4 + 3 * t, 'rgba(255,255,255,0.75)', -.9);
+    stroke(t => 2, 'rgba(255,255,255,0.95)', 1.6, [14, 20], -clock * 950);
+    stroke(t => 1.6, 'rgba(255,255,255,0.85)', -2.2, [8, 26], -clock * 1150);
+    stroke(t => 2.2, 'rgba(255,255,255,0.6)', .3, [4, 30], -clock * 800);
+    // trapped air bubbles racing down the stream
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 16; i++) {
+      const tt = ((clock * 2.2 + i / 16) % 1) * end, k = Math.min(N, Math.floor(tt / end * N));
+      const [bx, by] = pts[k], off = Math.sin(i * 12.9) * (5 + 9 * tt);
+      g.beginPath(); g.ellipse(bx + off, by, 1.6 + tt * 1.5, 3 + tt * 3, 0, 0, 7); g.fill();
+    }
+    if (S.jet > .95) {
+      const r = 50 + Math.sin(clock * 30) * 6;
+      const gr = g.createRadialGradient(ix, iy, 4, ix, iy, r);
+      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(230,242,250,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(ix, iy, r * 1.3, r * .8, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5;
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI + i / 6 * Math.PI, L = 20 + 18 * Math.abs(Math.sin(clock * 20 + i));
+        g.beginPath(); g.moveTo(ix + Math.cos(a) * 12, iy + Math.sin(a) * 7); g.quadraticCurveTo(ix + Math.cos(a) * L, iy + Math.sin(a) * L * .6 - 10, ix + Math.cos(a) * L * 1.4, iy + Math.sin(a) * L * .4); g.stroke();
+      }
+      // water sheeting over the fur below the impact
+      g.strokeStyle = 'rgba(235,245,255,.35)'; g.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const x = ix - 60 + i * 16, ph = (clock * 3 + i * .37) % 1;
+        g.beginPath(); g.moveTo(x, iy + 10 + ph * 60); g.lineTo(x + 3, iy + 30 + ph * 60); g.stroke();
+      }
+    }
+  }
+  function drawDryer(g) {
+    const d = S.dryer; if (!d) return;
+    const [px, py] = d.pos;
+    // warm air stream
+    if (S.blow > .01) {
+      const [ax, ay] = d.aim, dx = ax - px, dy = ay - py, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+      const sx = px + ux * 220, sy = py + uy * 220;
+      g.save(); g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const off = (i - 4) * 9;
+        g.strokeStyle = `rgba(255,236,205,${.18 * S.blow})`; g.lineWidth = 3;
+        g.setLineDash([26, 30]); g.lineDashOffset = -clock * 520 - i * 17;
+        g.beginPath();
+        for (let s = 0; s <= 1.001; s += .08) {
+          const spread = 1 + s * 2.4, w = Math.sin(s * 9 - clock * 14 + i) * 6 * s;
+          const x = sx + ux * (L - 220) * s + nx * (off * spread + w), y = sy + uy * (L - 220) * s + ny * (off * spread + w);
+          s === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+      g.setLineDash([]);
+      for (let i = 0; i < 14; i++) {
+        const s = (clock * .9 + i / 14) % 1, off = Math.sin(i * 7.3) * 40 * (1 + s * 2);
+        const x = sx + ux * (L - 220) * s + nx * off, y = sy + uy * (L - 220) * s + ny * off;
+        g.globalAlpha = S.blow * (1 - s) * .9;
+        g.drawImage(STAR_GOLD, x - 7, y - 7, 14, 14);
+      }
+      g.globalAlpha = 1; g.restore();
+    }
+    g.save(); g.translate(px, py); g.rotate(d.ang); g.scale(1.45, Math.cos(d.ang) < 0 ? -1.45 : 1.45);
+    // magic aura
+    let gr = g.createRadialGradient(0, 0, 20, 0, 0, 190);
+    gr.addColorStop(0, `rgba(255,214,140,${.35 * S.magic})`); gr.addColorStop(1, 'rgba(255,214,140,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 190, 0, 7); g.fill();
+    // handle (drawn first, hangs below the barrel)
+    g.save(); g.translate(-38, 30); g.rotate(1.25);
+    gr = g.createLinearGradient(0, -22, 0, 22);
+    gr.addColorStop(0, '#fbf8f3'); gr.addColorStop(.5, '#e6ded3'); gr.addColorStop(1, '#bfb4a6');
+    g.fillStyle = gr; g.beginPath(); g.roundRect ? g.roundRect(0, -21, 128, 42, 21) : g.rect(0, -21, 128, 42); g.fill();
+    gr = g.createLinearGradient(0, -22, 0, 22);
+    gr.addColorStop(0, '#f6dfa0'); gr.addColorStop(.5, '#b98a36'); gr.addColorStop(1, '#f1d38c');
+    g.fillStyle = gr; g.fillRect(104, -21, 10, 42); g.fillRect(12, -21, 6, 42);
+    g.fillStyle = '#c7a25a'; g.beginPath(); g.arc(50, 0, 6, 0, 7); g.arc(72, 0, 6, 0, 7); g.fill();
+    g.restore();
+    // barrel
+    gr = g.createLinearGradient(0, -46, 0, 46);
+    gr.addColorStop(0, '#fbe6d6'); gr.addColorStop(.18, '#e8bca3'); gr.addColorStop(.45, '#b9816a'); gr.addColorStop(.62, '#f5d6c4'); gr.addColorStop(.85, '#a8705a'); gr.addColorStop(1, '#6f4636');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(-100, -44); g.lineTo(60, -40); g.quadraticCurveTo(84, -40, 84, -20); g.lineTo(84, 20); g.quadraticCurveTo(84, 40, 60, 40); g.lineTo(-100, 44); g.closePath(); g.fill();
+    // back intake grille
+    g.save(); g.translate(-100, 0); g.scale(.36, 1);
+    gr = g.createRadialGradient(0, 0, 4, 0, 0, 44);
+    gr.addColorStop(0, '#6a4a3a'); gr.addColorStop(.8, '#caa07f'); gr.addColorStop(1, '#8a5f49');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 44, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(40,25,18,.6)'; g.lineWidth = 2.5;
+    for (let r = 10; r < 42; r += 7) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    g.restore();
+    // concentrator nozzle with a glowing core
+    gr = g.createLinearGradient(0, -32, 0, 32);
+    gr.addColorStop(0, '#f0d7a4'); gr.addColorStop(.5, '#9c7234'); gr.addColorStop(1, '#e3c07e');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(84, -28); g.lineTo(150, -18); g.lineTo(150, 18); g.lineTo(84, 28); g.closePath(); g.fill();
+    gr = g.createLinearGradient(146, -16, 146, 16);
+    gr.addColorStop(0, '#5a2a10'); gr.addColorStop(.5, `rgba(255,${150 + 60 * S.blow},60,1)`); gr.addColorStop(1, '#5a2a10');
+    g.fillStyle = gr; g.fillRect(146, -16, 6, 32);
+    g.fillStyle = 'rgba(40,20,10,.55)';
+    for (let i = -12; i <= 12; i += 6) g.fillRect(146, i - 1, 6, 2);
+    // gold band + jewel
+    gr = g.createLinearGradient(0, -44, 0, 44);
+    gr.addColorStop(0, '#fbe7a8'); gr.addColorStop(.5, '#b8862f'); gr.addColorStop(1, '#f3d78d');
+    g.fillStyle = gr; g.fillRect(-20, -42, 12, 84);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath(); g.moveTo(24, -8); g.lineTo(32, 0); g.lineTo(24, 8); g.lineTo(16, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(180,220,255,.8)'; g.beginPath(); g.moveTo(24, -4); g.lineTo(28, 0); g.lineTo(24, 4); g.lineTo(20, 0); g.fill();
+    // specular streak
+    g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-86, -30); g.lineTo(58, -27); g.stroke();
+    g.restore();
+    const tw = (Math.sin(clock * 6) + 1) / 2;
+    g.globalAlpha = .8 * tw * S.magic;
+    const jx = px + Math.cos(d.ang) * 24 - Math.sin(d.ang) * 0, jy = py + Math.sin(d.ang) * 24;
+    g.drawImage(STAR_WHITE, jx - 18, jy - 18, 36, 36);
+    g.globalAlpha = 1;
+  }
+  function drawFx() {
+    const g = fctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, fx.width, fx.height);
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    // clinging water beads
+    if (S.wet > .02) {
+      for (const b of beads) {
+        const vis = smooth(b.th, b.th + .12, S.wet);
+        if (vis <= 0) continue;
+        const [x, y] = vpos(b.k);
+        const r = b.r * (.6 + .4 * vis);
+        g.globalAlpha = vis;
+        g.drawImage(BEAD, x + b.ox - r, y + b.oy + b.slide - r * 1.1, r * 2, r * 2.2);
+      }
+      g.globalAlpha = 1;
+    }
+    drawJet(g);
+    for (const d of drops) {
+      const a = clamp(d.life / d.max * 1.5, 0, 1), sp = Math.hypot(d.vx, d.vy);
+      const st = 1 + Math.min(1.6, sp / 500);
+      g.globalAlpha = a;
+      g.save(); g.translate(d.x, d.y); g.rotate(Math.atan2(d.vy, d.vx) - Math.PI / 2);
+      g.drawImage(BEAD, -d.size, -d.size * st, d.size * 2, d.size * 2 * st);
+      g.restore();
+    }
+    g.globalAlpha = 1;
+    drawDryer(g);
+    g.globalCompositeOperation = 'lighter';
+    for (const p of sparks) {
+      const a = Math.sin(Math.PI * clamp(p.life / p.max, 0, 1));
+      g.globalAlpha = a;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      g.drawImage(p.gold ? STAR_GOLD : STAR_WHITE, -p.size / 2, -p.size / 2, p.size, p.size);
+      g.restore();
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+
+  // ---------- UI ----------
+  const PHASES = [[-1, 0], [0, 1], [3.05, 2], [4.3, 3], [9.4, 4]];
+  let lastStep = -1;
+  function updateUI() {
+    let step = 0;
+    if (seqT >= 0) for (const [t, i] of PHASES) if (seqT >= t) step = i;
+    if (step !== lastStep) {
+      lastStep = step;
+      stepEls.forEach((el, i) => el.classList.toggle('on', i === step));
+    }
+    const idle = seqT < 0;
+    chip.dataset.off = String(!idle);
+    tapBtn.disabled = !idle;
+  }
+  function start() {
+    if (seqT >= 0 || !catMesh) return;
+    seqT = 0; spawnBeads();
+    for (let i = 0; i < 6; i++) addSpark(OUTLET[0] + (rnd() - .5) * 40, OUTLET[1] + (rnd() - .5) * 30, 40, false);
+  }
+  stage.addEventListener('click', start);
+  stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); } });
+  tapBtn.addEventListener('click', start);
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(300, Math.min(PW, Math.round(r.width * dpr)));
+    const h = Math.round(w * PH / PW);
+    for (const c of [bg, glc, fx]) if (c.width !== w) { c.width = w; c.height = h; }
+    scale = w / PW;
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    clock += dt;
+    if (seqT >= 0) { seqT += dt; if (seqT > 12.4) { seqT = -1; beads.length = 0; } }
+    computeState(dt);
+    stepParticles(dt);
+    deformCat();
+    drawBg(); drawGL(); drawFx();
+    updateUI();
+    requestAnimationFrame(frame);
+  }
+
+  async function init() {
+    if (!gl) { document.getElementById('loading').textContent = 'This animation needs WebGL, which this browser has turned off.'; return; }
+    try {
+      const fontReady = document.fonts ? Promise.race([document.fonts.load('150px "Great Vibes"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve();
+      const [plate, cat, aux, shadow] = await Promise.all([loadImg('assets/plate.jpg'), loadImg('assets/cat.webp'), loadImg('assets/aux.png'), loadImg('assets/shadow.png'), fontReady]);
+      plateImg = plate;
+      const ac = document.createElement('canvas'); ac.width = CROP.w; ac.height = CROP.h;
+      const actx = ac.getContext('2d'); actx.drawImage(aux, 0, 0);
+      auxData = actx.getImageData(0, 0, CROP.w, CROP.h).data;
+      progCat = program(VS, FS_CAT); progTowel = program(VS, FS_TOWEL); progShadow = program(VS, FS_SHADOW);
+      texCat = texture(cat); texAux = texture(aux); texShadow = texture(shadow); towelTex = texture(makeTowel());
+      buildRig();
+      resize();
+      window.addEventListener('resize', resize);
+      document.getElementById('loading').hidden = true;
+      if (location.hash === '#wet') { seqT = 3.4; spawnBeads(); }
+      else if (location.hash === '#dry') { seqT = 6.2; spawnBeads(); }
+      requestAnimationFrame(frame);
+    } catch (err) {
+      document.getElementById('loading').textContent = 'Something went wrong loading Layla: ' + err.message;
+      throw err;
+    }
+  }
+  init();
+})();
+</script>
