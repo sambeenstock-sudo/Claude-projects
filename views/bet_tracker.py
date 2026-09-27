@@ -5,142 +5,160 @@ import streamlit as st
 
 from nfl_elo import bets as bk
 from nfl_elo import ui
-from nfl_elo.odds import margin_to_prob
+from nfl_elo.model.predict import current_week
+from nfl_elo.odds import prob_to_american
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-
+games_idx = sched.set_index("game_id")
 
 st.title("📒 Bet tracker")
-st.caption("Log every bet. After kickoff the closing line fills in automatically, and results grade themselves from final "
-           "scores and play-by-play. **Closing-line value (CLV)** tells you within a few dozen bets whether you're "
-           "beating the market. Win/loss records need hundreds.")
+st.caption("Fake money, unlimited balance. Every bet is paid two ways: at the **Vegas price** and at the "
+           "**model's fair price** (1 ÷ model probability), so you can compare them. Results settle themselves "
+           "from final scores and play-by-play.")
 
 raw = bk.load_bets()
 df = bk.enrich(raw, sched, bk.make_td_lookup(), bk.make_yard_lookup())
-s = bk.summary(df) if not df.empty else {}
+s = bk.paper_summary(df)
 
-# ------------------------------------------------------------------ summary
-if s:
-    c = st.columns(6)
-    c[0].metric("Record", f"{s['wins']}-{s['losses']}" + (f"-{s['pushes']}" if s["pushes"] else ""),
-                help=f"{s['pending']} pending")
-    c[1].metric("Profit", f"${s['profit']:,.2f}")
-    c[2].metric("ROI", "–" if pd.isna(s["roi"]) else f"{s['roi']:+.1%}")
-    c[3].metric("Avg CLV", "–" if pd.isna(s["avg_clv"]) else f"{s['avg_clv']:+.1%}",
-                help="Expected return of your bets if the closing line is the truth. Positive = beating the market.")
-    c[4].metric("Beat the close", "–" if pd.isna(s["beat_close_rate"]) else f"{s['beat_close_rate']:.0%}",
-                help=f"Share of {s['clv_bets']} bets with a closing price")
-    c[5].metric("Luck", f"${s['luck']:+,.2f}",
-                help="On bets with a known closing price: actual profit minus the profit your prices deserved at the "
-                     "close. Over time this drifts toward 0.")
+# ------------------------------------------------------------------ headline totals
+st.markdown("""
+<style>
+.bt-grid {display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 6px 0 18px;}
+.bt-card {border: 1px solid rgba(128,128,128,.35); border-radius: 12px; padding: 14px 16px;}
+.bt-label {font-size: .85rem; opacity: .75; margin-bottom: 4px;}
+.bt-big {font-size: 2.1rem; font-weight: 700; line-height: 1.1;}
+.bt-sub {font-size: .85rem; opacity: .75; margin-top: 4px;}
+.pos {color: #1a9e5c;} .neg {color: #d64545;}
+</style>
+""", unsafe_allow_html=True)
 
-    settled = df[df["result"].isin(["win", "loss", "push"])].copy()
-    if len(settled) >= 2:
-        settled["when"] = pd.to_datetime(settled["gameday"].fillna(settled["placed_at"]))
-        settled = settled.sort_values("when")
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=list(range(1, len(settled) + 1)), y=settled["profit"].cumsum(), name="Actual profit",
-                                 mode="lines", line=dict(color=ui.MODEL_COLOR, width=2),
-                                 hovertemplate="Bet %{x}<br>$%{y:,.2f}<extra></extra>"))
-        fig.add_trace(go.Scatter(x=list(range(1, len(settled) + 1)), y=settled["expected_profit_close"].fillna(0).cumsum(),
-                                 name="Expected from CLV", mode="lines", line=dict(color=ui.VEGAS_COLOR, width=2, dash="dot"),
-                                 hovertemplate="Bet %{x}<br>$%{y:,.2f}<extra></extra>"))
-        fig.add_hline(y=0, line=dict(color="rgba(128,128,128,.5)", width=1))
-        fig.update_xaxes(title="Bets settled", tickformat="d", dtick=max(1, len(settled) // 10))
-        fig.update_yaxes(title="Cumulative $", tickprefix="$")
-        fig.update_layout(hovermode="x unified")
-        st.plotly_chart(ui.style_fig(fig, 320), width="stretch")
-        st.caption("If the dotted line trends up, your prices beat the close: that's real edge, even if the solid line "
-                   "(actual results) is temporarily below it.")
 
-# ------------------------------------------------------------------ log a bet
-with st.expander("➕ Log a bet", expanded=not raw):
+def money(x, sign=False):
+    if x is None or pd.isna(x):
+        return "–"
+    return (f"{'+' if x > 0 else '−' if x < 0 else ''}${abs(x):,.2f}" if sign else f"${x:,.2f}")
+
+
+def mmoney(x, sign=False):
+    """money() for st.markdown text, where a bare $ would start a LaTeX formula."""
+    return money(x, sign).replace("$", "\\$")
+
+
+def cls(x):
+    return "pos" if x > 0 else "neg" if x < 0 else ""
+
+
+rec = f"{s['wins']}-{s['losses']}" + (f"-{s['pushes']}" if s["pushes"] else "")
+st.markdown(f"""
+<div class="bt-grid">
+  <div class="bt-card"><div class="bt-label">Total bet</div><div class="bt-big">{money(s['total_bet'])}</div>
+    <div class="bt-sub">{s['bets']} bets · {money(s['pending_bet'])} still pending</div></div>
+  <div class="bt-card"><div class="bt-label">Total won · Vegas odds</div><div class="bt-big">{money(s['won_vegas'])}</div>
+    <div class="bt-sub">Net <span class="{cls(s['net_vegas'])}">{money(s['net_vegas'], True)}</span> on settled bets</div></div>
+  <div class="bt-card"><div class="bt-label">Total won · model odds</div><div class="bt-big">{money(s['won_model'])}</div>
+    <div class="bt-sub">Net <span class="{cls(s['net_model'])}">{money(s['net_model'], True)}</span> on settled bets</div></div>
+  <div class="bt-card"><div class="bt-label">Record</div><div class="bt-big">{rec}</div>
+    <div class="bt-sub">{s['pending']} pending</div></div>
+</div>
+""", unsafe_allow_html=True)
+st.caption("Total won = everything paid back on settled bets (your stake + winnings on wins, the stake back on "
+           "pushes/voids). Net = total won − amount bet on those settled bets.")
+
+# ------------------------------------------------------------------ bet slip (single bets and parlay legs)
+if "slip" not in st.session_state:
+    st.session_state.slip = []
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _week_games(season, week):
+    g = sched[(sched["season"] == season) & (sched["week"] == week)].copy()
+    g["label"] = g["away_team"] + " @ " + g["home_team"]
+    return g
+
+
+def build_leg() -> dict | None:
+    """Pick a game, market and selection; returns a bet/leg dict with Vegas price and model probability."""
     seasons = sorted(sched["season"].unique(), reverse=True)
-    c1, c2, c3 = st.columns(3)
-    season = c1.selectbox("Season", seasons, key="bt_season")
-    from nfl_elo.model.predict import current_week  # noqa: E402
-
+    c1, c2, c3, c4 = st.columns([1, 1, 2, 2])
+    season = int(c1.selectbox("Season", seasons, key="bt_season"))
     weeks = sorted(sched.loc[sched["season"] == season, "week"].unique())
     cw = current_week(sched, season)
-    week = c2.selectbox("Week", weeks, index=weeks.index(cw) if cw in weeks else 0, key="bt_week")
-    games = sched[(sched["season"] == season) & (sched["week"] == week)].copy()
-    games["label"] = games["away_team"] + " @ " + games["home_team"]
+    week = int(c2.selectbox("Week", weeks, index=weeks.index(cw) if cw in weeks else 0, key="bt_week"))
+    games = _week_games(season, week)
     glabel = c3.selectbox("Game", games["label"].tolist(), key="bt_game")
     g = games[games["label"] == glabel].iloc[0]
-    market = st.selectbox("Market", bk.MARKETS, key="bt_market")
-
-    wk, _ = ui.week_table(cfg, season, week, use_injuries=True)
-    w = wk[wk["game_id"] == g["game_id"]].iloc[0]
-    bet = {"season": int(season), "week": int(week), "game_id": g["game_id"], "market": market}
-    model_p, default_odds, default_line = np.nan, -110.0, 0.0
+    market = c4.selectbox("Bet type", bk.MARKETS[:-2] + ["Other"], key="bt_market")
+    leg = {"season": season, "week": week, "game_id": g["game_id"], "market": market}
+    vegas, model_p = np.nan, np.nan
     c1, c2, c3 = st.columns(3)
-    if market == "Moneyline":
-        team = c1.selectbox("Team", [g["home_team"], g["away_team"]], key="bt_team")
-        home = team == g["home_team"]
-        model_p = w["p_home"] if home else 1 - w["p_home"]
-        default_odds = w["home_ml"] if home else w["away_ml"]
-        bet.update(selection=team, team=team)
-    elif market == "Spread":
-        team = c1.selectbox("Team", [g["home_team"], g["away_team"]], key="bt_team")
-        home = team == g["home_team"]
-        vegas = w["home_spread"] if home else -w["home_spread"]
-        default_line = float(vegas) if pd.notna(vegas) else 0.0
-        line = c2.number_input("Line (your team, e.g. -3.5)", value=default_line, step=0.5, key="bt_line")
-        margin = w["model_margin"] if home else -w["model_margin"]
-        model_p = margin_to_prob(margin + line, cfg.spread_sd)
-        bet.update(selection=team, team=team, line=float(line))
-    elif market in ("Total", "Team total"):
-        from nfl_elo.totals import ui as tot_ui  # noqa: E402
-        from nfl_elo.totals.model import lean_probs  # noqa: E402
 
-        tdf, tteams, _ = tot_ui.totals_week(cfg, season, week, tot_ui.TotalsConfig())
+    if market in ("Moneyline", "Spread"):
+        wk, _ = ui.week_table(cfg, season, week, use_injuries=True)
+        w = wk[wk["game_id"] == g["game_id"]].iloc[0]
+        team = c1.selectbox("Team", [g["away_team"], g["home_team"]], key="bt_team")
+        home = team == g["home_team"]
+        if market == "Moneyline":
+            model_p = w["p_home"] if home else 1 - w["p_home"]
+            vegas = w["home_ml"] if home else w["away_ml"]
+            leg.update(selection=team, team=team, label=f"{team} ML")
+        else:
+            vegas_line = w["home_spread"] if home else -w["home_spread"]
+            line = c2.number_input("Line", value=float(vegas_line) if pd.notna(vegas_line) else 0.0, step=0.5,
+                                   key=f"bt_line_{team}")
+            model_p = bk.spread_model_prob(w["model_margin"], line, home)
+            so = g.get("home_spread_odds") if home else g.get("away_spread_odds")
+            vegas = so if pd.notna(so) else -110.0
+            leg.update(selection=team, team=team, line=float(line), label=f"{team} {line:+g}")
+    elif market in ("Total", "Team total"):
+        from nfl_elo.totals import ui as tot_ui
+        from nfl_elo.totals.model import lean_probs
+
+        tcfg = tot_ui.TotalsConfig()
+        tdf, tteams, _ = tot_ui.totals_week(cfg, season, week, tcfg)
         side = c1.selectbox("Side", ["Over", "Under"], key="bt_side")
         if market == "Total":
             r = tdf[tdf["game_id"] == g["game_id"]].iloc[0]
-            default_line = float(r["total_line"]) if pd.notna(r["total_line"]) else round(r["total"] * 2) / 2
-            line = c2.number_input("Total", value=default_line, step=0.5, key="bt_line")
-            po, pu, _ = lean_probs(line, r["total"], tot_ui.TotalsConfig().sd_lean_total, tot_ui.TotalsConfig().sd_total)
-            default_odds = r["over_odds"] if side == "Over" else r["under_odds"]
-            bet.update(selection=side, line=float(line))
+            dl = float(r["total_line"]) if pd.notna(r["total_line"]) else round(r["total"] * 2) / 2
+            line = c2.number_input("Total", value=dl, step=0.5, key=f"bt_tot_{g['game_id']}")
+            po, pu, _ = lean_probs(line, r["total"], tcfg.sd_lean_total, tcfg.sd_total)
+            vo = r["over_odds"] if side == "Over" else r["under_odds"]
+            vegas = vo if pd.notna(vo) else -110.0
+            leg.update(selection=side, side=side, line=float(line), teams=[g["away_team"], g["home_team"]],
+                       label=f"{g['away_team']}/{g['home_team']} {side} {line:g}")
         else:
-            team = c3.selectbox("Team", [g["home_team"], g["away_team"]], key="bt_team")
+            team = c3.selectbox("Team", [g["away_team"], g["home_team"]], key="bt_tteam")
             r = tteams[(tteams["game_id"] == g["game_id"]) & (tteams["team"] == team)].iloc[0]
-            default_line = float(round(r["implied"] * 2) / 2) if pd.notna(r["implied"]) else round(r["proj"] * 2) / 2
-            line = c2.number_input("Team total", value=default_line, step=0.5, key="bt_line")
-            po, pu, _ = lean_probs(line, r["proj"], tot_ui.TotalsConfig().sd_lean_team, tot_ui.TotalsConfig().sd_team)
-            bet.update(selection=f"{team} {side}", team=team, side=side, line=float(line))
-        tot = po + pu
-        model_p = (po if side == "Over" else pu) / tot if tot > 0 else np.nan
+            dl = float(r["tt_line"]) if pd.notna(r.get("tt_line")) else (
+                float(round(r["implied"] * 2) / 2) if pd.notna(r["implied"]) else round(r["proj"] * 2) / 2)
+            line = c2.number_input("Team total", value=dl, step=0.5, key=f"bt_tt_{team}")
+            po, pu, _ = lean_probs(line, r["proj"], tcfg.sd_lean_team, tcfg.sd_team)
+            vo = r.get("tt_over_odds") if side == "Over" else r.get("tt_under_odds")
+            vegas = vo if vo is not None and pd.notna(vo) and pd.notna(r.get("tt_line")) and r["tt_line"] == line else np.nan
+            leg.update(selection=f"{team} {side}", team=team, side=side, line=float(line),
+                       label=f"{team} team total {side} {line:g}")
+        model_p = (po if side == "Over" else pu) / max(po + pu, 1e-9)
     elif market in ("Anytime TD", "First TD", "2+ TDs"):
-        from nfl_elo.td import ui as td_ui  # noqa: E402
+        from nfl_elo.td import ui as td_ui
 
         players, _, _ = td_ui.td_week(season, week, cfg, {"use_injuries": True, "questionable": 0.85,
                                                            "doubtful": 0.25, "margin": 0.12})
         gp = players[players["game_id"] == g["game_id"]].sort_values("p_td", ascending=False)
         if gp.empty:
-            st.info("No modeled players for this game; enter the player manually.")
-            name = c1.text_input("Player", key="bt_player")
-            pid = None
-        else:
-            labels = (gp["player"] + " (" + gp["team"] + ")").tolist()
-            lab = c1.selectbox("Player", labels, key="bt_player")
-            r = gp.iloc[labels.index(lab)]
-            name, pid = r["player"], r["player_id"]
-            col = {"Anytime TD": "p_td", "First TD": "p_first_td", "2+ TDs": "p_2plus"}[market]
-            model_p = r[col] if col in r and pd.notna(r.get(col)) else np.nan
-            ocol = {"Anytime TD": "best_odds", "First TD": "best_odds_first", "2+ TDs": "best_odds_2plus"}[market]
-            if pd.notna(r.get(ocol)):
-                default_odds = r[ocol]
-        bet.update(selection=name, player_id=pid)
+            st.info("No modeled players for this game.")
+            return None
+        labels = (gp["player"] + " (" + gp["team"] + ", " + gp["position"] + ")").tolist()
+        r = gp.iloc[labels.index(c1.selectbox("Player", labels, key="bt_player"))]
+        pp = max(r["play_prob"], 1e-9)
+        model_p = {"Anytime TD": r["p_if_plays"], "First TD": r["p_first_td"] / pp, "2+ TDs": r["p_2plus"] / pp}[market]
+        vegas = r.get({"Anytime TD": "best_odds", "First TD": "best_odds_first", "2+ TDs": "best_odds_2plus"}[market])
+        leg.update(selection=r["player"], player_id=r["player_id"], team=r["team"], label=f"{r['player']} {market}")
     elif market in bk.YARD_MARKETS:
-        from nfl_elo.td import data as tdd  # noqa: E402
-        from nfl_elo.yards import model as ym  # noqa: E402
-        from nfl_elo.yards import service as ys  # noqa: E402
+        from nfl_elo.yards import model as ym
+        from nfl_elo.yards import service as ys
+        from nfl_elo.yards import ui as yui
 
         stat, _ = bk.YARD_MARKETS[market]
-        from nfl_elo.yards import ui as yui  # noqa: E402
-
         yfit, yframes = yui.get_model()
         yp = ys.week_yards(yfit, yframes, sched, season, week, ui.get_injuries(season)[0])
         yp = yp[(yp["game_id"] == g["game_id"]) & (yp[f"exp_{stat}"] >= ym.MIN_LINE_EXP[stat] * 0.6)]
@@ -148,113 +166,268 @@ with st.expander("➕ Log a bet", expanded=not raw):
         yp = yp.sort_values(f"exp_{stat}", ascending=False)
         if yp.empty:
             st.info("No projected players for this game.")
-            st.stop()
+            return None
         labels = (yp["player"] + " (" + yp["team"] + ")").tolist()
         r = yp.iloc[labels.index(c1.selectbox("Player", labels, key="bt_yplayer"))]
         side = c2.selectbox("Side", ["Over", "Under"], key="bt_yside")
-        default_line = float(r["line"]) if pd.notna(r["line"]) else float(np.floor(r[f"med_{stat}"]) + 0.5)
-        line = c3.number_input("Line", value=default_line, step=0.5, key=f"bt_yline_{r['player_id']}_{stat}")
+        dl = float(r["line"]) if pd.notna(r["line"]) else float(np.floor(r[f"med_{stat}"]) + 0.5)
+        line = c3.number_input("Line", value=dl, step=0.5, key=f"bt_yline_{r['player_id']}_{stat}")
         po = float(ym.prob_over([line], [r[f"exp_{stat}"]], yfit, stat)[0])
         model_p = po if side == "Over" else 1 - po
-        pr = r["best_over"] if side == "Over" else r["best_under"]
-        default_odds = pr if pd.notna(pr) else -115.0
-        bet.update(selection=r["player"], player_id=r["player_id"], side=side, line=float(line))
-    else:
-        bet["selection"] = c1.text_input("Selection / description", key="bt_sel")
-        ln = c2.text_input("Line (optional)", key="bt_line_txt")
-        if ln:
-            try:
-                bet["line"] = float(ln)
-            except ValueError:
-                pass
+        vo = r["best_over"] if side == "Over" else r["best_under"]
+        vegas = vo if pd.notna(vo) and pd.notna(r["line"]) and r["line"] == line else np.nan
+        leg.update(selection=r["player"], player_id=r["player_id"], team=r["team"], side=side, line=float(line),
+                   label=f"{r['player']} {side} {line:g} {market.lower()}")
+    else:  # Other
+        desc = c1.text_input("Describe the bet", key="bt_desc")
+        team = c2.selectbox("Team (optional)", ["—", g["away_team"], g["home_team"]], key="bt_oteam")
+        mp = c3.number_input("Model % (optional)", 0.0, 99.0, 0.0, 1.0, key="bt_omp")
+        model_p = mp / 100 if mp > 0 else np.nan
+        leg.update(selection=desc, label=desc or "Other bet", **({"team": team} if team != "—" else {}))
 
-    c1, c2, c3, c4 = st.columns(4)
-    odds = c1.number_input("Your odds (American)", value=float(default_odds) if pd.notna(default_odds) else -110.0,
-                           step=5.0, key=f"bt_odds_{market}_{g['game_id']}")
-    stake = c2.number_input("Stake ($)", value=10.0, min_value=0.0, step=5.0, key="bt_stake")
-    book = c3.text_input("Book", value="", key="bt_book")
-    mp = c4.number_input("Model % (auto)", value=float(model_p * 100) if pd.notna(model_p) else 0.0, min_value=0.0,
-                         max_value=100.0, step=0.5, key=f"bt_mp_{market}_{g['game_id']}_{bet.get('selection')}_{bet.get('line')}")
-    notes = st.text_input("Notes", key="bt_notes")
-    if pd.notna(model_p) and mp > 0:
-        ev = mp / 100 * bk.decimal(odds) - 1
-        st.caption(f"Model EV at {odds:+.0f}: **{ev:+.1%}** · break-even win rate {1 / bk.decimal(odds):.1%}")
-    if st.button("Save bet", type="primary", disabled=abs(odds) < 100 or not bet.get("selection")):
-        bk.add_bet({**bet, "odds": float(odds), "stake": float(stake), "book": book or None,
-                    "model_prob": mp / 100 if mp > 0 else None, "notes": notes or None})
-        st.success("Saved.")
-        st.rerun()
+    if pd.isna(vegas):
+        vegas = st.number_input("Vegas price isn't loaded for this bet. Type the book's odds (optional, e.g. +150)",
+                                value=0.0, step=5.0, key=f"bt_vmanual_{market}_{leg.get('label')}")
+        vegas = vegas if abs(vegas) >= 100 else np.nan
+    leg["vegas_odds"] = float(vegas) if pd.notna(vegas) else None
+    leg["model_prob"] = float(model_p) if pd.notna(model_p) and 0 < model_p < 1 else None
+    return leg
 
-# ------------------------------------------------------------------ bet list
-st.subheader("Your bets")
+
+def mult_text(leg):
+    vm, mm = bk.multipliers(leg)
+    v = f"{bk.vegas_odds_of(leg):+.0f} → **{vm:.2f}×**" if pd.notna(vm) else "n/a"
+    m = f"{prob_to_american(leg['model_prob']):+.0f} → **{mm:.2f}×**" if pd.notna(mm) else "n/a"
+    return v, m
+
+
+with st.expander("➕ Place a bet", expanded=not raw):
+    leg = build_leg()
+    if leg:
+        v, m = mult_text(leg)
+        c1, c2, c3 = st.columns([1.2, 2, 2])
+        stake = c1.number_input("Bet amount ($)", min_value=0.0, value=10.0, step=5.0, key="bt_stake")
+        vm, mm = bk.multipliers(leg)
+        c2.markdown(f"**Vegas:** {v}  \nBet {mmoney(stake)} → pays **{mmoney(stake * vm) if pd.notna(vm) else '–'}**")
+        c3.markdown(f"**Model:** {m}" + (f" ({leg['model_prob']:.1%})" if leg.get("model_prob") else "")
+                    + f"  \nBet {mmoney(stake)} → pays **{mmoney(stake * mm) if pd.notna(mm) else '–'}**")
+        b1, b2, _ = st.columns([1, 1, 3])
+        if b1.button("Place single bet", type="primary", disabled=stake <= 0 or not leg.get("selection")):
+            bk.add_bet({**leg, "stake": float(stake), "odds": leg.get("vegas_odds")})
+            st.success(f"Placed {mmoney(stake)} on {leg['label']}.")
+            st.rerun()
+        if b2.button("Add to parlay slip", disabled=not leg.get("selection")):
+            st.session_state.slip.append(leg)
+            st.rerun()
+
+    if st.session_state.slip:
+        st.markdown("#### 🧾 Parlay slip")
+        slip = st.session_state.slip
+        vm = np.prod([bk.multipliers(l)[0] for l in slip])
+        mm = np.prod([bk.multipliers(l)[1] for l in slip])
+        st.dataframe(pd.DataFrame({
+            "Leg": [l["label"] for l in slip],
+            "Vegas": [f"{bk.vegas_odds_of(l):+.0f}" if pd.notna(bk.vegas_odds_of(l)) else "n/a" for l in slip],
+            "Model %": [l.get("model_prob") for l in slip],
+        }), hide_index=True, width="stretch", column_config={"Model %": st.column_config.NumberColumn(format="percent")})
+        same_game = len({l["game_id"] for l in slip}) == 1 and len(slip) > 1
+        if same_game:
+            st.caption("All legs are from one game. The model multiplier here treats them as independent; the "
+                       "**SGP builder** prices correlated same-game TD/total/winner parlays and can log them here.")
+        c1, c2, c3, c4 = st.columns([1.2, 1.4, 2, 2])
+        pstake = c1.number_input("Parlay amount ($)", min_value=0.0, value=10.0, step=5.0, key="bt_pstake")
+        book = c2.number_input("Book's parlay price (optional)", value=0, step=10, key="bt_pbook",
+                               help="If your book quotes a different price than the legs multiplied together")
+        if abs(book) >= 100:
+            vm = bk.decimal(book)
+        c3.markdown(f"**Vegas:** {vm:.2f}× → pays **{mmoney(pstake * vm) if pd.notna(vm) else '–'}**")
+        c4.markdown(f"**Model:** {mm:.2f}× → pays **{mmoney(pstake * mm) if pd.notna(mm) else '–'}**")
+        b1, b2, _ = st.columns([1, 1, 3])
+        if b1.button(f"Place {len(slip)}-leg parlay", type="primary", disabled=pstake <= 0 or len(slip) < 2):
+            first = slip[0]
+            bk.add_bet({"season": first["season"], "week": max(l["week"] for l in slip),
+                        "game_id": first["game_id"] if len({l["game_id"] for l in slip}) == 1 else None,
+                        "market": "Parlay", "selection": " + ".join(l["label"] for l in slip),
+                        "label": f"{len(slip)}-leg parlay", "legs": slip, "stake": float(pstake),
+                        "vegas_odds": float(book) if abs(book) >= 100 else None, "model_prob": None})
+            st.session_state.slip = []
+            st.success("Parlay placed.")
+            st.rerun()
+        if b2.button("Clear slip"):
+            st.session_state.slip = []
+            st.rerun()
+
 if df.empty:
-    st.info("No bets logged yet.")
+    st.info("No bets yet. Open **➕ Place a bet** above.")
     st.stop()
-show = df.copy()
-show["when"] = pd.to_datetime(show["gameday"].fillna(show["placed_at"])).dt.strftime("%Y-%m-%d")
-show = show.sort_values("placed_at", ascending=False)
+
+# ------------------------------------------------------------------ filters & sorting
+st.subheader("Your bets")
+view = df.copy()
+view["Type"] = np.where(view["market"].isin(["Anytime TD", "First TD", "2+ TDs"]), "TD prop",
+                        np.where(view["market"].isin(list(bk.YARD_MARKETS)), "Yardage prop", view["market"]))
+result_names = {"win": "Won", "loss": "Lost", "push": "Push", "void": "Void", "pending": "Pending"}
+view["Result"] = view["result"].map(result_names).fillna(view["result"])
+all_teams = sorted({t for ts in view["teams_list"] for t in ts})
+
+f1, f2, f3, f4 = st.columns([1.3, 1.6, 1.6, 1.3])
+res_f = f1.multiselect("Result", list(result_names.values()), placeholder="All results")
+type_f = f2.multiselect("Bet type", sorted(view["Type"].unique()), placeholder="All types")
+team_f = f3.multiselect("Team bet on", all_teams, placeholder="All teams")
+sort_by = f4.selectbox("Sort by", ["Newest first", "Oldest first", "Bet amount", "Won (Vegas)", "Won (model)",
+                                   "Net (Vegas)", "Net (model)"])
+g1, g2, g3 = st.columns([1.3, 1.3, 3])
+seasons_f = g1.multiselect("Season", sorted(view["season"].dropna().astype(int).unique(), reverse=True),
+                           placeholder="All seasons")
+weeks_f = g2.multiselect("Week", sorted(view["week"].dropna().astype(int).unique()), placeholder="All weeks")
+search = g3.text_input("Search (player, team, pick)", placeholder="e.g. Henry, KC, Over")
+
+if res_f:
+    view = view[view["Result"].isin(res_f)]
+if type_f:
+    view = view[view["Type"].isin(type_f)]
+if team_f:
+    view = view[view["teams_list"].map(lambda ts: any(t in ts for t in team_f))]
+if seasons_f:
+    view = view[view["season"].isin(seasons_f)]
+if weeks_f:
+    view = view[view["week"].isin(weeks_f)]
+if search:
+    q = search.lower()
+    view = view[view.apply(lambda r: q in f"{r.get('selection', '')} {r.get('label', '')} {' '.join(r['teams_list'])} "
+                                         f"{r.get('matchup', '')}".lower(), axis=1)]
+key, asc = {"Newest first": ("placed_at", False), "Oldest first": ("placed_at", True), "Bet amount": ("stake", False),
+            "Won (Vegas)": ("won_vegas", False), "Won (model)": ("won_model", False),
+            "Net (Vegas)": ("net_vegas", False), "Net (model)": ("net_model", False)}[sort_by]
+view = view.sort_values(key, ascending=asc, na_position="last")
+
+fs = bk.paper_summary(view)
+if len(view) != len(df):
+    st.markdown(f"**Filtered:** {len(view)} bets · bet {mmoney(fs['total_bet'])} · won {mmoney(fs['won_vegas'])} at Vegas "
+                f"odds ({mmoney(fs['net_vegas'], True)}) · won {mmoney(fs['won_model'])} at model odds "
+                f"({mmoney(fs['net_model'], True)})")
+
 table = pd.DataFrame({
-    "id": show["id"], "Date": show["when"], "Game": show.get("matchup"), "Market": show["market"],
-    "Pick": show["selection"].astype(str) + (" " + show["side"].fillna("") if "side" in show else "")
-    + show["line"].map(lambda x: f" {x:+g}" if isinstance(x, (int, float)) and pd.notna(x)
-                                                             else "") if "line" in show else show["selection"],
-    "Odds": show["odds"], "Stake": show["stake"], "Book": show.get("book"),
-    "Model %": show.get("model_prob"), "Close line": show["close_line"], "Close odds": show["close_odds"],
-    "CLV": show["clv_ev"], "Result": show["result"], "Profit": show["profit"],
-    "Override result": ["auto" if not b.get("result_manual") else b.get("result") for b in show.to_dict("records")],
-    "Manual close odds": show.get("close_odds_manual"), "Delete": False,
+    "id": view["id"],
+    "Placed": pd.to_datetime(view["placed_at"]).dt.strftime("%m/%d %H:%M"),
+    "Wk": view["week"],
+    "Game": view.get("matchup"),
+    "Type": view["Type"],
+    "Pick": [r.get("label") or r.get("selection") for r in view.to_dict("records")],
+    "Team": [", ".join(t) for t in view["teams_list"]],
+    "Bet $": view["stake"].astype(float),
+    # parlays without a book price show the price implied by multiplying the legs
+    "Vegas odds": pd.to_numeric(view["vegas_odds"], errors="coerce").fillna(pd.to_numeric(view["vegas_mult"], errors="coerce").rdiv(1).map(bk.prob_to_american_safe)),
+    "Vegas ×": view["vegas_mult"],
+    "Model odds": view["model_odds"], "Model ×": view["model_mult"],
+    "Result": view["Result"],
+    "Won (Vegas)": view["won_vegas"], "Won (model)": view["won_model"],
+    "Net (Vegas)": view["net_vegas"], "Net (model)": view["net_model"],
+    "Override": ["auto" if not b.get("result_manual") else b.get("result") for b in view.to_dict("records")],
+    "Delete": False,
 })
 edited = st.data_editor(
-    table, hide_index=True, width="stretch", key="bt_editor",
-    disabled=[c for c in table.columns if c not in ("Override result", "Manual close odds", "Delete")],
+    table, hide_index=True, width="stretch", height=min(720, 36 * len(table) + 40), key="bt_table",
+    disabled=[c for c in table.columns if c not in ("Override", "Delete")],
     column_config={
         "id": None,
-        "Odds": st.column_config.NumberColumn(format="%+d"), "Stake": st.column_config.NumberColumn(format="$%.0f"),
-        "Model %": st.column_config.NumberColumn(format="percent"),
-        "Close line": st.column_config.NumberColumn(format="%+.1f"),
-        "Close odds": st.column_config.NumberColumn(format="%+d"),
-        "CLV": st.column_config.NumberColumn(format="percent", help="Expected return vs. the no-vig closing line"),
-        "Profit": st.column_config.NumberColumn(format="$%.2f"),
-        "Override result": st.column_config.SelectboxColumn(options=["auto", "win", "loss", "push", "void"]),
-        "Manual close odds": st.column_config.NumberColumn(format="%+d", help="For markets without an automatic close"),
+        "Bet $": st.column_config.NumberColumn(format="dollar"),
+        "Vegas odds": st.column_config.NumberColumn(format="%+d"),
+        "Model odds": st.column_config.NumberColumn(format="%+d", help="Model's fair price = 1 ÷ model probability"),
+        "Vegas ×": st.column_config.NumberColumn(format="%.2f×", help="Total paid back per $1 if it wins"),
+        "Model ×": st.column_config.NumberColumn(format="%.2f×"),
+        "Won (Vegas)": st.column_config.NumberColumn(format="dollar"),
+        "Won (model)": st.column_config.NumberColumn(format="dollar"),
+        "Net (Vegas)": st.column_config.NumberColumn(format="dollar"),
+        "Net (model)": st.column_config.NumberColumn(format="dollar"),
+        "Override": st.column_config.SelectboxColumn("Settle manually", options=["auto", "win", "loss", "push", "void"],
+                                                     help="Leave on auto to settle from box scores"),
     })
-if st.button("Save changes"):
+c1, c2, _ = st.columns([1, 1, 4])
+if c1.button("Save changes"):
     for r in edited.to_dict("records"):
         if r["Delete"]:
             bk.delete_bet(r["id"])
-            continue
-        ch = {"close_odds_manual": None if pd.isna(r["Manual close odds"]) else float(r["Manual close odds"])}
-        if r["Override result"] == "auto":
-            ch.update(result_manual=False)
+        elif r["Override"] == "auto":
+            bk.update_bet(r["id"], {"result_manual": False})
         else:
-            ch.update(result_manual=True, result=r["Override result"])
-        bk.update_bet(r["id"], ch)
+            bk.update_bet(r["id"], {"result_manual": True, "result": r["Override"]})
     st.success("Saved.")
     st.rerun()
+c2.download_button("⬇️ Export CSV", view.drop(columns=["teams_list"]).to_csv(index=False), "nfl_bets.csv", "text/csv")
 
-st.subheader("By market")
-grp = []
-for m, d in df.groupby("market"):
-    ss = bk.summary(d)
-    grp.append({"Market": m, "Bets": ss["bets"], "Record": f"{ss['wins']}-{ss['losses']}-{ss['pushes']}",
-                "Profit": ss["profit"], "ROI": ss["roi"], "Avg CLV": ss["avg_clv"], "Beat close": ss["beat_close_rate"]})
-st.dataframe(pd.DataFrame(grp), hide_index=True, width="stretch", column_config={
-    "Profit": st.column_config.NumberColumn(format="$%.2f"), "ROI": st.column_config.NumberColumn(format="percent"),
-    "Avg CLV": st.column_config.NumberColumn(format="percent"), "Beat close": st.column_config.NumberColumn(format="percent")})
+parlays = view[view["market"] == "Parlay"]
+if len(parlays):
+    with st.expander(f"🧾 Parlay legs ({len(parlays)} parlays)"):
+        for r in parlays.to_dict("records"):
+            st.markdown(f"**{r.get('label') or 'Parlay'}**: {mmoney(r['stake'])} · {r['Result']}")
+            legs = r.get("legs") or []
+            res = bk._parlay(r, games_idx, {}, bk.make_td_lookup(), bk.make_yard_lookup())["leg_results"] if legs else []
+            for l, lr in zip(legs, res):
+                st.markdown(f"- {l['label']} · Vegas {bk.vegas_odds_of(l):+.0f} · "
+                            f"model {l['model_prob']:.0%} · **{result_names.get(lr, lr)}**"
+                            if pd.notna(bk.vegas_odds_of(l)) and l.get("model_prob") else f"- {l['label']} · **{result_names.get(lr, lr)}**")
 
-st.download_button("⬇️ Export CSV", df.drop(columns=[c for c in ("decimal",) if c in df]).to_csv(index=False),
-                   file_name="nfl_bets.csv", mime="text/csv")
+# ------------------------------------------------------------------ breakdowns
+st.subheader("Breakdown")
+t1, t2 = st.tabs(["By bet type", "By team"])
 
-with st.expander("How CLV is calculated"):
+
+def _agg(groups):
+    rows = []
+    for name, d in groups:
+        ss = bk.paper_summary(d)
+        rows.append({"": name, "Bets": ss["bets"], "Record": f"{ss['wins']}-{ss['losses']}-{ss['pushes']}",
+                     "Bet $": ss["total_bet"], "Won (Vegas)": ss["won_vegas"], "Net (Vegas)": ss["net_vegas"],
+                     "Won (model)": ss["won_model"], "Net (model)": ss["net_model"]})
+    return pd.DataFrame(rows)
+
+
+cc = {c: st.column_config.NumberColumn(format="dollar") for c in ("Bet $", "Won (Vegas)", "Net (Vegas)", "Won (model)",
+                                                                 "Net (model)")}
+with t1:
+    st.dataframe(_agg(view.groupby("Type")), hide_index=True, width="stretch", column_config=cc)
+with t2:
+    ex = view.explode("teams_list")
+    st.dataframe(_agg(ex[ex["teams_list"].notna()].groupby("teams_list")), hide_index=True, width="stretch",
+                 column_config=cc)
+    st.caption("A bet counts for every team involved (both teams for a game total; every leg's team for parlays).")
+
+settled = view[view["result"].isin(["win", "loss", "push", "void"])].copy()
+if len(settled) >= 2:
+    settled["when"] = pd.to_datetime(settled["gameday"].fillna(settled["placed_at"]))
+    settled = settled.sort_values("when")
+    x = list(range(1, len(settled) + 1))
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x, y=settled["net_vegas"].fillna(0).cumsum(), name="Net at Vegas odds",
+                             line=dict(color=ui.VEGAS_COLOR, width=2), hovertemplate="Bet %{x}<br>$%{y:,.2f}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=x, y=settled["net_model"].fillna(0).cumsum(), name="Net at model odds",
+                             line=dict(color=ui.MODEL_COLOR, width=2), hovertemplate="Bet %{x}<br>$%{y:,.2f}<extra></extra>"))
+    fig.add_hline(y=0, line=dict(color="rgba(128,128,128,.5)", width=1))
+    fig.update_xaxes(title="Bets settled", tickformat="d")
+    fig.update_yaxes(title="Cumulative net", tickprefix="$")
+    fig.update_layout(hovermode="x unified")
+    st.plotly_chart(ui.style_fig(fig, 320), width="stretch")
+    st.caption("If you'd been paid at the model's fair prices instead of Vegas's, you'd be on the blue line. When the "
+               "orange line is above the blue one, Vegas paid you more than the model thought the bets were worth.")
+
+# ------------------------------------------------------------------ CLV (collapsed)
+with st.expander("📈 Closing-line value (are you beating the market?)"):
+    cs = bk.summary(view)
+    if cs and cs.get("clv_bets"):
+        c = st.columns(3)
+        c[0].metric("Avg CLV", f"{cs['avg_clv']:+.1%}",
+                    help="Expected return of your bets if the closing line is the truth. Positive = beating the market.")
+        c[1].metric("Beat the close", f"{cs['beat_close_rate']:.0%}", help=f"Share of {cs['clv_bets']} bets with a closing price")
+        c[2].metric("Luck", money(cs["luck"], True),
+                    help="Actual profit minus the profit your prices deserved at the close (bets with a known close).")
+    else:
+        st.caption("No bets with a known closing price yet.")
     st.markdown("""
-- **Closing line** = the market's last number before kickoff. For moneylines, spreads, totals and team totals it comes
-  from nflverse's closing lines and prices. For TD props it's the last sportsbook price the app fetched before kickoff
-  (same book if possible). You can type a closing price for anything else.
-- **CLV (expected return at the close)** = no-vig closing probability of your bet × your decimal odds − 1.
-  Example: you bet +150 (decimal 2.5) and the close implies 44% after removing the vig: CLV = 0.44 × 2.5 − 1 = **+10%**.
-- **When the line moved** (you took −3, it closed −4.5), the 1.5 points of value are converted to probability with a
-  normal model of the final margin (SD 13.5 for spreads, 13.4 for totals, 9.6 for team totals). Key numbers like 3 and 7
-  are worth a bit more than this assumes.
-- **Luck** = actual profit − the profit your CLV predicted. It swings wildly for dozens of bets and should drift toward
-  zero. Persistent positive CLV is the signal that your edges are real.
+- **Closing line** = the market's last number before kickoff (nflverse closing lines for game bets; the last sportsbook
+  price the app fetched before kickoff for props).
+- **CLV** = no-vig closing probability of your bet × your Vegas multiplier − 1. Consistently positive CLV means your
+  prices beat the market, which shows up long before win/loss records become meaningful.
+- Spread line moves are valued with the key-number margin model, so getting +3.5 instead of +3 counts for more
+  than +4.5 instead of +4.
 """)

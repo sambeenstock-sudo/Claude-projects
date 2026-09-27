@@ -28,6 +28,8 @@ st.markdown(f"""
 | Short week (≤ 5 days) | −{cfg.short_week_penalty:.0f} Elo |
 | Rest-day advantage (capped at 3 days) | {cfg.rest_per_day:.0f} Elo/day |
 | Starting QB vs. the team's usual QB | {cfg.qb_scale:.0f} Elo per EPA/game |
+| Passing efficiency edge (see 3b) | {cfg.eff_pass_w:.0f} Elo per EPA/play |
+| Missing key players (see 4) | fitted on past injury reports |
 
 ### 3. Quarterbacks
 Each QB has a value = exponentially-weighted average of his passing + rushing EPA per game
@@ -36,11 +38,33 @@ The team also tracks its *usual* QB value. When a different QB starts, the game 
 `QB scale × (starter value − usual value)`. If the listed starter is on the injury report,
 the model charges `status multiplier × max(his value above replacement, {cfg.qb_injury_min_penalty:.0f} Elo)`.
 
+### 3b. Play-by-play efficiency
+Wins and margins are noisy, so the model also tracks each team's **EPA per play** from play-by-play:
+offense and defense, passing and rushing, counting only plays where the win probability is between
+10% and 90% (garbage time is dropped). Ratings are adjusted for the opponent, weighted toward recent games
+(8-game half-life), and pulled 35% back to average each offseason. The game gets
+`{cfg.eff_pass_w:.0f} × (home net passing EPA/play − away net passing EPA/play)` Elo. Rushing efficiency was tested and
+adds nothing once passing is known (weight {cfg.eff_rush_w:.0f}).
+
 ### 4. Other missing key players
 A player is *key* if his recent snap share ≥ {cfg.key_snap_share:.0%}. Each missing key player costs
 `position weight × snap share × status multiplier` (Out {cfg.status_out:g}, Doubtful {cfg.status_doubtful:g},
 Questionable {cfg.status_questionable:g}). Totals are capped per unit (OL, skill, front seven,
-secondary, specialists) and at {cfg.non_qb_injury_cap:.0f} Elo per team.
+secondary, specialists), then multiplied by **{cfg.injury_scale:g}**, and capped at {cfg.non_qb_injury_cap:.0f} Elo per team.
+
+The ×{cfg.injury_scale:g} scale was **fitted on history**: every official injury report since 2016 was replayed
+against that week's snap shares, and the scale with the best backtest log loss was kept. The historical
+penalties are part of the backtest, so its numbers include them.
+
+### 4b. Key numbers (spread cover and push)
+NFL games end on 3 and 7 far more often than a smooth bell curve says (and on 1, 2, 5, 9 less often).
+Cover and push chances use a margin distribution fitted on 2008–2019 games: a normal curve around the model
+margin (σ ≈ 13.6) re-weighted by how often each final margin really happens (3 ≈ 2.6×, 7 ≈ 1.9×).
+That matters most around −3 and −7, where a half point changes the push chance a lot.
+
+### 4c. Weather (tested, not used for the winner)
+Wind, rain and snow shrink scoring, so they were tested as a "pull toward 50/50" on the win probability.
+It made the 2020–2025 holdout worse, so weather only affects totals and props (see *Over/under explained*).
 
 ### 5. Vegas comparison
 Moneylines are converted to implied probabilities and the vig is removed by normalizing both sides.
@@ -52,5 +76,14 @@ Without a moneyline, the spread is converted with a normal distribution (σ = {c
 * Live lines and injuries: **ESPN** public endpoints, falling back to nflverse's lines and the official
   NFL injury report when ESPN can't be reached.
 
-Defaults were tuned by minimizing log loss on 2008–2019 and checked on 2020–2025.
+Defaults were tuned by minimizing log loss on 2008–2019 and checked on 2020–2025:
+
+| 2020–2025 log loss | |
+|---|---|
+| Elo only (earlier version) | 0.6285 |
+| + play-by-play efficiency | 0.6280 |
+| + fitted injury history | **0.6265** |
+| Vegas closing line | 0.6070 |
+
+Spread cover/push with key numbers: 3-way log loss 0.7739 → 0.7696 vs a plain bell curve.
 """)

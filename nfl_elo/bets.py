@@ -90,6 +90,30 @@ def shift_prob(p_at_close: float, points_better: float, sd: float) -> float:
     return normal_cdf(_inv_norm(p) + points_better / sd)
 
 
+def spread_prob_at(p_close: float, close: float, line: float, home: bool) -> float:
+    """No-push win probability of a spread bet at ``line`` given the no-vig probability at the closing
+    ``close`` (both in the bet team's betting convention), using the key-number margin model, so
+    getting +3.5 instead of +3 is worth more than +4.5 instead of +4."""
+    from .model.margins import default
+
+    mm = default()
+    hs_close, hs_line = (close, line) if home else (-close, -line)
+    p_home_close = p_close if home else 1 - p_close
+    mu = mm.mu_for_cover(p_home_close, hs_close)
+    c, _, a = mm.cover(mu, hs_line)
+    ph = c / max(c + a, 1e-12)
+    return ph if home else 1 - ph
+
+
+def spread_model_prob(model_margin: float, line: float, home: bool) -> float:
+    """Model no-push probability that the bet team covers ``line`` (its own betting convention)."""
+    from .model.margins import default
+
+    c, _, a = default().cover(model_margin, line if home else -line)
+    ph = c / max(c + a, 1e-12)
+    return ph if home else 1 - ph
+
+
 def profit(result: str, odds: float, stake: float) -> float:
     if result == "win":
         return stake * american_payout(odds) / 100
@@ -130,7 +154,8 @@ def closing_for(bet: dict, game: pd.Series | None, td_close: dict | None = None)
                 else (game.get("away_spread_odds"), game.get("home_spread_odds")))
         p = _pair_prob(a, b)
         p = 0.5 if pd.isna(p) else p
-        out.update(close_line=close, close_odds=a, p_close=shift_prob(p, (line - close) if line is not None else 0, SD[m]))
+        out.update(close_line=close, close_odds=a,
+                   p_close=spread_prob_at(p, close, line if line is not None else close, home))
     elif m == "Total":
         if pd.isna(game["total_line"]):
             return out
@@ -201,8 +226,110 @@ def grade(bet: dict, game: pd.Series | None, player_tds: int | None = None, play
 
 
 # ----------------------------------------------------------------------------- frame + summary
+def _grade_single(b: dict, games: pd.DataFrame, kicked: dict, td_lookup, yard_lookup) -> tuple[str, dict]:
+    """(result, closing-line dict) for one non-parlay bet or parlay leg."""
+    g = games.loc[b["game_id"]] if b.get("game_id") in games.index else None
+    started = bool(g is not None and (g["completed"] or kicked.get(b.get("game_id"), False)))
+    td_close, tds, played = (td_lookup(b) if td_lookup and b.get("market") in ("Anytime TD", "First TD", "2+ TDs")
+                             else (None, None, None))
+    yards = None
+    if b.get("market") in YARD_MARKETS and yard_lookup:
+        yc, yards, played = yard_lookup(b)
+        c = {"close_line": np.nan, "close_odds": np.nan, "p_close": np.nan}
+        if yc and b.get("line") is not None:
+            better = (yc["line"] - b["line"]) * (1 if str(b.get("side", "Over")).lower().startswith("o") else -1)
+            c = {"close_line": yc["line"], "close_odds": yc["odds"],
+                 "p_close": shift_prob(yc["p_side"], better, SD[b["market"]])}
+    else:
+        c = closing_for(b, g, td_close) if (started or td_close) else {"close_line": np.nan, "close_odds": np.nan,
+                                                                       "p_close": np.nan}
+    return grade(b, g, tds, played, yards), c
+
+
+def vegas_odds_of(b: dict):
+    """Book price of a bet (older bets stored it as 'odds')."""
+    v = b.get("vegas_odds", b.get("odds"))
+    return float(v) if v not in (None, "") and pd.notna(v) and abs(float(v)) >= 100 else np.nan
+
+
+def model_prob_of(b: dict):
+    v = b.get("model_prob")
+    return float(v) if v not in (None, "") and pd.notna(v) and 0 < float(v) < 1 else np.nan
+
+
+def multipliers(b: dict) -> tuple[float, float]:
+    """(Vegas multiplier, model multiplier): total paid back per $1 staked if the bet wins."""
+    vo, mp = vegas_odds_of(b), model_prob_of(b)
+    return (decimal(vo) if pd.notna(vo) else np.nan), (1 / mp if pd.notna(mp) else np.nan)
+
+
+def payout(result: str, stake: float, mult: float) -> float:
+    """Amount returned to you: stake × multiplier on a win, the stake back on a push/void, 0 on a loss."""
+    if result == "win":
+        return stake * mult if pd.notna(mult) else np.nan
+    if result in ("push", "void"):
+        return stake
+    if result == "loss":
+        return 0.0
+    return np.nan  # pending
+
+
+def _parlay(b: dict, games, kicked, td_lookup, yard_lookup) -> dict:
+    """Grade each leg. Any loss -> loss; any pending -> pending; pushed/void legs drop out and the
+    multipliers are recomputed from the remaining legs (how books settle parlays)."""
+    legs = b.get("legs") or []
+    if not legs:
+        return {"result": b.get("result", "pending") if b.get("result_manual") else "pending",
+                "vegas_mult": multipliers(b)[0], "model_mult": multipliers(b)[1], "leg_results": []}
+    res = [_grade_single({**l, "season": l.get("season", b.get("season")), "week": l.get("week", b.get("week"))},
+                         games, kicked, td_lookup, yard_lookup)[0] for l in legs]
+    live = [l for l, r in zip(legs, res) if r not in ("push", "void")]
+    if any(r == "loss" for r in res):
+        result = "loss"
+    elif any(r == "pending" for r in res):
+        result = "pending"
+    elif not live:
+        result = "push"
+    else:
+        result = "win"
+    if b.get("result_manual"):
+        result = b.get("result", result)
+    all_live = len(live) == len(legs)
+    # Vegas: the book's parlay price if one was entered and no leg dropped out, else product of leg prices
+    vm = decimal(vegas_odds_of(b)) if pd.notna(vegas_odds_of(b)) and all_live else np.prod(
+        [decimal(vegas_odds_of(l)) for l in live]) if live and all(pd.notna(vegas_odds_of(l)) for l in live) else np.nan
+    # Model: the correlated joint probability if one was given (SGP builder) and no leg dropped out,
+    # otherwise the product of leg probabilities
+    mm = (1 / model_prob_of(b)) if pd.notna(model_prob_of(b)) and all_live else (
+        1 / np.prod([model_prob_of(l) for l in live]) if live and all(pd.notna(model_prob_of(l)) for l in live)
+        else np.nan)
+    return {"result": result, "vegas_mult": vm, "model_mult": mm, "leg_results": res}
+
+
+def bet_teams(b: dict, games: pd.DataFrame | None = None) -> list[str]:
+    """Teams a bet is 'on' (for filtering): the team picked, both teams for a game total, the
+    player's team for props, every leg's teams for parlays."""
+    if b.get("legs"):
+        out = []
+        for l in b["legs"]:
+            out += [t for t in bet_teams(l, games) if t not in out]
+        return out
+    if b.get("teams"):
+        return list(b["teams"])
+    if b.get("team"):
+        return [b["team"]]
+    if b.get("market") == "Total" and games is not None and b.get("game_id") in games.index:
+        g = games.loc[b["game_id"]]
+        return [g["away_team"], g["home_team"]]
+    return []
+
+
 def enrich(bets: list[dict], schedule: pd.DataFrame, td_lookup=None, yard_lookup=None) -> pd.DataFrame:
-    """Attach closing info, grades and CLV. ``td_lookup(bet) -> (td_close dict|None, tds|None, played|None)``."""
+    """Grade every bet, attach both payouts (Vegas and model multipliers) and closing-line value.
+
+    ``td_lookup(bet) -> (td_close dict|None, tds|None, played|None)`` and
+    ``yard_lookup(bet) -> (close dict|None, yards|None, played|None)``.
+    """
     if not bets:
         return pd.DataFrame()
     from .snapshots import ET, kickoff_times
@@ -212,40 +339,69 @@ def enrich(bets: list[dict], schedule: pd.DataFrame, td_lookup=None, yard_lookup
     kicked = dict(zip(schedule["game_id"], (kickoff_times(schedule) <= now).fillna(False)))
     rows = []
     for b in bets:
-        g = games.loc[b["game_id"]] if b.get("game_id") in games.index else None
-        started = bool(g is not None and (g["completed"] or kicked.get(b["game_id"], False)))
-        td_close, tds, played = (td_lookup(b) if td_lookup and b.get("market") in ("Anytime TD", "First TD", "2+ TDs")
-                                 else (None, None, None))
-        yards = None
-        if b.get("market") in YARD_MARKETS and yard_lookup:
-            yc, yards, played = yard_lookup(b)
-            c = {"close_line": np.nan, "close_odds": np.nan, "p_close": np.nan}
-            if yc:
-                better = (yc["line"] - b["line"]) * (1 if str(b.get("side", "Over")).lower().startswith("o") else -1)
-                c = {"close_line": yc["line"], "close_odds": yc["odds"],
-                     "p_close": shift_prob(yc["p_side"], better, SD[b["market"]])}
+        stake = float(b.get("stake") or 0)
+        blank = {"close_line": np.nan, "close_odds": np.nan, "p_close": np.nan}
+        if b.get("market") == "Parlay":
+            pr = _parlay(b, games, kicked, td_lookup, yard_lookup)
+            res, c, vm, mm = pr["result"], blank, pr["vegas_mult"], pr["model_mult"]
         else:
-            c = closing_for(b, g, td_close) if (started or td_close) else {"close_line": np.nan, "close_odds": np.nan,
-                                                                           "p_close": np.nan}
-        if b.get("close_odds_manual") not in (None, ""):
+            res, c = _grade_single(b, games, kicked, td_lookup, yard_lookup)
+            vm, mm = multipliers(b)
+        if b.get("close_odds_manual") not in (None, "") and pd.notna(b.get("close_odds_manual")):
             c["close_odds"] = float(b["close_odds_manual"])
             if pd.isna(c["p_close"]):
                 c["p_close"] = american_to_prob(c["close_odds"])
-        res = grade(b, g, tds, played, yards)
-        odds, stake = float(b["odds"]), float(b.get("stake") or 0)
-        dec = decimal(odds)
-        r = {**b, **c, "result": res, "decimal": dec, "implied": american_to_prob(odds),
-             "profit": profit(res, odds, stake),
-             "clv_ev": c["p_close"] * dec - 1 if pd.notna(c["p_close"]) else np.nan,
-             "model_ev": (b["model_prob"] * dec - 1) if b.get("model_prob") not in (None, "") and
-             pd.notna(b.get("model_prob")) else np.nan}
+        r = {**b, **c, "result": res, "vegas_odds": vegas_odds_of(b), "model_prob": model_prob_of(b),
+             "vegas_mult": vm, "model_mult": mm,
+             "model_odds": prob_to_american_safe(1 / mm) if pd.notna(mm) else np.nan,
+             "won_vegas": payout(res, stake, vm), "won_model": payout(res, stake, mm),
+             "teams_list": bet_teams(b, games)}
+        r["net_vegas"] = r["won_vegas"] - stake if pd.notna(r["won_vegas"]) else np.nan
+        r["net_model"] = r["won_model"] - stake if pd.notna(r["won_model"]) else np.nan
+        r["profit"] = r["net_vegas"] if pd.notna(r["net_vegas"]) else 0.0
+        r["decimal"] = vm
+        r["clv_ev"] = c["p_close"] * vm - 1 if pd.notna(c["p_close"]) and pd.notna(vm) else np.nan
         r["beat_close"] = (r["clv_ev"] > 0) if pd.notna(r["clv_ev"]) else None
         r["expected_profit_close"] = stake * r["clv_ev"] if pd.notna(r["clv_ev"]) and res != "void" else np.nan
+        g = games.loc[b["game_id"]] if b.get("game_id") in games.index else None
         if g is not None:
             r["matchup"] = f"{g['away_team']} @ {g['home_team']}"
             r["gameday"] = g["gameday"]
+        elif b.get("legs"):
+            gids = {l.get("game_id") for l in b["legs"]}
+            r["matchup"] = "multiple games" if len(gids) > 1 else next(
+                (f"{games.loc[x, 'away_team']} @ {games.loc[x, 'home_team']}" for x in gids if x in games.index), None)
+            days = [games.loc[x, "gameday"] for x in gids if x in games.index]
+            r["gameday"] = max(days) if days else None
         rows.append(r)
     return pd.DataFrame(rows)
+
+
+def prob_to_american_safe(p: float) -> float:
+    if p is None or pd.isna(p) or not 0 < p < 1:
+        return np.nan
+    return -100 * p / (1 - p) if p >= 0.5 else 100 * (1 - p) / p
+
+
+def paper_summary(df: pd.DataFrame) -> dict:
+    """Headline totals for the fake-money tracker (both payout versions)."""
+    if df.empty:
+        return {"total_bet": 0.0, "pending_bet": 0.0, "settled_bet": 0.0, "won_vegas": 0.0, "won_model": 0.0,
+                "net_vegas": 0.0, "net_model": 0.0, "wins": 0, "losses": 0, "pushes": 0, "pending": 0, "bets": 0}
+    stake = df["stake"].astype(float)
+    settled = df["result"].isin(["win", "loss", "push", "void"])
+    sv = df.loc[settled & df["won_vegas"].notna()]
+    sm = df.loc[settled & df["won_model"].notna()]
+    return {
+        "bets": len(df), "total_bet": float(stake.sum()), "pending_bet": float(stake[df["result"] == "pending"].sum()),
+        "settled_bet": float(stake[settled].sum()),
+        "won_vegas": float(sv["won_vegas"].sum()), "won_model": float(sm["won_model"].sum()),
+        "net_vegas": float(sv["won_vegas"].sum() - sv["stake"].astype(float).sum()),
+        "net_model": float(sm["won_model"].sum() - sm["stake"].astype(float).sum()),
+        "settled_vegas_bet": float(sv["stake"].astype(float).sum()), "settled_model_bet": float(sm["stake"].astype(float).sum()),
+        "wins": int((df["result"] == "win").sum()), "losses": int((df["result"] == "loss").sum()),
+        "pushes": int(df["result"].isin(["push", "void"]).sum()), "pending": int((df["result"] == "pending").sum()),
+    }
 
 
 def summary(df: pd.DataFrame) -> dict:

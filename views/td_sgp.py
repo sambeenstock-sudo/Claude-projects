@@ -61,29 +61,41 @@ win_sel = c3.radio("Winner", ["—", g["away_team"], g["home_team"]], horizontal
 wk, _ = ui.week_table(cfg, season, week, use_injuries=True)
 wr = wk[wk["game_id"] == g["game_id"]].iloc[0]
 
-legs = []
+legs, track = [], []
 row_of = dict(zip(gp["label"], gp.to_dict("records")))
 for lab in any_sel:
     r = row_of[lab]
     legs.append(sgp.Leg("anytime", r["pp"], r["player_id"], r["team"], r["pos_group"], f"{r['player']} anytime TD",
                         r.get("book_fair")))
+    track.append({"market": "Anytime TD", "selection": r["player"], "player_id": r["player_id"], "team": r["team"],
+                  "label": f"{r['player']} Anytime TD", "model_prob": float(r["pp"]), "vegas_odds": r.get("best_odds")})
 for lab in two_sel:
     r = row_of[lab]
     p2 = r["p_2plus"] / max(r["play_prob"], 1e-9)
     legs.append(sgp.Leg("2plus", p2, r["player_id"], r["team"], r["pos_group"], f"{r['player']} 2+ TDs",
                         r.get("book_fair_2plus")))
+    track.append({"market": "2+ TDs", "selection": r["player"], "player_id": r["player_id"], "team": r["team"],
+                  "label": f"{r['player']} 2+ TDs", "model_prob": float(p2), "vegas_odds": r.get("best_odds_2plus")})
 if first_sel != "—":
     r = row_of[first_sel]
     pf = r["p_first_td"] / max(r["play_prob"], 1e-9)
     legs.append(sgp.Leg("first", pf, r["player_id"], r["team"], r["pos_group"], f"{r['player']} first TD",
                         r.get("book_fair_first")))
+    track.append({"market": "First TD", "selection": r["player"], "player_id": r["player_id"], "team": r["team"],
+                  "label": f"{r['player']} First TD", "model_prob": float(pf), "vegas_odds": r.get("best_odds_first")})
 if tot_sel != "—":
     po, pu, _ = lean_probs(line, tr["total"], tot_ui.TotalsConfig().sd_lean_total, tot_ui.TotalsConfig().sd_total)
     pp = (po if tot_sel == "Over" else pu) / max(po + pu, 1e-9)
     legs.append(sgp.Leg(tot_sel.lower(), pp, label=f"{tot_sel} {line:g}"))
+    track.append({"market": "Total", "selection": tot_sel, "side": tot_sel, "line": float(line),
+                  "teams": [g["away_team"], g["home_team"]], "label": f"{tot_sel} {line:g}", "model_prob": float(pp),
+                  "vegas_odds": tr["over_odds"] if tot_sel == "Over" else tr["under_odds"]})
 if win_sel != "—":
     ph = wr["p_home"]
     legs.append(sgp.Leg("win", ph if win_sel == g["home_team"] else 1 - ph, team=win_sel, label=f"{win_sel} to win"))
+    track.append({"market": "Moneyline", "selection": win_sel, "team": win_sel, "label": f"{win_sel} ML",
+                  "model_prob": float(ph if win_sel == g["home_team"] else 1 - ph),
+                  "vegas_odds": wr["home_ml"] if win_sel == g["home_team"] else wr["away_ml"]})
 
 if not legs:
     st.info("Pick some legs above.")
@@ -112,11 +124,16 @@ else:
             (st.success if ev > 0 else st.warning)(
                 f"At {book:+d} the book implies {american_to_prob(book):.2%} (with vig). Model: {j:.2%}. "
                 f"**EV {ev:+.1%}** per dollar.")
-            if st.button("📒 Log this SGP in the bet tracker"):
+            sgp_stake = st.number_input("Bet amount ($)", min_value=1.0, value=10.0, step=5.0, key="sgp_stake")
+            if st.button("📒 Place this SGP on the bet tracker"):
+                clean = [{**t, "season": season, "week": week, "game_id": g["game_id"],
+                          "vegas_odds": float(t["vegas_odds"]) if t.get("vegas_odds") is not None
+                          and pd.notna(t.get("vegas_odds")) else None} for t in track]
                 bk.add_bet({"season": season, "week": week, "game_id": g["game_id"], "market": "Parlay",
-                            "selection": " + ".join(l.label for l in legs), "odds": float(book), "stake": 10.0,
-                            "model_prob": j, "book": None, "notes": "SGP builder"})
-                st.success("Logged with a $10 stake. Edit it on the Bet tracker page.")
+                            "selection": " + ".join(l.label for l in legs), "label": f"{len(legs)}-leg SGP",
+                            "legs": clean, "vegas_odds": float(book), "stake": sgp_stake, "model_prob": j,
+                            "notes": "SGP builder (model price includes correlation)"})
+                st.success(f"Placed ${sgp_stake:,.2f} on the Bet tracker.")
         if res["pairs"] or res.get("sim_lift", 1) != 1:
             with st.expander("How the legs interact"):
                 st.markdown(f"- Game simulation (shared pace, limited scoring chances, TDs split by share): "

@@ -24,7 +24,10 @@ nfl_elo/
   model/
     elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
     adjustments.py  HFA, travel, rest; home-perspective Elo deltas
-    injuries.py     key-player detection from snap share, position-weighted penalties, manual overrides
+    injuries.py     key-player detection from snap share, position-weighted penalties (unit caps, then injury_scale), overrides
+    injury_history.py  replays official injury reports since 2016 into per-game penalties (used inside the Elo engine)
+    efficiency.py   play-by-play EPA/play ratings (garbage time dropped, opponent-adjusted, EWMA) -> adj "efficiency"
+    margins.py      key-number margin distribution: cover/push/win probabilities; weights in _margin_weights.py
     predict.py      build_model, predict_games, vegas_lines, compare_to_vegas
     backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
   totals/           points model for over/unders (offense/defense ratings in points)
@@ -38,7 +41,8 @@ nfl_elo/
   yards/            yardage props: model.py (volume × share × efficiency, empirical outcome ratios),
                     service.py (weekly projections, injury share redistribution, Odds API / manual lines),
                     backtest.py (calibration by percentile; CLI: python -m nfl_elo.yards.backtest), ui.py (cached fit)
-  bets.py           bet tracker: storage (data/bets.json), closing lines, grading, CLV, summary
+  bets.py           fake-money bet tracker: storage (data/bets.json), grading, parlays, Vegas vs model multipliers/payouts,
+                    paper_summary, closing lines, CLV
   td/               anytime-TD model (separate from Elo)
     data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
@@ -77,7 +81,7 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, odds_api_
 - Don't mutate the cached `EloModel` from UI code. `predict_games` deepcopies the model before
   it rolls into a new season.
 - After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
-  0.628; Vegas is about 0.607).
+  0.6265; Vegas is about 0.607).
 - Charts use the reference palette in `ui.py` (blue = model, orange = Vegas) with thin lines and
   hover tooltips.
 - TD model: all player-layer weights must stay non-negative (identity-link Poisson), so each one can be shown

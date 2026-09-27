@@ -20,7 +20,12 @@ The model accounts for:
   his value over a replacement-level backup.
 - **Other missing key players**: players with at least 60% of recent snaps who are listed
   Out/Doubtful/Questionable cost Elo by position, snap share and status. Penalties are capped per
-  unit.
+  unit. Their overall size was fitted by replaying every official injury report since 2016, and
+  those historical penalties are part of the backtest.
+- **Play-by-play efficiency**: opponent-adjusted passing EPA per play (garbage time removed,
+  weighted toward recent games) adds to the rating gap, because it predicts better than wins alone.
+- **Key numbers**: spread cover and push chances use the real distribution of NFL margins, where
+  3 and 7 come up far more often than a bell curve says.
 - **Vegas comparison**: vig-free implied probabilities from moneylines (or from the spread),
   plus edge, expected value per $100 and Kelly stake.
 
@@ -100,8 +105,21 @@ disagreement is worth about 54%, not the ~59% a naive model would claim.
 
 ## 📒 Bet tracker
 
-Log every bet (moneyline, spread, total, team total, TD props, anything else). The form pre-fills the model's
-probability and the current price. After kickoff the **closing line** fills in automatically: nflverse closing lines and
+A fake-money tracker with an unlimited balance. Pick a game and a bet type (moneyline, spread, total, team total,
+anytime / first / 2+ TD, rushing / receiving / passing yards, or other), enter an amount in $, and place it as a single
+bet or add it to a parlay slip. Same-game parlays can be logged straight from the SGP builder.
+
+Every bet is paid **two ways** so you can compare them:
+
+- **Vegas payout**: stake × decimal Vegas odds (the multiplier, e.g. −110 → 1.91×).
+- **Model payout**: stake × 1 ÷ model probability (the model's fair price).
+
+Wins pay stake × multiplier, pushes and voids return the stake, and losses pay 0. For parlays, pushed or void legs drop
+out and the multiplier is recomputed. **Total bet**, **total won (Vegas)** and **total won (model)** sit in big cards at
+the top. You can filter and sort by result (won / lost / push / pending), bet type, team bet on, season, week or text,
+and see breakdowns by bet type and by team plus a cumulative net chart for both payouts.
+
+The form pre-fills the model's probability and the current price. After kickoff the **closing line** fills in automatically: nflverse closing lines and
 prices for game markets, and the last pre-kickoff sportsbook fetch for TD props. Results grade themselves from final
 scores and play-by-play (TD props where the player didn't play are marked void).
 
@@ -198,9 +216,13 @@ never saw:
 
 | 2020–2025 | Model | Vegas close |
 |---|---|---|
-| Log loss | 0.628 | 0.607 |
-| Brier | 0.220 | 0.210 |
-| Straight-up accuracy | 63.6% | 66.7% |
+| Log loss | 0.6265 | 0.607 |
+| Brier | 0.219 | 0.210 |
+| Straight-up accuracy | 63.3% | 66.7% |
+
+Log loss went from 0.6285 (Elo only) to 0.6280 with efficiency and 0.6265 with fitted injury history. Weather was
+tested as a pull toward 50/50 on the win probability and made the holdout worse, so it's used only for totals and props.
+Spread cover/push with key numbers: 3-way log loss 0.7739 → 0.7696 vs a plain bell curve.
 
 Closing lines are very efficient, so a pure Elo model shouldn't be expected to beat them. Treat
 large edges as a prompt to investigate (injury news, a QB change, early-season noise), not as
@@ -215,6 +237,6 @@ nfl_elo/config.py       ModelConfig: every tunable constant
 nfl_elo/odds.py         odds / probability / EV math
 nfl_elo/ui.py           cached loaders + sidebar controls shared by pages
 nfl_elo/data/           nflverse + ESPN clients, disk cache
-nfl_elo/model/          elo engine, adjustments, injuries, predict, backtest
+nfl_elo/model/          elo engine, adjustments, injuries (+ history), efficiency, margins, predict, backtest
 tests/                  pytest suite
 ```

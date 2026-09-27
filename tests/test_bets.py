@@ -73,3 +73,71 @@ def test_storage_roundtrip(tmp_path):
     assert bk.load_bets(path)[0]["result"] == "win"
     bk.delete_bet(b["id"], path)
     assert bk.load_bets(path) == []
+
+
+# ------------------------------------------------------------------ fake-money tracker
+SCHED = pd.DataFrame([GAME.to_dict() | {"gametime": "13:00", "season": 2026, "week": 1},
+                      {**GAME.to_dict(), "game_id": "g2", "home_team": "BUF", "away_team": "MIA", "home_score": 20.0,
+                       "away_score": 20.0, "gametime": "13:00", "season": 2026, "week": 1}])
+
+
+def test_multipliers_and_payouts():
+    b = {"vegas_odds": 150, "model_prob": 0.5}
+    vm, mm = bk.multipliers(b)
+    assert vm == pytest.approx(2.5) and mm == pytest.approx(2.0)
+    assert bk.payout("win", 20, vm) == pytest.approx(50)
+    assert bk.payout("loss", 20, vm) == 0
+    assert bk.payout("push", 20, vm) == 20 and bk.payout("void", 20, vm) == 20
+    assert pd.isna(bk.payout("pending", 20, vm))
+    assert bk.multipliers({"odds": -200})[0] == pytest.approx(1.5)  # older bets stored "odds"
+
+
+def test_parlay_win_loss_and_push_leg_drops_out():
+    win_leg = {"market": "Moneyline", "selection": "KC", "team": "KC", "game_id": "g", "vegas_odds": -150, "model_prob": 0.6}
+    lose_leg = {"market": "Moneyline", "selection": "BAL", "team": "BAL", "game_id": "g", "vegas_odds": 130, "model_prob": 0.4}
+    push_leg = {"market": "Moneyline", "selection": "BUF", "team": "BUF", "game_id": "g2", "vegas_odds": 100, "model_prob": 0.5}
+    over_leg = {"market": "Total", "selection": "Under", "side": "Under", "line": 47.5, "game_id": "g",
+                "vegas_odds": -110, "model_prob": 0.5}
+    bets = [{"id": "p1", "market": "Parlay", "legs": [win_leg, over_leg], "stake": 10, "placed_at": "x"},
+            {"id": "p2", "market": "Parlay", "legs": [win_leg, lose_leg], "stake": 10, "placed_at": "x"},
+            {"id": "p3", "market": "Parlay", "legs": [win_leg, push_leg], "stake": 10, "placed_at": "x"}]
+    df = bk.enrich(bets, SCHED).set_index("id")
+    assert df.loc["p1", "result"] == "win"
+    assert df.loc["p1", "vegas_mult"] == pytest.approx(bk.decimal(-150) * bk.decimal(-110))
+    assert df.loc["p1", "model_mult"] == pytest.approx(1 / (0.6 * 0.5))
+    assert df.loc["p1", "won_vegas"] == pytest.approx(10 * df.loc["p1", "vegas_mult"])
+    assert df.loc["p2", "result"] == "loss" and df.loc["p2", "won_vegas"] == 0
+    assert df.loc["p3", "result"] == "win"  # tie leg pushes and drops out
+    assert df.loc["p3", "vegas_mult"] == pytest.approx(bk.decimal(-150))
+
+
+def test_sgp_parlay_uses_joint_model_prob_and_book_price():
+    leg = {"market": "Moneyline", "selection": "KC", "team": "KC", "game_id": "g", "vegas_odds": -150, "model_prob": 0.6}
+    leg2 = {"market": "Total", "selection": "Under", "side": "Under", "line": 47.5, "game_id": "g", "vegas_odds": -110,
+            "model_prob": 0.5}
+    df = bk.enrich([{"id": "s", "market": "Parlay", "legs": [leg, leg2], "vegas_odds": 250, "model_prob": 0.25,
+                     "stake": 10, "placed_at": "x"}], SCHED).iloc[0]
+    assert df["vegas_mult"] == pytest.approx(3.5) and df["model_mult"] == pytest.approx(4.0)
+
+
+def test_bet_teams_and_summary():
+    games = SCHED.set_index("game_id")
+    assert bk.bet_teams({"market": "Total", "game_id": "g"}, games) == ["BAL", "KC"]
+    assert bk.bet_teams({"market": "Anytime TD", "team": "KC"}) == ["KC"]
+    assert bk.bet_teams({"market": "Parlay", "legs": [{"team": "KC"}, {"teams": ["BAL", "KC"]}]}) == ["KC", "BAL"]
+    bets = [{"id": "a", "game_id": "g", "market": "Moneyline", "selection": "KC", "team": "KC", "vegas_odds": 100,
+             "model_prob": 0.4, "stake": 10, "placed_at": "x"},
+            {"id": "b", "game_id": "g", "market": "Moneyline", "selection": "BAL", "team": "BAL", "vegas_odds": 100,
+             "model_prob": 0.6, "stake": 30, "placed_at": "x"},
+            {"id": "c", "game_id": "nope", "market": "Other", "selection": "x", "vegas_odds": 100, "stake": 5,
+             "placed_at": "x"}]
+    s = bk.paper_summary(bk.enrich(bets, SCHED))
+    assert s["total_bet"] == 45 and s["pending_bet"] == 5
+    assert s["won_vegas"] == pytest.approx(20) and s["net_vegas"] == pytest.approx(20 - 40)
+    assert s["won_model"] == pytest.approx(25) and s["net_model"] == pytest.approx(25 - 40)
+
+
+def test_spread_model_prob_symmetry():
+    p_home = bk.spread_model_prob(3.0, -3.0, True)
+    p_away = bk.spread_model_prob(3.0, 3.0, False)
+    assert p_home + p_away == pytest.approx(1.0)
