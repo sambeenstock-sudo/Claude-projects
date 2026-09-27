@@ -49,16 +49,21 @@ def week_yards(fit, frames, schedule, season, week, injuries=None, rosters=None,
     tx = frames["tx"]
     tw = apply_game_lines(tx[(tx["season"] == season) & (tx["week"] == week)], game_lines,
                           {"implied_pts": 22.0})
+    tw["rain_p"], tw["snow_p"] = 0.0, 0.0
     for gid, f in (forecasts or {}).items():
+        m = tw["game_id"] == gid
         if f.get("wind") is not None:
-            tw.loc[tw["game_id"] == gid, "wind"] = f["wind"]
+            tw.loc[m, "wind"] = f["wind"]
+        tw.loc[m, "rain_p"] = f.get("rain_p", 0.0) or 0.0
+        tw.loc[m, "snow_p"] = f.get("snow_p", 0.0) or 0.0
     tv = ym.team_volume(tw, fit)
     px = frames["px"]
     rows = px[(px["season"] == season) & (px["week"] == week)]
     rows = _roster_filter(rows, rosters)
     if rows.empty:
         return rows
-    p = rows.merge(tv[["game_id", "team", "vol_carries", "vol_targets", "vol_attempts", "implied_margin", "roof", "wind"]
+    p = rows.merge(tv[["game_id", "team", "vol_carries", "vol_targets", "vol_attempts", "implied_margin", "roof", "wind",
+                       "rain_p", "snow_p"]
                       + [f"opp_eff_{k}" for k in ym.STATS]], on=["game_id", "team"], how="left").reset_index(drop=True)
 
     # availability
@@ -103,6 +108,9 @@ def explain(r: pd.Series, fit, stat: str) -> pd.DataFrame:
         ("Opponent yards allowed", f"×{r[f'opp_eff_{stat}']:.2f}", f"vs league average, strength {b:.2f}"),
         ("Wind", f"{r.get('wind'):.0f} mph" if pd.notna(r.get("wind")) else "none / indoors",
          f"−{wcoef:.1%} efficiency per mph above 10" if wcoef > 0 else "no effect for this stat"),
+        ("Rain / snow", f"{r.get('rain_p', 0):.0%} / {r.get('snow_p', 0):.0%} chance",
+         f"rain −{ym.RAIN_EFFECT[stat]:.0%}, snow −{ym.SNOW_EFFECT[stat]:.0%} efficiency if it happens"
+         if ym.RAIN_EFFECT[stat] else "no measurable effect on rushing"),
         ("Expected yards", f"{r[f'exp_{stat}']:.1f}", f"median {r[f'med_{stat}']:.0f}, 80% range "
                                                      f"{r[f'p10_{stat}']:.0f}–{r[f'p90_{stat}']:.0f}"),
     ], columns=["Factor", "Value", "Notes"])

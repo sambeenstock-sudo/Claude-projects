@@ -37,6 +37,10 @@ class TotalsConfig:
     wind_floor: float = 5.0
     cold_per_deg: float = 0.0       # tested: cold adds nothing beyond wind, so off by default
     cold_floor: float = 40.0
+    # Measured on outdoor games 2016-2025 vs. the model: rain −4.8 ± 1.1 pts (129 games),
+    # snow −2.5 ± 2.2 (26 games). Applied × the forecast chance of rain/snow at kickoff.
+    rain_total: float = -4.5
+    snow_total: float = -2.5
     qb_scale: float = 0.6           # points per EPA/game of starter vs. usual QB
     qb_ewma_games: float = 20.0
     qb_prior_games: float = 6.0
@@ -62,13 +66,15 @@ class _Team:
     qb_value: float | None = None
 
 
-def weather_effect(roof, wind, temp, cfg: TotalsConfig) -> dict:
+def weather_effect(roof, wind, temp, cfg: TotalsConfig, rain_p: float = 0.0, snow_p: float = 0.0) -> dict:
     """Total-points adjustments for roof and weather. Unknown weather = no adjustment."""
     r = roof.lower() if isinstance(roof, str) else ""
     indoor = r in ("dome", "closed")
-    out = {"indoor": cfg.indoor if indoor else 0.0, "wind": 0.0, "cold": 0.0}
+    out = {"indoor": cfg.indoor if indoor else 0.0, "wind": 0.0, "cold": 0.0, "rain": 0.0, "snow": 0.0}
     if indoor or not cfg.use_weather:
         return out
+    out["rain"] = cfg.rain_total * float(rain_p or 0)
+    out["snow"] = cfg.snow_total * float(snow_p or 0)
     if wind is not None and not (isinstance(wind, float) and math.isnan(wind)):
         out["wind"] = -cfg.wind_per_mph * max(0.0, float(wind) - cfg.wind_floor)
     if temp is not None and not (isinstance(temp, float) and math.isnan(temp)):
@@ -86,6 +92,21 @@ def prob_over(line: float, mean: float, sd: float) -> tuple[float, float, float]
         return 1 - hi, lo, hi - lo
     under = normal_cdf((line - mean) / sd)
     return 1 - under, under, 0.0
+
+
+def recorded_weather() -> pd.DataFrame:
+    """Rain/snow flags for past games (from play-by-play weather text); empty if unavailable."""
+    try:
+        from ..td import data as tdd
+        frames = []
+        for s in range(2016, tdd.current_season() + 1):
+            try:
+                frames.append(tdd.weather_table(s)[["game_id", "rain", "snow"]])
+            except Exception:
+                continue
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["game_id", "rain", "snow"])
+    except Exception:
+        return pd.DataFrame(columns=["game_id", "rain", "snow"])
 
 
 def lean_probs(line: float, proj: float, sd_lean: float, sd_push: float) -> tuple[float, float, float]:
@@ -137,7 +158,10 @@ class TotalsModel:
         home_adv = 0.0 if bool(g.neutral) else cfg.home
         wind = weather.get("wind") if weather else getattr(g, "wind", None)
         temp = weather.get("temp") if weather else getattr(g, "temp", None)
-        wx = weather_effect(getattr(g, "roof", None), wind, temp, cfg)
+        # Rain/snow only from a forecast: recorded conditions aren't known before kickoff.
+        rain_p = (weather or {}).get("rain_p", 0.0)
+        snow_p = (weather or {}).get("snow_p", 0.0)
+        wx = weather_effect(getattr(g, "roof", None), wind, temp, cfg, rain_p, snow_p)
         env = sum(wx.values()) / 2
         qh = self._qb_adj(g.home_team, getattr(g, "home_qb_id", None))
         qa = self._qb_adj(g.away_team, getattr(g, "away_qb_id", None))
@@ -146,7 +170,8 @@ class TotalsModel:
         return {
             "league_avg": self.league, "home_off": h.off, "home_def": h.dfn, "away_off": a.off, "away_def": a.dfn,
             "home_adv": home_adv, "qb_home": qh, "qb_away": qa, "wx_indoor": wx["indoor"], "wx_wind": wx["wind"],
-            "wx_cold": wx["cold"], "wind": wind, "temp": temp,
+            "wx_cold": wx["cold"], "wx_rain": wx["rain"], "wx_snow": wx["snow"], "wind": wind, "temp": temp,
+            "rain_p": rain_p, "snow_p": snow_p,
             "home_pts": hp, "away_pts": ap, "total": hp + ap, "margin": hp - ap,
         }
 
@@ -170,8 +195,12 @@ class TotalsModel:
         cfg = self.cfg
         hs, as_ = float(g.home_score), float(g.away_score)
         cap = cfg.resid_cap
-        rh = max(-cap, min(cap, hs - pre["home_pts"]))
-        ra = max(-cap, min(cap, as_ - pre["away_pts"]))
+        # After the game we know if it rained/snowed: don't let the weather dent the teams' ratings.
+        post = weather_effect(getattr(g, "roof", None), None, None, cfg,
+                              float(bool(getattr(g, "rain", False))), float(bool(getattr(g, "snow", False))))
+        wx_after = (post["rain"] + post["snow"]) / 2
+        rh = max(-cap, min(cap, hs - pre["home_pts"] - wx_after))
+        ra = max(-cap, min(cap, as_ - pre["away_pts"] - wx_after))
         h, a = self._t(g.home_team), self._t(g.away_team)
         kh = cfg.k_early if h.games < cfg.early_games else cfg.k
         ka = cfg.k_early if a.games < cfg.early_games else cfg.k
@@ -192,7 +221,10 @@ class TotalsModel:
         return row
 
     def run(self, schedule: pd.DataFrame) -> "TotalsModel":
-        for g in schedule[schedule["completed"]].itertuples(index=False):
+        done = schedule[schedule["completed"]]
+        if "rain" not in done:
+            done = done.merge(recorded_weather(), on="game_id", how="left")
+        for g in done.itertuples(index=False):
             self.play(g)
         return self
 

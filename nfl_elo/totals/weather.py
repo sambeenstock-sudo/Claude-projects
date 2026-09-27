@@ -17,6 +17,7 @@ from ..snapshots import ET, kickoff_times
 
 URL = "https://api.open-meteo.com/v1/forecast"
 OUTDOOR = {"outdoors", "open", "retractable", ""}
+SNOW_CODES = {71, 73, 75, 77, 85, 86}  # WMO weather codes for snow
 
 
 def parse_forecast(data: dict, kickoff: pd.Timestamp) -> dict | None:
@@ -35,14 +36,19 @@ def parse_forecast(data: dict, kickoff: pd.Timestamp) -> dict | None:
         v = h.get(k)
         return v[i] if v and i < len(v) else None
 
-    return {"wind": get("wind_speed_10m"), "gusts": get("wind_gusts_10m"), "temp": get("temperature_2m"),
-            "precip_prob": get("precipitation_probability"), "source": "Open-Meteo forecast"}
+    temp, prob = get("temperature_2m"), get("precipitation_probability")
+    precip, snow, code = get("precipitation"), get("snowfall"), get("weather_code")
+    p = (prob / 100.0) if prob is not None else (1.0 if (precip or 0) >= 0.3 else 0.0)
+    snowy = (snow or 0) > 0 or (code in SNOW_CODES) or (temp is not None and temp <= 33 and (precip or 0) > 0)
+    return {"wind": get("wind_speed_10m"), "gusts": get("wind_gusts_10m"), "temp": temp,
+            "precip_prob": prob, "precip_mm": precip, "snow_cm": snow,
+            "rain_p": 0.0 if snowy else p, "snow_p": p if snowy else 0.0, "source": "Open-Meteo forecast"}
 
 
 def fetch(lat: float, lon: float, day: str) -> dict:
     r = requests.get(URL, timeout=10, params={
         "latitude": lat, "longitude": lon, "start_date": day, "end_date": day, "timezone": "America/New_York",
-        "hourly": "temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability",
+        "hourly": "temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability,precipitation,snowfall,weather_code",
         "temperature_unit": "fahrenheit", "wind_speed_unit": "mph"})
     r.raise_for_status()
     return r.json()

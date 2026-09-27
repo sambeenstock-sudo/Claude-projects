@@ -35,6 +35,11 @@ STATS = {
 }
 POS_GROUP = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"}
 MIN_LINE_EXP = {"rush": 15.0, "rec": 15.0, "pass": 120.0}  # roughly who books post a line for
+# Efficiency lost in games that turned out rainy / snowy (outdoor games 2017-2025, relative to this
+# model incl. wind): passing −16%, receiving −15% in rain; −7% / −8% in snow; rushing unaffected.
+# Applied × the forecast chance of rain / snow at kickoff.
+RAIN_EFFECT = {"rush": 0.0, "rec": 0.15, "pass": 0.16}
+SNOW_EFFECT = {"rush": 0.0, "rec": 0.08, "pass": 0.07}
 
 
 @dataclass
@@ -200,6 +205,9 @@ def expected_yards(px_t: pd.DataFrame, fit: YardsFit, stat: str) -> np.ndarray:
     indoor = px_t["roof"].isin(["dome", "closed"]).values if "roof" in px_t else np.zeros(len(px_t), bool)
     wind = np.where(indoor, 0.0, _wind_excess(px_t["wind"]).values if "wind" in px_t else 0.0)
     eff = c * eff_prior * ratio ** a * opp ** b * np.exp(-wcoef * wind)
+    rain = np.where(indoor, 0.0, px_t["rain_p"].fillna(0).values) if "rain_p" in px_t else 0.0
+    snow = np.where(indoor, 0.0, px_t["snow_p"].fillna(0).values) if "snow_p" in px_t else 0.0
+    eff = eff * (1 - RAIN_EFFECT[stat] * rain) * (1 - SNOW_EFFECT[stat] * snow)
     return px_t[f"vol_{vol}"].values * share * eff
 
 

@@ -37,6 +37,8 @@ so this model rates every offense and defense separately, in points.
 | **Home field** | {c.home:.1f} pts of margin | Splits points toward the home team. It barely changes the total |
 | **Dome / closed roof** | +{c.indoor:.1f} total | Indoor games score slightly more |
 | **Wind** | −{c.wind_per_mph:.2f} per mph above {c.wind_floor:.0f} mph | 20 mph wind ≈ −{c.wind_per_mph * (20 - c.wind_floor):.1f} points. Uses the live Open-Meteo forecast for outdoor games |
+| **Rain** | {c.rain_total:+.1f} total × chance of rain | Measured on 129 rainy outdoor games (2016–25): −4.8 ± 1.1 pts vs. the model, and −3.7 vs. the closing line, so markets under-adjust. Uses the forecast chance of rain at kickoff |
+| **Snow** | {c.snow_total:+.1f} total × chance of snow | 26 snowy games: −2.5 ± 2.2 pts (noisy) |
 | **Cold** | tested, not used | Once wind is known, temperature added nothing, so it's switched off |
 
 ### From projection to over/under %
@@ -117,5 +119,6 @@ st.markdown("""
 - Non-QB injuries (e.g. a missing left tackle or top receiver) aren't applied to totals yet.
 - A normal distribution ignores "key numbers" (41, 44, 47, 51), where NFL totals cluster slightly.
 - Weather forecasts more than ~3 days out are unreliable, so check again closer to kickoff.
-- Rain and snow aren't modeled yet (next on the to-do list).
+- Past games' ratings are corrected for recorded rain and snow, but the pre-game projection only ever uses the
+  *forecast*, so the backtest never sees weather that wasn't known before kickoff.
 """)

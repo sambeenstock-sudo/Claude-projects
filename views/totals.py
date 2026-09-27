@@ -154,6 +154,8 @@ rows = [
                                                                   f"{r['away_team']} {r['qb_away']:+.1f}"),
     ("Dome / closed roof", r["wx_indoor"], ""),
     ("Wind", r["wx_wind"], f"{r['wind']:.0f} mph" if pd.notna(r.get("wind")) else "no data"),
+    ("Rain", r.get("wx_rain", 0.0), f"{r.get('rain_p', 0) or 0:.0%} chance at kickoff"),
+    ("Snow", r.get("wx_snow", 0.0), f"{r.get('snow_p', 0) or 0:.0%} chance at kickoff"),
 ]
 bd = pd.DataFrame(rows, columns=["Component", "Points", "Note"])
 bd = bd[(bd["Points"].abs() > 0.05) | (bd.index == 0)]

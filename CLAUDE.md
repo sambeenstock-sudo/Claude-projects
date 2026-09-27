@@ -29,7 +29,9 @@ nfl_elo/
     backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
   totals/           points model for over/unders (offense/defense ratings in points)
     model.py        TotalsConfig, TotalsModel engine, prob_over (pushes), lean_probs (calibrated vs lines)
-    weather.py      Open-Meteo kickoff forecasts (outdoor games), cached; failures -> no adjustment
+    weather.py      Open-Meteo kickoff forecasts (wind, temp, rain/snow chance), cached; failures -> no adjustment.
+                    Recorded rain/snow for past games: td/data.weather_table (pbp weather text) — used only for rating
+                    updates, never for pre-game projections (no leakage)
     service.py      weekly game + team totals, EV with pushes, team-total odds (Odds API / manual)
     backtest.py     RMSE vs closing totals, bet simulation at real O/U prices; CLI: python -m nfl_elo.totals.backtest
     ui.py           Streamlit helpers (cached model/backtest, kickoff lock, TD-model link)

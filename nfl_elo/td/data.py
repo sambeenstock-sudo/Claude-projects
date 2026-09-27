@@ -141,6 +141,31 @@ def first_td_table(season: int) -> pd.DataFrame:
     return cached_frame(f"td_first_{season}", _ttl(season), lambda: _first_td_from_pbp(pbp()))
 
 
+RAIN_WORDS = ("rain", "shower", "drizzle", "thunder", "storm")
+SNOW_WORDS = ("snow", "flurr", "sleet", "wintry", "blizzard")
+
+
+def label_weather(text) -> tuple[bool, bool]:
+    """(rain, snow) from a game-day weather description ("Rain Temp: 45° F, ...")."""
+    t = str(text or "").lower()
+    if "chance" in t or "dome" in t or "indoor" in t:
+        t = t.split("chance")[0]
+    return any(w in t for w in RAIN_WORDS), any(w in t for w in SNOW_WORDS)
+
+
+def weather_table(season: int) -> pd.DataFrame:
+    """Per-game recorded weather text and rain/snow flags (from play-by-play)."""
+    def _load():
+        import nflreadpy as nfl
+        w = nfl.load_pbp([season]).select(["game_id", "weather"]).to_pandas().drop_duplicates("game_id")
+        flags = w["weather"].map(label_weather)
+        w["rain"] = [f[0] for f in flags]
+        w["snow"] = [f[1] for f in flags]
+        return w
+
+    return cached_frame(f"weather_{season}", _ttl(season), _load)
+
+
 def season_tables(season: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(player usage, team totals) for one season, cached."""
     cache: dict = {}

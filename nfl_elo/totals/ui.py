@@ -47,7 +47,7 @@ def get_backtest(cfg_key: tuple, version: tuple, _cfg: TotalsConfig) -> dict:
 def totals_settings() -> TotalsConfig:
     with st.sidebar.expander("Totals settings", expanded=False):
         wx = st.toggle("Use weather forecasts", value=True, key="tot_wx",
-                       help="Wind lowers scoring in outdoor games (fit on past games: −0.25 pts per mph above 5 mph).")
+                       help="Wind, rain and snow lower scoring in outdoor games (measured on past games).")
     return dataclasses.replace(TotalsConfig(), use_weather=wx)
 
 
@@ -65,7 +65,7 @@ def totals_week(elo_cfg, season: int, week: int, cfg: TotalsConfig):
     skey = str(abs(hash(cfg.key())) % 10 ** 8)
     gvals = ["total", "home_pts", "away_pts", "p_over", "p_under", "p_push", "vegas_over", "pick", "pick_p", "edge",
              "ev_per_100", "diff", "total_line", "over_odds", "under_odds", "wind", "temp", "wx_wind", "wx_cold",
-             "wx_indoor", "wx_source"]
+             "wx_indoor", "wx_rain", "wx_snow", "rain_p", "snow_p", "wx_source"]
     df = lock_table(df.assign(_s=skey), games, ["game_id", "_s"], gvals, SNAPSHOTS)
     tvals = ["proj", "implied", "p_over_implied", "diff", "tt_line", "tt_over_odds", "tt_under_odds", "tt_book",
              "tt_p_over", "tt_fair_over", "tt_pick", "tt_edge", "tt_ev"]
@@ -105,6 +105,8 @@ def wx_text(r) -> str:
         parts.append(f"💨 {r['wind']:.0f} mph")
     if pd.notna(r.get("temp")):
         parts.append(f"🌡️ {r['temp']:.0f}°F")
-    if pd.notna(r.get("precip_prob")) and r.get("precip_prob") is not None:
-        parts.append(f"🌧️ {r['precip_prob']:.0f}%")
+    if (r.get("snow_p") or 0) > 0.05:
+        parts.append(f"❄️ {r['snow_p']:.0%}")
+    elif (r.get("rain_p") or 0) > 0.05:
+        parts.append(f"🌧️ {r['rain_p']:.0%}")
     return " · ".join(parts) if parts else ("outdoors, no forecast" if roof else "–")

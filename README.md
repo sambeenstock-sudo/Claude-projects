@@ -71,8 +71,19 @@ defense in points**:
 > team points = league average + own offense + opponent defense ± home/2 + QB change + (dome + wind)/2
 
 Ratings update after every game (faster in a team's first 4 games), are regressed 40% toward average each offseason,
-and adjust for the starting QB. Wind comes from the live Open-Meteo forecast (free, no key) for outdoor games. Cold was
-tested and adds nothing once wind is known.
+and adjust for the starting QB.
+
+**Weather** (outdoor games, live Open-Meteo kickoff forecast, free, no key):
+
+| Condition | Effect |
+|---|---|
+| Wind | −0.25 total pts per mph above 5 mph; passing −1.5% / receiving −1.2% efficiency per mph above 10 |
+| Rain (measured on 129 rainy games, 2016–25) | −4.8 ± 1.1 total pts vs the model (−3.7 vs the closing line, so markets under-adjust); passing −16%, receiving −15%, rushing ≈ 0 |
+| Snow (26 games, noisy) | −2.5 total pts; passing −7%, receiving −8% |
+
+Each effect is applied × the forecast chance at kickoff. Past games' ratings are corrected for recorded rain and snow
+(from play-by-play weather text), but projections only ever use forecasts, so backtests don't see weather that wasn't
+known before kickoff. Cold was tested and adds nothing once wind is known.
 
 - **Over / Under page:** model total vs Vegas total, a calibrated lean, edge vs the no-vig over/under price, EV, and
   the model's historical record at that size of disagreement. Also covers team totals (vs the Vegas implied team total,

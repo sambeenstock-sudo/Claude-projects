@@ -51,7 +51,8 @@ c[1].metric("With book lines", int(d["line"].notna().sum()))
 top = d.iloc[0]
 c[2].metric("Top projection", top["player"], f"{top[f'exp_{stat}']:.0f} yds", delta_color="off")
 wx = sum(1 for g in fc.values() if g.get("wind") is not None)
-c[3].metric("Wind forecasts", wx, help="Outdoor games with an Open-Meteo kickoff forecast; wind lowers passing/receiving")
+c[3].metric("Weather forecasts", wx, help="Outdoor games with an Open-Meteo kickoff forecast; wind, rain and snow "
+                                           "lower passing/receiving")
 
 with st.expander("📥 Sportsbook yardage lines: fetch or enter"):
     key = tdo.get_api_key()
@@ -140,6 +141,7 @@ with st.expander("📖 How the yardage model works and how well it's held up"):
 | **Share** | player's recent share of that volume (half-life {fit.cfg.player_halflife:g} games), shrunk to his position average | injured teammates' shares are handed out (receiving: to all pass catchers; rushing/passing: same position) |
 | **Efficiency** | yards per carry / target / attempt, shrunk toward the position average (needs ~{int(v['prior_vol'])} {v['vol']} to count half) | player exponent {fit.eff_coef[stat][1]:.2f}, opponent {fit.eff_coef[stat][2]:.2f} |
 | **Wind** | outdoor kickoff forecast (Open-Meteo) | −{fit.eff_coef[stat][3]:.1%} efficiency per mph above 10 |
+| **Rain / snow** | forecast chance at kickoff × measured effect | rain −{ym.RAIN_EFFECT[stat]:.0%}, snow −{ym.SNOW_EFFECT[stat]:.0%} (passing −16%/−7%, receiving −15%/−8%, rushing ≈ 0) |
 
 **Over/under probabilities** come from the real spread of outcomes: how actual yards compared with the projection in
 thousands of past games with similar projections. That captures zero-catch games, blowouts and early exits.

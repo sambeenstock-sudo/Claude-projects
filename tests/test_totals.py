@@ -35,7 +35,8 @@ def test_lean_probs_are_shrunk_toward_half():
 
 def test_weather_effect():
     c = TotalsConfig()
-    assert weather_effect("dome", 30, 10, c) == {"indoor": c.indoor, "wind": 0.0, "cold": 0.0}
+    assert weather_effect("dome", 30, 10, c, 1.0, 1.0) == {"indoor": c.indoor, "wind": 0.0, "cold": 0.0,
+                                                          "rain": 0.0, "snow": 0.0}
     w = weather_effect("outdoors", 20, 60, c)
     assert w["wind"] == pytest.approx(-c.wind_per_mph * (20 - c.wind_floor))
     assert weather_effect("outdoors", None, None, c)["wind"] == 0
@@ -100,3 +101,27 @@ def test_espn_over_under_prices_both_formats():
 def test_ev_with_push():
     assert service.ev_with_push(0.5, 0.5, 100) == pytest.approx(0)
     assert service.ev_with_push(0.48, 0.48, 100) == pytest.approx(0)  # 4% push returns the stake
+
+
+def test_rain_forecast_lowers_total_and_recorded_rain_protects_ratings():
+    c = TotalsConfig()
+    m = TotalsModel(c)
+    dry = m.project(game())
+    wet = m.project(game(), weather={"rain_p": 0.8})
+    assert wet["total"] == pytest.approx(dry["total"] + 0.8 * c.rain_total)
+    # a low-scoring rainy game should dent offense ratings less than the same score in the dry
+    m1, m2 = TotalsModel(c), TotalsModel(c)
+    m1.play(game(home_score=10.0, away_score=7.0))
+    m2.play(game(home_score=10.0, away_score=7.0, rain=True))
+    assert m2.teams["KC"].off > m1.teams["KC"].off
+
+
+def test_forecast_rain_vs_snow():
+    k = pd.Timestamp("2026-12-06 13:00", tz="America/New_York")
+    base = {"time": ["2026-12-06T13:00"], "wind_speed_10m": [8], "wind_gusts_10m": [12]}
+    rain = weather.parse_forecast({"hourly": {**base, "temperature_2m": [45], "precipitation_probability": [70],
+                                              "precipitation": [1.2], "snowfall": [0], "weather_code": [63]}}, k)
+    snow = weather.parse_forecast({"hourly": {**base, "temperature_2m": [29], "precipitation_probability": [60],
+                                              "precipitation": [0.8], "snowfall": [1.5], "weather_code": [73]}}, k)
+    assert rain["rain_p"] == pytest.approx(0.7) and rain["snow_p"] == 0
+    assert snow["snow_p"] == pytest.approx(0.6) and snow["rain_p"] == 0
