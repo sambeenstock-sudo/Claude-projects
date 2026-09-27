@@ -16,14 +16,15 @@ leaving it as-is once the project has code.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
 /
-├── src/          # ...
-├── tests/        # ...
-└── ...
+├── cat-stretch/
+│   └── index.html   # Self-contained canvas animation (no build step): a fluffy cat stretching on a bed
+└── CLAUDE.md
 ```
+
+`cat-stretch/index.html` is plain HTML/CSS/JS drawn procedurally on a `<canvas>`; open it in a browser
+to run it. Append `#peak` to the URL to open at the peak of the stretch.
 
 ## Development setup
 

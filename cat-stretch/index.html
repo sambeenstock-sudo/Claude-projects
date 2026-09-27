@@ -1,0 +1,1051 @@
+<title>Big Comfy Stretch</title>
+<meta name="description" content="A fluffy point-coloured cat, belly-up on a big quilted bed, doing a full-body stretch and yawn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Karla:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --bg: #e6e9ed;
+    --surface: #f4f5f7;
+    --ink: #1d2733;
+    --muted: #5a6878;
+    --line: #c9d0d8;
+    --accent: #b0562f;
+    --accent-ink: #fff8f3;
+    --frame: #2a2320;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171d;
+      --surface: #1b222a;
+      --ink: #e5eaf0;
+      --muted: #97a4b3;
+      --line: #2e3a46;
+      --accent: #e0885a;
+      --accent-ink: #1a0f0a;
+      --frame: #000;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171d;
+    --surface: #1b222a;
+    --ink: #e5eaf0;
+    --muted: #97a4b3;
+    --line: #2e3a46;
+    --accent: #e0885a;
+    --accent-ink: #1a0f0a;
+    --frame: #000;
+    color-scheme: dark;
+  }
+  html, body { background: var(--bg); }
+  body {
+    color: var(--ink);
+    font: 16px/1.55 "Karla", system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-inline: 16px;
+    padding-block: 28px 40px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+  header { display: grid; gap: 6px; max-width: 62ch; }
+  .eyebrow {
+    margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); font-weight: 700;
+  }
+  h1 {
+    margin: 0; font-family: "Young Serif", Georgia, "Times New Roman", serif; font-weight: 400;
+    font-size: clamp(32px, 5vw, 52px); line-height: 1.05; text-wrap: balance; letter-spacing: -.01em;
+  }
+  .lede { margin: 0; color: var(--muted); }
+  .stage {
+    margin: 0; position: relative; border-radius: 14px; overflow: hidden;
+    background: var(--frame); box-shadow: 0 24px 60px -30px rgba(20, 14, 10, .55);
+  }
+  canvas { display: block; width: 100%; aspect-ratio: 1200 / 820; max-width: 100%; cursor: pointer; }
+  .hint {
+    position: absolute; right: 12px; bottom: 10px; margin: 0; padding: 4px 10px; border-radius: 99px;
+    font-size: 12px; background: rgba(20, 16, 14, .45); color: #f6efe8; pointer-events: none;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  button {
+    font: inherit; font-weight: 700; font-size: 14px; border-radius: 99px; padding: 8px 16px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .speed { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+  .speed button { border: 0; border-radius: 0; padding: 8px 12px; background: var(--surface); font-variant-numeric: tabular-nums; }
+  .speed button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .phase { margin-left: auto; font-size: 14px; color: var(--muted); }
+  .phase b { color: var(--ink); }
+  .timeline { display: grid; gap: 6px; }
+  .bar {
+    position: relative; display: flex; height: 30px; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--line); background: var(--surface); cursor: pointer; touch-action: none;
+  }
+  .seg {
+    display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted);
+    border-right: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px;
+  }
+  .seg:last-of-type { border-right: 0; }
+  .seg.on { color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .needle { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) {
+    .phase { margin-left: 0; width: 100%; }
+    .seg { font-size: 10px; }
+  }
+</style>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Sunny afternoon · quilted duvet</p>
+    <h1>Big comfy stretch</h1>
+    <p class="lede">She's belly-up in a patch of sun, paws folded on her chest. Every eleven seconds she reaches out, spreads her toes, yawns, and melts back into the duvet.</p>
+  </header>
+
+  <figure class="stage">
+    <canvas id="c" role="img" aria-label="Animated illustration of a fluffy cream and grey point-coloured cat lying on her back on a big bed, stretching her front paws past her head and her back legs out behind her while she yawns."></canvas>
+    <p class="hint">Tap her for another stretch</p>
+  </figure>
+
+  <div class="controls">
+    <button id="play" class="primary" type="button">Pause</button>
+    <button id="again" type="button">Stretch now</button>
+    <div class="speed" role="group" aria-label="Playback speed">
+      <button type="button" id="sp-slow" data-speed="0.5" aria-pressed="false">0.5×</button>
+      <button type="button" id="sp-norm" data-speed="1" aria-pressed="true">1×</button>
+    </div>
+    <p class="phase" aria-live="polite">Now: <b id="phase">Snoozing</b></p>
+  </div>
+
+  <div class="timeline">
+    <div class="bar" id="bar" aria-label="Stretch cycle timeline. Click to jump." role="slider" aria-valuemin="0" aria-valuemax="11" aria-valuenow="0" tabindex="0"></div>
+    <div class="scale"><span>0 s</span><span>11 s</span></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const W = 1200, H = 820, CYCLE = 11;
+  const CX = 610, CY = 505, A0 = -0.08;
+  const PHASES = [
+    [0, 3, 'Snoozing'], [3, 4.8, 'Reach'], [4.8, 6.4, 'Toe spread + yawn'],
+    [6.4, 8.2, 'Melt'], [8.2, 11, 'Snoozing']
+  ];
+
+  // ---------- helpers ----------
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const rgb = (c, k = 1, q = 6) => { const f = v => clamp(Math.round(v * k / q) * q, 0, 255); return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`; };
+  const add = (p, v, s) => [p[0] + v[0] * s, p[1] + v[1] * s];
+  const V = (p, a, sa, b, sb) => [p[0] + a[0] * sa + b[0] * sb, p[1] + a[1] * sa + b[1] * sb];
+  const norm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const perp = v => [-v[1], v[0]];
+  const vlerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  function interpK(K, t) {
+    if (t <= K[0][0]) return K[0][1];
+    for (let i = 1; i < K.length; i++) if (t <= K[i][0]) {
+      const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]);
+      return lerp(K[i - 1][1], K[i][1], u * u * (3 - 2 * u));
+    }
+    return K[K.length - 1][1];
+  }
+  function catmull(pts, seg) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let j = 0; j < seg; j++) {
+        const t = j / seg, t2 = t * t, t3 = t2 * t;
+        const f = k => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+        out.push([f(0), f(1)]);
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  function ik(root, target, L1, L2, bend) {
+    const dx = target[0] - root[0], dy = target[1] - root[1];
+    const d = clamp(Math.hypot(dx, dy), Math.abs(L1 - L2) + 1, (L1 + L2) * 0.998);
+    const a = Math.atan2(dy, dx);
+    const A = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const ea = a + bend * A;
+    return {
+      elbow: [root[0] + Math.cos(ea) * L1, root[1] + Math.sin(ea) * L1],
+      end: [root[0] + Math.cos(a) * d, root[1] + Math.sin(a) * d]
+    };
+  }
+
+  // ---------- coat colours (seal/blue point, mitted) ----------
+  const WHITE = [248, 244, 238], CREAM = [237, 225, 208], TAN = [201, 173, 142], DTAN = [165, 138, 112];
+  const POINT = [112, 100, 95], DPOINT = [82, 72, 68], PALEPT = [156, 144, 136];
+
+  // ---------- fur tube: a bendable, fur-covered capsule ----------
+  class Tube {
+    constructor(o) {
+      this.o = o; this.N = 40;
+      const R = mulberry32(o.seed), groups = new Map();
+      for (let i = 0; i < o.n; i++) {
+        const t = R();
+        let v = R() * 2 - 1;
+        if (R() < o.edgeFrac) v = (R() < .5 ? -1 : 1) * (0.8 + R() * 0.24);
+        const col = o.color(t, v, R());
+        const shade = 0.8 + 0.2 * (1 - v * v) - 0.05 * v + (R() - .5) * 0.09;
+        const c = rgb(col, shade);
+        const w = Math.round((o.width[0] + R() * (o.width[1] - o.width[0])) * 2) / 2;
+        const av = Math.abs(v), band = av > .8 ? 0 : av > .45 ? 1 : 2;
+        const th = v * o.fluff + (R() - .5) * o.jitter;
+        const key = band + '|' + w + '|' + c;
+        if (!groups.has(key)) groups.set(key, { band, w, c, ps: [] });
+        groups.get(key).ps.push({ t, v, len: o.len(t, v, R()), c: Math.cos(th), s: Math.sin(th), curl: (R() - .5) * 0.5 });
+      }
+      this.groups = [...groups.values()].sort((a, b) => a.band - b.band);
+      const N = this.N;
+      this.cx = new Float32Array(N); this.cy = new Float32Array(N);
+      this.tx = new Float32Array(N); this.ty = new Float32Array(N);
+      this.rad = new Float32Array(N);
+    }
+    setCurve(pts) {
+      const n = pts.length, L = new Float32Array(n);
+      for (let i = 1; i < n; i++) L[i] = L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const tot = L[n - 1] || 1, N = this.N;
+      let j = 0;
+      for (let i = 0; i < N; i++) {
+        const d = i / (N - 1) * tot;
+        while (j < n - 2 && L[j + 1] < d) j++;
+        const f = clamp((d - L[j]) / ((L[j + 1] - L[j]) || 1), 0, 1);
+        this.cx[i] = lerp(pts[j][0], pts[j + 1][0], f);
+        this.cy[i] = lerp(pts[j][1], pts[j + 1][1], f);
+      }
+      for (let i = 0; i < N; i++) {
+        const a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1);
+        let dx = this.cx[b] - this.cx[a], dy = this.cy[b] - this.cy[a];
+        const l = Math.hypot(dx, dy) || 1;
+        this.tx[i] = dx / l; this.ty[i] = dy / l;
+        this.rad[i] = this.o.radius(i / (N - 1));
+      }
+    }
+    outline(g, k) {
+      const { N, cx, cy, tx, ty, rad } = this;
+      g.beginPath();
+      for (let i = 0; i < N; i++) g.lineTo(cx[i] - ty[i] * rad[i] * k, cy[i] + tx[i] * rad[i] * k);
+      for (let i = N - 1; i >= 0; i--) g.lineTo(cx[i] + ty[i] * rad[i] * k, cy[i] - tx[i] * rad[i] * k);
+      g.closePath();
+    }
+    draw(g) {
+      const { N, cx, cy, tx, ty, rad } = this, fl = this.o.flow;
+      this.outline(g, .93);
+      g.fillStyle = this.o.under; g.fill();
+      for (const gr of this.groups) {
+        g.strokeStyle = gr.c; g.lineWidth = gr.w; g.beginPath();
+        for (const p of gr.ps) {
+          const f = p.t * (N - 1); let i = f | 0; if (i >= N - 1) i = N - 2; const u = f - i;
+          const x0 = cx[i] + (cx[i + 1] - cx[i]) * u, y0 = cy[i] + (cy[i + 1] - cy[i]) * u;
+          const TX = tx[i] + (tx[i + 1] - tx[i]) * u, TY = ty[i] + (ty[i + 1] - ty[i]) * u;
+          const r = rad[i] + (rad[i + 1] - rad[i]) * u;
+          const NX = -TY, NY = TX;
+          const px = x0 + NX * p.v * r, py = y0 + NY * p.v * r;
+          const dx = (fl * TX * p.c + NX * p.s) * p.len, dy = (fl * TY * p.c + NY * p.s) * p.len;
+          g.moveTo(px, py);
+          g.quadraticCurveTo(px + dx * .5 - dy * p.curl, py + dy * .5 + dx * p.curl, px + dx, py + dy);
+        }
+        g.stroke();
+      }
+    }
+  }
+
+  // ---------- pose state (updated every frame, read by radius fns) ----------
+  let P = { s: 0, yawn: 0, eye: .5, breathe: 0, trem: 0, earTw: 0, spread: 0, claw: 0, flick: 0, hold: 0, sway: 0 };
+
+  const TORSO_K = [[0, 50], [.18, 76], [.45, 92], [.72, 82], [.9, 66], [1, 58]];
+  const torso = new Tube({
+    seed: 11, n: 5600, edgeFrac: .22, flow: -1, fluff: .75, jitter: .55, width: [1.3, 2.3],
+    under: 'rgb(222,211,196)',
+    radius: t => {
+      const cap = t < .1 ? Math.sqrt(Math.max(0, 1 - (1 - t / .1) ** 2)) : 1;
+      return interpK(TORSO_K, t) * cap * (1 - .07 * P.s) * (1 + .035 * P.breathe * Math.exp(-(((t - .45) / .2) ** 2)));
+    },
+    color: (t, v, r) => {
+      const av = Math.abs(v);
+      let c = mix(WHITE, CREAM, .5 * smooth(.2, .7, av));
+      c = mix(c, v < 0 ? DTAN : TAN, smooth(.5, 1, av) * (v < 0 ? .85 : .6));
+      c = mix(c, TAN, .55 * Math.exp(-(((t - .28) / .14) ** 2 + ((v + .25) / .35) ** 2)));
+      c = mix(c, POINT, smooth(.14, 0, t) * .45);
+      c = mix(c, WHITE, smooth(.75, .95, t) * .65);
+      if (r < .12) c = mix(c, DTAN, .35);
+      return c;
+    },
+    len: (t, v, r) => 9 + r * 7 + (Math.abs(v) > .85 ? 8 : 0) + smooth(.8, 1, t) * 12
+  });
+
+  const tail = new Tube({
+    seed: 23, n: 1900, edgeFrac: .35, flow: 1, fluff: 1.0, jitter: .5, width: [1.4, 2.4],
+    under: 'rgb(118,106,99)',
+    radius: t => {
+      const cap = t > .9 ? Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2)) * .8 + .2 : 1;
+      return interpK([[0, 18], [.3, 32], [.75, 30], [1, 16]], t) * cap;
+    },
+    color: (t, v, r) => {
+      let c = mix(POINT, PALEPT, v > 0 ? .45 * v + .1 : .08);
+      c = mix(c, DPOINT, smooth(.7, 1, t) * .6);
+      c = mix(c, TAN, smooth(.15, 0, t) * .4);
+      if (r < .15) c = mix(c, CREAM, .4);
+      return c;
+    },
+    len: (t, v, r) => 15 + r * 12 + (Math.abs(v) > .8 ? 8 : 0)
+  });
+
+  function frontLeg(seed, grey) {
+    return new Tube({
+      seed, n: 850, edgeFrac: .3, flow: 1, fluff: .6, jitter: .6, width: [1.2, 2],
+      under: 'rgb(214,204,192)',
+      radius: t => interpK([[0, 25], [.45, 18], [.6, 17], [1, 13]], t) * (.55 + .45 * smooth(0, .15, t)),
+      color: (t, v, r) => {
+        let c = mix(CREAM, TAN, .25 + .35 * Math.abs(v));
+        c = mix(c, POINT, grey * smooth(.2, .45, t) * smooth(.95, .7, t));
+        c = mix(c, WHITE, smooth(.72, .9, t));
+        if (r < .1) c = mix(c, WHITE, .4);
+        return c;
+      },
+      len: (t, v, r) => 7 + r * 5 + (Math.abs(v) > .8 ? 5 : 0)
+    });
+  }
+  function hindLeg(seed, grey) {
+    return new Tube({
+      seed, n: 1250, edgeFrac: .32, flow: 1, fluff: .75, jitter: .6, width: [1.2, 2.2],
+      under: 'rgb(220,210,197)',
+      radius: t => interpK([[0, 42], [.3, 34], [.55, 21], [1, 14]], t) * (.55 + .45 * smooth(0, .15, t)),
+      color: (t, v, r) => {
+        let c = mix(CREAM, TAN, .2 + .45 * smooth(.3, 1, Math.abs(v)));
+        c = mix(c, POINT, grey * smooth(.3, 0, t));
+        c = mix(c, WHITE, smooth(.35, .6, t));
+        if (r < .1) c = mix(c, DTAN, .3);
+        return c;
+      },
+      len: (t, v, r) => 8 + r * 6 + smooth(.45, .1, t) * 9 + (Math.abs(v) > .8 ? 6 : 0)
+    });
+  }
+  const armU = frontLeg(31, .85), armL = frontLeg(37, .35);
+  const legA = hindLeg(41, .35), legB = hindLeg(43, .1);
+
+  // ---------- head (rigid, pre-baked fur in head-local space) ----------
+  function bake(segs) { // segs: {key, band, w, c, d:[x0,y0,cx,cy,x1,y1]}
+    const m = new Map();
+    for (const s of segs) {
+      if (!m.has(s.key)) m.set(s.key, { band: s.band, w: s.w, c: s.c, p: new Path2D() });
+      const g = m.get(s.key); g.p.moveTo(s.d[0], s.d[1]); g.p.quadraticCurveTo(s.d[2], s.d[3], s.d[4], s.d[5]);
+    }
+    return [...m.values()].sort((a, b) => a.band - b.band);
+  }
+  function strokeBaked(g, list, lwScale = 1) {
+    for (const b of list) { g.strokeStyle = b.c; g.lineWidth = b.w * lwScale; g.stroke(b.p); }
+  }
+  function seg(x, y, dx, dy, len, curl) {
+    return [x, y, x + dx * len * .5 - dy * len * curl, y + dy * len * .5 + dx * len * curl, x + dx * len, y + dy * len];
+  }
+  function headColor(x, y, r) {
+    let m = .9 * Math.exp(-((x / 36) ** 2 + ((y - 4) / 34) ** 2));
+    const de = Math.min(Math.hypot(x - 24, y + 4), Math.hypot(x + 24, y + 4));
+    m += .25 * Math.exp(-((de / 13) ** 2));
+    m -= .22 * Math.exp(-((x / 10) ** 2 + ((y + 30) / 16) ** 2));
+    m -= .35 * Math.exp(-(((Math.abs(x) - 11) / 9) ** 2 + ((y - 27) / 7) ** 2));
+    if (y > 32) m *= .55;
+    if (y < -38 && Math.abs(x) > 18) m += .25;
+    let c = mix([236, 226, 212], [100, 88, 84], clamp(m, 0, 1));
+    if (r < .1) c = mix(c, [255, 252, 248], .3);
+    return c;
+  }
+  const HEAD = (() => {
+    const R = mulberry32(77), main = [], jaw = [], ruff = [];
+    const HX = 64, HY = 58;
+    const make = (x, y, rho, out) => {
+      let dx = x, dy = y - 12; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      const a = (R() - .5) * .6, ca = Math.cos(a), sa = Math.sin(a);
+      const ddx = dx * ca - dy * sa, ddy = dx * sa + dy * ca;
+      const len = 3 + rho * rho * 8 + (rho > .88 ? 4 : 0) + R() * 2.5;
+      const c = rgb(headColor(x, y, R()), 1 - .14 * rho * rho + (R() - .5) * .08);
+      const w = rho > .6 ? 1.5 : 1.1, band = rho > .85 ? 0 : rho > .5 ? 1 : 2;
+      out.push({ key: band + '|' + w + '|' + c, band, w, c, d: seg(x, y, ddx, ddy, len, (R() - .5) * .4) });
+    };
+    for (let i = 0; i < 2700; i++) {
+      let x, y; do { x = R() * 2 - 1; y = R() * 2 - 1; } while (x * x + y * y > 1);
+      const rho = Math.hypot(x, y), e = rho > .9 ? 1.07 : 1;
+      x *= HX * e; y *= HY * e; if (y > 0) x *= 1 + .12 * (y / HY);
+      make(x, y, rho, main);
+    }
+    for (let i = 0; i < 420; i++) {
+      let x, y; do { x = R() * 2 - 1; y = R() * 2 - 1; } while (x * x + y * y > 1);
+      x *= 29; y = 42 + y * 17;
+      make(x, y, Math.min(1, Math.hypot(x / HX, y / HY)), jaw);
+    }
+    for (let i = 0; i < 900; i++) {
+      const a = R() * Math.PI * 2, rr = 50 + R() * 22;
+      const x = Math.cos(a) * rr * 1.08, y = Math.sin(a) * rr;
+      if (y < -20 && R() < .75) continue;
+      const aa = a + (R() - .5) * .7, len = 9 + R() * 9;
+      const c = rgb(mix(CREAM, WHITE, R() * .7), .84 + R() * .12);
+      const w = R() < .5 ? 1.4 : 1.9;
+      ruff.push({ key: w + c, band: 0, w, c, d: seg(x, y, Math.cos(aa), Math.sin(aa), len, (R() - .5) * .5) });
+    }
+    const base = new Path2D(); base.ellipse(0, 2, 64, 58, 0, 0, Math.PI * 2);
+    // ear (left-side geometry; mirrored for the right)
+    const earOuter = new Path2D();
+    earOuter.moveTo(-24, 6); earOuter.quadraticCurveTo(-19, -28, -3, -46); earOuter.quadraticCurveTo(2, -49, 6, -45);
+    earOuter.quadraticCurveTo(20, -26, 24, 6); earOuter.closePath();
+    const earInner = new Path2D();
+    earInner.moveTo(-14, 2); earInner.quadraticCurveTo(-11, -22, -1, -35); earInner.quadraticCurveTo(10, -20, 14, 2); earInner.closePath();
+    const earFur = [], earTufts = [];
+    for (let i = 0; i < 220; i++) {
+      const t = R(), side = R() * 2 - 1;
+      const x = side * 24 * (1 - t) + (R() - .5) * 3, y = 6 - t * 50;
+      const c = rgb(mix(POINT, DPOINT, t * .7), .95 + (R() - .5) * .12);
+      earFur.push({ key: c, band: 0, w: 1.3, c, d: seg(x, y, side * .35 * (1 - t) + (R() - .5) * .3, -1, 5 + R() * 5, (R() - .5) * .4) });
+    }
+    for (let i = 0; i < 28; i++) {
+      const x = (R() - .5) * 18, y = 2 - R() * 10;
+      const c = rgb(mix(CREAM, WHITE, R()), 1);
+      earTufts.push({ key: c, band: 0, w: 1, c, d: seg(x, y, x * .02 + (R() - .5) * .3, -1, 14 + R() * 14, (R() - .5) * .6) });
+    }
+    return { main: bake(main), jaw: bake(jaw), ruff: bake(ruff), base, earOuter, earInner, earFur: bake(earFur), earTufts: bake(earTufts) };
+  })();
+
+  // ---------- paws ----------
+  const PAW = (() => {
+    const R = mulberry32(91), base = [], toe = [];
+    for (let i = 0; i < 280; i++) {
+      let x, y; do { x = R() * 2 - 1; y = R() * 2 - 1; } while (x * x + y * y > 1);
+      const rho = Math.hypot(x, y); x *= .6; y *= .48;
+      const d = norm([x + .3, y]);
+      const c = rgb(WHITE, 1 - .16 * rho * rho + (R() - .5) * .07);
+      base.push({ key: c, band: 0, w: .045, c, d: seg(x, y, d[0], d[1], .08 + R() * .1, (R() - .5) * .4) });
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = R() * Math.PI * 2, rr = R() * .9;
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      const c = rgb(WHITE, 1 - .15 * rr + (R() - .5) * .06);
+      toe.push({ key: c, band: 0, w: .12, c, d: seg(x, y, Math.cos(a), Math.sin(a), .35 + R() * .25, (R() - .5) * .4) });
+    }
+    return { base: bake(base), toe: bake(toe) };
+  })();
+
+  function drawPaw(g, x, y, ang, size, elong, spread, pad, claw) {
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(size * elong, size);
+    const spr = .34 + .24 * spread, toes = [];
+    for (let k = 0; k < 4; k++) {
+      const a = (k - 1.5) * spr;
+      toes.push([-.02 + Math.cos(a) * .5, Math.sin(a) * .55 * (1 + .25 * spread)]);
+    }
+    g.fillStyle = 'rgb(224,218,210)';
+    g.beginPath(); g.ellipse(0, 0, .6, .48, 0, 0, Math.PI * 2); g.fill();
+    // toe tufts poke out between the toes when they spread
+    if (spread > .05) {
+      g.strokeStyle = `rgba(252,249,244,${.4 + .5 * spread})`; g.lineWidth = .035; g.lineCap = 'round';
+      g.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const m = vlerp(toes[k], toes[k + 1], .5);
+        for (let j = -1; j <= 1; j++) {
+          const d = norm([m[0] + .1, m[1] + j * .08]);
+          g.moveTo(m[0] - .05, m[1]); g.lineTo(m[0] + d[0] * (.16 + .14 * spread), m[1] + d[1] * (.16 + .14 * spread));
+        }
+      }
+      g.stroke();
+    }
+    for (const t of toes) {
+      g.save(); g.translate(t[0], t[1]); g.scale(.2, .2);
+      g.fillStyle = 'rgb(236,231,224)'; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+      strokeBaked(g, PAW.toe);
+      g.restore();
+    }
+    strokeBaked(g, PAW.base);
+    if (pad > .02) {
+      g.globalAlpha = pad;
+      const pg = g.createRadialGradient(-.16, -.05, .02, -.12, 0, .3);
+      pg.addColorStop(0, '#e7b0b1'); pg.addColorStop(1, '#b8777b');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.moveTo(.08, 0);
+      g.bezierCurveTo(.1, -.22, -.1, -.26, -.2, -.16);
+      g.bezierCurveTo(-.3, -.08, -.32, .08, -.2, .16);
+      g.bezierCurveTo(-.1, .26, .1, .22, .08, 0);
+      g.fill();
+      const br = .085 * (.9 + .25 * spread);
+      for (const t of toes) {
+        g.beginPath(); g.ellipse(t[0] * .92 + .02, t[1] * .92, br * 1.1, br, Math.atan2(t[1], t[0]), 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = 'rgba(255,240,240,.5)';
+      g.beginPath(); g.ellipse(-.15, -.06, .06, .035, -.4, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1;
+    }
+    if (claw > .03) {
+      g.fillStyle = `rgba(246,242,236,${.9 * claw})`; g.strokeStyle = `rgba(150,140,135,${.6 * claw})`; g.lineWidth = .015;
+      for (const t of toes) {
+        const d = norm(t), p = perp(d), L = .16 * claw;
+        const tip = add(add(t, d, .2 + L), p, -.04);
+        g.beginPath();
+        g.moveTo(t[0] + d[0] * .16 + p[0] * .03, t[1] + d[1] * .16 + p[1] * .03);
+        g.quadraticCurveTo(tip[0] + p[0] * .03, tip[1] + p[1] * .03, tip[0], tip[1]);
+        g.lineTo(t[0] + d[0] * .16 - p[0] * .03, t[1] + d[1] * .16 - p[1] * .03);
+        g.closePath(); g.fill(); g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  // ---------- head drawing ----------
+  function drawEar(g, x, y, rot, side) {
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(side, 1);
+    g.fillStyle = 'rgb(104,92,88)'; g.fill(HEAD.earOuter);
+    strokeBaked(g, HEAD.earFur);
+    const ig = g.createLinearGradient(0, 4, 0, -36);
+    ig.addColorStop(0, 'rgb(120,100,100)'); ig.addColorStop(1, 'rgb(176,142,142)');
+    g.fillStyle = ig; g.fill(HEAD.earInner);
+    strokeBaked(g, HEAD.earTufts);
+    g.restore();
+  }
+  function drawEye(g, cx, cy, side, o) {
+    g.save(); g.translate(cx, cy); g.rotate(side * -.18);
+    const w = 15;
+    if (o > .07) {
+      const h = 9.5 * o;
+      const p = new Path2D();
+      p.moveTo(-w, 0); p.bezierCurveTo(-w * .5, -h * 1.3, w * .5, -h * 1.3, w, 0);
+      p.bezierCurveTo(w * .5, h * 1.2, -w * .5, h * 1.2, -w, 0); p.closePath();
+      g.save(); g.clip(p);
+      const ir = g.createRadialGradient(1, -1, 1, 1, 0, 13);
+      ir.addColorStop(0, '#d6ebfb'); ir.addColorStop(.45, '#86b3e0'); ir.addColorStop(1, '#2d5588');
+      g.fillStyle = ir; g.fillRect(-w - 2, -14, w * 2 + 4, 28);
+      g.fillStyle = '#0f1014';
+      g.beginPath(); g.ellipse(1, 0, 2.6, 8.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.92)';
+      g.beginPath(); g.arc(-4, -3 * o, 2.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.4)';
+      g.beginPath(); g.arc(5, 2 * o, 1.1, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(40,30,28,.35)'; g.fillRect(-w - 2, -14, w * 2 + 4, 14 - h * .55);
+      g.restore();
+      g.strokeStyle = '#2c2422'; g.lineWidth = 2.2; g.stroke(p);
+    } else {
+      g.strokeStyle = '#2c2422'; g.lineWidth = 2.3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, 5, w, 0); g.stroke();
+      g.strokeStyle = 'rgba(60,50,48,.5)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(-w + 3, 3); g.quadraticCurveTo(0, 8, w - 3, 3); g.stroke();
+    }
+    g.restore();
+  }
+  function drawHead(g, geo) {
+    const y = P.yawn;
+    g.save(); g.translate(geo.hc[0], geo.hc[1]); g.rotate(geo.ha); g.scale(1, 1 + .05 * y);
+    strokeBaked(g, HEAD.ruff);
+    drawEar(g, -36, -40, -.5 + P.earTw * .25, 1);
+    drawEar(g, 36, -40, .5 - P.earTw * .12, -1);
+    g.fillStyle = 'rgb(168,156,148)'; g.fill(HEAD.base);
+    strokeBaked(g, HEAD.main);
+    drawEye(g, -24, -4, 1, P.eye);
+    drawEye(g, 24, -4, -1, P.eye);
+    if (y > .02) {
+      const mw = 9 + 13 * y, md = 46 * y;
+      const mp = new Path2D();
+      mp.moveTo(-mw, 25); mp.bezierCurveTo(-mw, 25 + md * 1.1, mw, 25 + md * 1.1, mw, 25);
+      mp.quadraticCurveTo(0, 21, -mw, 25); mp.closePath();
+      const mg = g.createLinearGradient(0, 22, 0, 25 + md);
+      mg.addColorStop(0, '#4a1c24'); mg.addColorStop(1, '#9b4552');
+      g.fillStyle = mg; g.fill(mp);
+      g.save(); g.clip(mp);
+      g.fillStyle = '#e28892';
+      g.beginPath(); g.ellipse(0, 25 + md * .82, 7 + 6 * y, 11 * y, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(150,60,72,.6)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(0, 25 + md * .6); g.lineTo(0, 25 + md * .95); g.stroke();
+      g.restore();
+      g.fillStyle = '#fbf8f2';
+      for (const s of [-1, 1]) {
+        const fx = s * (mw - 3.5);
+        g.beginPath(); g.moveTo(fx - 2, 25); g.lineTo(fx + 2, 25); g.lineTo(fx, 25 + 7 * y); g.fill();
+        const lx = s * (mw - 5), ly = 25 + md * .98;
+        g.beginPath(); g.moveTo(lx - 1.6, ly); g.lineTo(lx + 1.6, ly); g.lineTo(lx, ly - 5 * y); g.fill();
+      }
+      g.strokeStyle = '#3e3130'; g.lineWidth = 1.6; g.stroke(mp);
+    }
+    g.save(); g.translate(0, 34 * y); strokeBaked(g, HEAD.jaw); g.restore();
+    // nose leather
+    const ng = g.createLinearGradient(0, 8, 0, 21);
+    ng.addColorStop(0, '#c9a09d'); ng.addColorStop(1, '#94696a');
+    g.fillStyle = ng;
+    g.beginPath(); g.moveTo(0, 21); g.quadraticCurveTo(-8, 14, -7.5, 11); g.quadraticCurveTo(0, 7.5, 7.5, 11); g.quadraticCurveTo(8, 14, 0, 21); g.fill();
+    g.fillStyle = 'rgba(255,235,235,.45)'; g.beginPath(); g.ellipse(-2, 11.5, 2.5, 1.2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#4d3e3c'; g.lineWidth = 1.5; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, 21); g.lineTo(0, 25);
+    if (y <= .02) { g.moveTo(0, 25); g.quadraticCurveTo(-4, 29, -10, 27); g.moveTo(0, 25); g.quadraticCurveTo(4, 29, 10, 27); }
+    g.stroke();
+    g.fillStyle = 'rgba(70,58,56,.55)';
+    for (const s of [-1, 1]) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      g.beginPath(); g.arc(s * (8 + c * 4.5), 23 + r * 3.2 + c * .6, .7, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  function drawWhiskers(g, geo) {
+    g.save(); g.translate(geo.hc[0], geo.hc[1]); g.rotate(geo.ha); g.scale(1, 1 + .05 * P.yawn);
+    g.lineCap = 'round';
+    const fwd = P.yawn * .35;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const sx = s * (12 + i * .8), sy = 23 + i * 2.4;
+        const a = (-.25 + i * .14 - fwd) , L = 62 + (i % 3) * 9;
+        const ex = sx + s * Math.cos(a) * L, ey = sy + Math.sin(a) * L;
+        g.strokeStyle = i === 2 ? 'rgba(90,80,76,.5)' : 'rgba(255,253,248,.82)';
+        g.lineWidth = 1.1 - i * .08;
+        g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + s * L * .55, sy + Math.sin(a) * L * .3 - 6, ex, ey + 10); g.stroke();
+      }
+      for (let i = 0; i < 2; i++) {
+        const sx = s * (18 + i * 9), sy = -18 - i * 2;
+        g.strokeStyle = 'rgba(255,253,248,.7)'; g.lineWidth = .9;
+        g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + s * 14, sy - 20, sx + s * 26, sy - 30); g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  // ---------- skeleton ----------
+  function geometry(clock) {
+    const s = P.s, tr = P.trem;
+    const Hp = [-150 - 28 * s, 6 * s], Sp = [125 + 22 * s, -4 * s];
+    const cv = 16 + 10 * s;
+    const C = [(Hp[0] + Sp[0]) / 2, (Hp[1] + Sp[1]) / 2 + 2 * cv];
+    const TH = norm([C[0] - Hp[0], C[1] - Hp[1]]), TS = norm([Sp[0] - C[0], Sp[1] - C[1]]);
+    const NH = perp(TH), NS = perp(TS);
+    const pts = [];
+    for (let i = 6; i > 0; i--) pts.push(add(Hp, TH, -42 * i / 6));
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+      pts.push([a * Hp[0] + b * C[0] + c * Sp[0], a * Hp[1] + b * C[1] + c * Sp[1]]);
+    }
+    for (let i = 1; i <= 6; i++) pts.push(add(Sp, TS, 48 * i / 6));
+    const rump = pts[0], K = add(Sp, TS, 48);
+    const hc = V(K, TS, 36, NS, -4);
+    const ha = Math.atan2(TS[1], TS[0]) + Math.PI / 2 + .55 + .22 * s + .12 * P.yawn + .02 * tr;
+
+    // front legs: foreshortened when folded toward the viewer, full length when reaching
+    const fs = .55 + .45 * s, jig = [Math.sin(clock * 53) * tr * 1.4, Math.cos(clock * 41) * tr * 1.4];
+    const rU = V(Sp, TS, -8, NS, -40), rL = V(Sp, TS, -8, NS, 42);
+    const tU = add(vlerp(V(Sp, TS, -18, NS, -52), V(Sp, TS, 178, NS, -100), s), jig, 1);
+    const tL = add(vlerp(V(Sp, TS, -16, NS, 54), V(Sp, TS, 172, NS, 100), s), jig, -1);
+    const aU = ik(rU, tU, 78 * fs, 74 * fs, 1), aL = ik(rL, tL, 78 * fs, 74 * fs, -1);
+
+    const hs = .8 + .2 * s;
+    const rA = V(Hp, TH, 12, NH, -40), rB = V(Hp, TH, 12, NH, 44);
+    const tA = add(vlerp(V(Hp, TH, -72, NH, 62), V(Hp, TH, -190, NH, 0), s), jig, -.8);
+    const tB = add(vlerp(V(Hp, TH, -38, NH, 108), V(Hp, TH, -180, NH, 80), s), jig, .8);
+    const lA = ik(rA, tA, 92 * hs, 96 * hs, -1), lB = ik(rB, tB, 92 * hs, 96 * hs, -1);
+
+    const back = [-TH[0], -TH[1]], TB = add(rump, NH, 18);
+    const sw = P.sway, fl = P.flick;
+    const tailPts = [
+      TB,
+      V(TB, back, 60, NH, 40 - 10 * s),
+      V(TB, back, 140 + 10 * s, NH, 52 - 20 * s + sw * 6),
+      V(TB, back, 205 + 20 * s, NH, 28 - 20 * s + sw * 16 - fl * 34)
+    ];
+    return { pts, hc, ha, aU, aL, lA, lB, rU, rL, rA, rB, tailPts };
+  }
+
+  function limbPts(root, ik) { return catmull([root, ik.elbow, ik.end], 10); }
+  function pawOf(ik, bend, curl, size) {
+    const d = norm([ik.end[0] - ik.elbow[0], ik.end[1] - ik.elbow[1]]);
+    const ang = Math.atan2(d[1], d[0]) + bend * curl;
+    return { x: ik.end[0] + Math.cos(ang) * size * .22, y: ik.end[1] + Math.sin(ang) * size * .22, ang };
+  }
+
+  // ---------- canvas setup ----------
+  const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+  let k = 1, scene = null;
+  const sh = document.createElement('canvas'), sh2 = document.createElement('canvas');
+  sh.width = sh2.width = 300; sh.height = sh2.height = 205;
+  const shx = sh.getContext('2d'), sh2x = sh2.getContext('2d');
+  const filterOK = 'filter' in sh2x;
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(320, Math.round(r.width * dpr));
+    if (w === canvas.width && scene) return;
+    canvas.width = w; canvas.height = Math.round(w * H / W);
+    k = canvas.width / W;
+    scene = document.createElement('canvas');
+    scene.width = canvas.width; scene.height = canvas.height;
+    const g = scene.getContext('2d'); g.scale(k, k);
+    renderScene(g);
+    dirty = true;
+  }
+
+  // ---------- the bedroom (rendered once) ----------
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function pillow(g, x, y, w, h, rot, cols, R) {
+    g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(rot);
+    const hw = w / 2, hh = h / 2, p = new Path2D();
+    p.moveTo(-hw, -hh);
+    p.bezierCurveTo(-hw * .4, -hh + 14, hw * .4, -hh + 14, hw, -hh);
+    p.bezierCurveTo(hw - 18, -hh * .4, hw - 18, hh * .4, hw, hh);
+    p.bezierCurveTo(hw * .4, hh - 16, -hw * .4, hh - 16, -hw, hh);
+    p.bezierCurveTo(-hw + 18, hh * .4, -hw + 18, -hh * .4, -hw, -hh);
+    p.closePath();
+    g.save(); g.shadowColor = 'rgba(40,25,15,.35)'; g.shadowBlur = 30 * k; g.shadowOffsetY = 14 * k;
+    g.fillStyle = cols[1]; g.fill(p); g.restore();
+    const gr = g.createRadialGradient(-hw * .2, -hh * .3, 10, 0, 0, hw * 1.05);
+    gr.addColorStop(0, cols[0]); gr.addColorStop(.6, cols[1]); gr.addColorStop(1, cols[2]);
+    g.fillStyle = gr; g.fill(p);
+    g.save(); g.clip(p);
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = R() < .5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.05)';
+      g.fillRect((R() - .5) * w, (R() - .5) * h, R() < .5 ? 6 : 1, R() < .5 ? 1 : 6);
+    }
+    for (const [cx, cy] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) {
+      for (let j = 0; j < 4; j++) {
+        const ex = cx * (.65 + R() * .2), ey = cy * (.35 + R() * .35), mx = lerp(cx, ex, .5) + (R() - .5) * 30, my = lerp(cy, ey, .5) + (R() - .5) * 20;
+        g.lineCap = 'round';
+        g.strokeStyle = 'rgba(40,25,10,.06)'; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(cx * .95, cy * .95); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(cx * .95 + 2, cy * .95 + 2); g.quadraticCurveTo(mx + 2, my + 2, ex + 2, ey + 2); g.stroke();
+      }
+    }
+    g.restore();
+    g.lineJoin = 'round';
+    g.strokeStyle = cols[2]; g.lineWidth = 4; g.stroke(p);
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.2; g.stroke(p);
+    g.restore();
+  }
+  function renderScene(g) {
+    const R = mulberry32(5);
+    let gr = g.createLinearGradient(0, 0, 0, 260);
+    gr.addColorStop(0, '#cdb9a3'); gr.addColorStop(1, '#b09a84');
+    g.fillStyle = gr; g.fillRect(0, 0, W, 260);
+
+    // tufted velvet headboard
+    const hb = { x: 30, y: 10, w: W - 60, h: 220 };
+    g.save(); rr(g, hb.x, hb.y, hb.w, hb.h, 48);
+    g.shadowColor = 'rgba(30,18,10,.4)'; g.shadowBlur = 24 * k; g.shadowOffsetY = 8 * k;
+    g.fillStyle = '#5a3e33'; g.fill(); g.restore();
+    g.save(); rr(g, hb.x, hb.y, hb.w, hb.h, 48); g.clip();
+    gr = g.createLinearGradient(0, hb.y, 0, hb.y + hb.h);
+    gr.addColorStop(0, '#6d4c3f'); gr.addColorStop(1, '#4b3229');
+    g.fillStyle = gr; g.fillRect(hb.x, hb.y, hb.w, hb.h);
+    const btn = [];
+    for (let r = 0; r < 4; r++) for (let c = -1; c < 15; c++) btn.push([hb.x + 44 + c * 88 + (r % 2 ? 44 : 0), hb.y + 34 + r * 58]);
+    for (const [bx, by] of btn) {
+      const pg = g.createRadialGradient(bx + 44, by + 18, 4, bx + 44, by + 29, 52);
+      pg.addColorStop(0, 'rgba(255,215,185,.16)'); pg.addColorStop(1, 'rgba(255,215,185,0)');
+      g.fillStyle = pg; g.fillRect(bx - 10, by - 30, 110, 120);
+    }
+    g.lineCap = 'round';
+    for (const [bx, by] of btn) for (const [dx, dy] of [[44, 58], [-44, 58]]) {
+      g.strokeStyle = 'rgba(25,14,8,.5)'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + dx * .5 + dy * .04, by + dy * .5, bx + dx, by + dy); g.stroke();
+      g.strokeStyle = 'rgba(255,220,190,.08)'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(bx + 1.5, by + 1.5); g.quadraticCurveTo(bx + dx * .5 + 1.5, by + dy * .5 + 1.5, bx + dx + 1.5, by + dy + 1.5); g.stroke();
+    }
+    for (const [bx, by] of btn) {
+      const b = g.createRadialGradient(bx - 1.5, by - 1.5, .5, bx, by, 6);
+      b.addColorStop(0, '#8a6555'); b.addColorStop(1, '#2e1d16');
+      g.fillStyle = b; g.beginPath(); g.arc(bx, by, 5.5, 0, Math.PI * 2); g.fill();
+    }
+    gr = g.createLinearGradient(hb.x, 0, hb.x + hb.w, 0);
+    gr.addColorStop(0, 'rgba(255,230,210,.10)'); gr.addColorStop(.35, 'rgba(255,230,210,0)'); gr.addColorStop(1, 'rgba(0,0,0,.12)');
+    g.fillStyle = gr; g.fillRect(hb.x, hb.y, hb.w, hb.h);
+    g.restore();
+    g.strokeStyle = 'rgba(255,225,200,.18)'; g.lineWidth = 2; rr(g, hb.x + 2, hb.y + 2, hb.w - 4, hb.h - 4, 46); g.stroke();
+
+    // fitted sheet behind the pillows
+    gr = g.createLinearGradient(0, 190, 0, 380);
+    gr.addColorStop(0, '#e9e0d3'); gr.addColorStop(1, '#d5c9b9');
+    g.fillStyle = gr; g.fillRect(0, 196, W, 200);
+
+    pillow(g, 60, 118, 530, 232, -.035, ['#f5efe6', '#dccfbf', '#b9aa96'], R);
+    pillow(g, 610, 112, 530, 238, .03, ['#f5efe6', '#dccfbf', '#b9aa96'], R);
+    pillow(g, 395, 222, 380, 128, .01, ['#dcab52', '#bb8733', '#8c611e'], R);
+
+    // duvet body
+    const top = x => 348 + 6 * Math.sin(x / 170) + (x > 900 ? (x - 900) * -.03 : 0);
+    const duvet = new Path2D();
+    duvet.moveTo(0, top(0)); for (let x = 0; x <= W; x += 20) duvet.lineTo(x, top(x));
+    duvet.lineTo(W, H); duvet.lineTo(0, H); duvet.closePath();
+    g.save(); g.shadowColor = 'rgba(20,20,30,.45)'; g.shadowBlur = 26 * k; g.shadowOffsetY = -6 * k;
+    g.fillStyle = '#6b7e93'; g.fill(duvet); g.restore();
+    g.save(); g.clip(duvet);
+    gr = g.createLinearGradient(0, 340, 0, H);
+    gr.addColorStop(0, '#7d90a4'); gr.addColorStop(1, '#5d6f84');
+    g.fillStyle = gr; g.fillRect(0, 330, W, H);
+
+    // channel quilting
+    const seam = (y0, x) => y0 + 4 * Math.sin(x / 140 + y0 * .05);
+    for (let y0 = 405; y0 < H + 70; y0 += 66) {
+      const y1 = y0 + 66;
+      const ch = new Path2D();
+      ch.moveTo(0, seam(y0, 0)); for (let x = 0; x <= W; x += 24) ch.lineTo(x, seam(y0, x));
+      for (let x = W; x >= 0; x -= 24) ch.lineTo(x, seam(y1, x)); ch.closePath();
+      const cg = g.createLinearGradient(0, y0, 0, y1);
+      cg.addColorStop(0, 'rgba(25,35,50,.30)'); cg.addColorStop(.18, 'rgba(255,255,255,.00)');
+      cg.addColorStop(.42, 'rgba(225,236,248,.16)'); cg.addColorStop(.8, 'rgba(25,35,50,.05)'); cg.addColorStop(1, 'rgba(25,35,50,.30)');
+      g.fillStyle = cg; g.fill(ch);
+      g.setLineDash([7, 6]);
+      g.strokeStyle = 'rgba(20,28,40,.35)'; g.lineWidth = 1.6;
+      g.beginPath(); for (let x = 0; x <= W; x += 12) g.lineTo(x, seam(y0, x) + 1); g.stroke();
+      g.strokeStyle = 'rgba(225,232,242,.35)'; g.lineWidth = 1.1;
+      g.beginPath(); for (let x = 0; x <= W; x += 12) g.lineTo(x, seam(y0, x)); g.stroke();
+      g.setLineDash([]);
+    }
+    // soft folds
+    for (const [x0, y0, x1, y1, w] of [[40, 820, 330, 420, 70], [1180, 760, 980, 420, 90], [560, 830, 700, 700, 60]]) {
+      g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        g.strokeStyle = `rgba(20,30,45,${.035})`; g.lineWidth = w * (1 - i / 7);
+        g.beginPath(); g.moveTo(x0 + 18, y0); g.quadraticCurveTo((x0 + x1) / 2 + 60, (y0 + y1) / 2, x1 + 18, y1); g.stroke();
+        g.strokeStyle = `rgba(230,240,250,${.03})`; g.lineWidth = w * .6 * (1 - i / 7);
+        g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + 40, (y0 + y1) / 2, x1, y1); g.stroke();
+      }
+    }
+    // dent where she's lying, with fabric pulled into it
+    g.save(); g.translate(CX - 20, CY + 25); g.rotate(A0); g.scale(2.1, 1);
+    const dg = g.createRadialGradient(0, 0, 10, 0, 0, 200);
+    dg.addColorStop(0, 'rgba(15,22,35,.32)'); dg.addColorStop(.6, 'rgba(15,22,35,.12)'); dg.addColorStop(1, 'rgba(15,22,35,0)');
+    g.fillStyle = dg; g.beginPath(); g.arc(0, 0, 200, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.save(); g.translate(CX - 20, CY + 25); g.rotate(A0);
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * Math.PI * 2 + (R() - .5) * .2;
+      const r0x = 330 + R() * 30, r0y = 135 + R() * 15, L = 30 + R() * 45;
+      const x0 = Math.cos(a) * r0x, y0 = Math.sin(a) * r0y;
+      const x1 = Math.cos(a) * (r0x + L * 1.6), y1 = Math.sin(a) * (r0y + L);
+      const bend = (R() - .5) * 40;
+      g.strokeStyle = 'rgba(15,22,35,.08)'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + bend, (y0 + y1) / 2 - bend * .4, x1, y1); g.stroke();
+      g.strokeStyle = 'rgba(220,232,246,.07)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x0 - 3, y0 - 3); g.quadraticCurveTo((x0 + x1) / 2 + bend - 3, (y0 + y1) / 2 - bend * .4 - 3, x1 - 3, y1 - 3); g.stroke();
+    }
+    g.restore();
+    // linen texture
+    for (let i = 0; i < 26000; i++) {
+      g.fillStyle = R() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(10,15,25,.06)';
+      const x = R() * W, y = 330 + R() * (H - 330);
+      if (R() < .5) g.fillRect(x, y, 5, .8); else g.fillRect(x, y, .8, 5);
+    }
+    g.restore();
+
+    // turned-down sheet cuff
+    const cuff = new Path2D();
+    cuff.moveTo(0, top(0) - 4); for (let x = 0; x <= W; x += 20) cuff.lineTo(x, top(x) - 4);
+    for (let x = W; x >= 0; x -= 20) cuff.lineTo(x, top(x) + 52 + 5 * Math.sin(x / 90));
+    cuff.closePath();
+    g.save(); g.shadowColor = 'rgba(20,25,35,.35)'; g.shadowBlur = 14 * k; g.shadowOffsetY = 6 * k;
+    g.fillStyle = '#e9e3d9'; g.fill(cuff); g.restore();
+    g.save(); g.clip(cuff);
+    gr = g.createLinearGradient(0, 340, 0, 405);
+    gr.addColorStop(0, '#f4efe7'); gr.addColorStop(.7, '#e3dccf'); gr.addColorStop(1, '#cbc2b4');
+    g.fillStyle = gr; g.fillRect(0, 330, W, 90);
+    for (const [off, wd] of [[30, 2.2], [36, 1]]) {
+      g.strokeStyle = '#5d7088'; g.lineWidth = wd;
+      g.beginPath(); for (let x = 0; x <= W; x += 20) g.lineTo(x, top(x) + off + 3 * Math.sin(x / 90)); g.stroke();
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = R() * W;
+      g.strokeStyle = 'rgba(80,70,60,.08)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, top(x)); g.quadraticCurveTo(x + 10, top(x) + 25, x + (R() - .5) * 20, top(x) + 50); g.stroke();
+    }
+    g.restore();
+
+    // chunky knit throw over the bottom-right corner
+    g.save(); g.translate(1000, 770); g.rotate(-.52);
+    const band = new Path2D();
+    band.moveTo(-560, -95); for (let x = -560; x <= 460; x += 20) band.lineTo(x, -95 + 7 * Math.sin(x / 60));
+    band.lineTo(460, 170); band.lineTo(-560, 170); band.closePath();
+    g.save(); g.shadowColor = 'rgba(15,15,25,.55)'; g.shadowBlur = 28 * k; g.shadowOffsetY = 10 * k;
+    g.fillStyle = '#8f4424'; g.fill(band); g.restore();
+    g.save(); g.clip(band);
+    for (let ry = -98; ry < 180; ry += 21) {
+      for (let cx = -560; cx < 470; cx += 26) {
+        const x = cx + (R() - .5) * 2, y = ry + 7 * Math.sin(cx / 60) * (1 - (ry + 95) / 270) + (R() - .5) * 2;
+        for (const s of [-1, 1]) {
+          g.save(); g.translate(x + s * 6.5, y); g.rotate(s * .5);
+          const kg = g.createRadialGradient(-2, -4, 1, 0, 0, 14);
+          kg.addColorStop(0, '#e59566'); kg.addColorStop(.6, '#bf6438'); kg.addColorStop(1, '#7e3719');
+          g.fillStyle = kg; g.beginPath(); g.ellipse(0, 0, 8, 13.5, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = 'rgba(70,25,10,.5)'; g.lineWidth = 1; g.stroke();
+          g.strokeStyle = 'rgba(255,200,160,.22)'; g.lineWidth = .8;
+          for (let f = 0; f < 3; f++) { g.beginPath(); g.moveTo(-4 + f * 3, -10); g.lineTo(-3 + f * 3, 10); g.stroke(); }
+          g.restore();
+        }
+      }
+    }
+    const kg = g.createLinearGradient(0, -95, 0, 170);
+    kg.addColorStop(0, 'rgba(255,220,190,.12)'); kg.addColorStop(.3, 'rgba(0,0,0,0)'); kg.addColorStop(1, 'rgba(30,10,5,.35)');
+    g.fillStyle = kg; g.fillRect(-560, -100, 1030, 280);
+    g.restore();
+    g.restore();
+  }
+
+  // ---------- sunbeam & motes ----------
+  const BEAM = [[70, 0], [420, 0], [1010, 820], [510, 820]];
+  const beamPt = (u, v) => vlerp(vlerp(BEAM[0], BEAM[1], u), vlerp(BEAM[3], BEAM[2], u), v);
+  const motes = (() => { const R = mulberry32(3), m = []; for (let i = 0; i < 70; i++) m.push({ u: R(), v: R(), sp: .004 + R() * .01, ph: R() * 6.28, sz: .6 + R() * 1.6 }); return m; })();
+  function drawBeam(g, time) {
+    g.save(); g.globalCompositeOperation = 'screen';
+    const a = .16 + .02 * Math.sin(time * .5);
+    const panes = [[0, .47, 0, .48], [.53, 1, 0, .48], [0, .47, .52, 1], [.53, 1, .52, 1]];
+    for (const [u0, u1, v0, v1] of panes) {
+      for (const [grow, al] of [[.03, .35], [0, 1]]) {
+        const q = [beamPt(u0 - grow, v0 - grow), beamPt(u1 + grow, v0 - grow), beamPt(u1 + grow, v1 + grow), beamPt(u0 - grow, v1 + grow)];
+        const gr = g.createLinearGradient(250, 0, 760, 820);
+        gr.addColorStop(0, `rgba(255,226,170,${a * al})`); gr.addColorStop(1, `rgba(255,205,150,${a * .55 * al})`);
+        g.fillStyle = gr; g.beginPath(); q.forEach(p => g.lineTo(p[0], p[1])); g.closePath(); g.fill();
+      }
+    }
+    for (const m of motes) {
+      const p = beamPt(m.u + .02 * Math.sin(time * .3 + m.ph), m.v);
+      const tw = .35 + .35 * Math.sin(time * 1.3 + m.ph * 3);
+      g.fillStyle = `rgba(255,244,220,${tw})`;
+      g.beginPath(); g.arc(p[0], p[1], m.sz, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  function stepMotes(dt) {
+    for (const m of motes) { m.v += m.sp * dt; if (m.v > 1) { m.v = 0; m.u = Math.random(); } }
+  }
+
+  // ---------- timeline ----------
+  function pulse(t, c) { const d = t - c; return Math.exp(-((d / .12) ** 2)) * Math.sin(d * 55); }
+  function computePose(tc, clock) {
+    const hold = smooth(4.7, 5.0, tc) * (1 - smooth(6.2, 6.5, tc));
+    let s;
+    if (tc < 3) s = 0;
+    else if (tc < 4.8) s = easeIO((tc - 3) / 1.8);
+    else if (tc < 6.4) s = 1;
+    else if (tc < 8.2) { const u = (tc - 6.4) / 1.8; s = 1 - easeIO(u) - .04 * Math.sin(Math.PI * clamp((u - .7) / .3, 0, 1)); }
+    else s = 0;
+    const yawn = smooth(3.7, 4.5, tc) * (1 - smooth(5.7, 6.6, tc));
+    let eye = .5 * (1 - smooth(3.3, 3.9, tc) * (1 - smooth(6.5, 7.4, tc)));
+    const b = Math.abs(tc - 9.4); if (b < .22) eye *= b / .22;
+    const trem = hold * (Math.sin(clock * 47) * .6 + Math.sin(clock * 31 + 1) * .4);
+    P = {
+      s, yawn, eye, hold, trem,
+      breathe: Math.sin(clock * 2 * Math.PI / 3.6) * (1 - .8 * hold),
+      earTw: pulse(tc, 1.4) + pulse(tc, 9.9),
+      spread: smooth(.55, 1, s) + .12 * Math.sin(clock * 7) * hold,
+      claw: hold,
+      flick: smooth(7.1, 7.4, tc) * (1 - smooth(7.5, 8.1, tc)),
+      sway: Math.sin(clock * .6)
+    };
+  }
+
+  // ---------- frame ----------
+  function drawCatShadow(geo) {
+    shx.setTransform(1, 0, 0, 1, 0, 0); shx.clearRect(0, 0, 300, 205);
+    shx.setTransform(.25, 0, 0, .25, 0, 0); shx.translate(CX, CY); shx.rotate(A0);
+    shx.fillStyle = '#0b1320';
+    for (const t of [torso, tail, armU, armL, legA, legB]) { t.outline(shx, 1.08); shx.fill(); }
+    shx.beginPath(); shx.arc(geo.hc[0], geo.hc[1], 70, 0, Math.PI * 2); shx.fill();
+    sh2x.clearRect(0, 0, 300, 205);
+    if (filterOK) sh2x.filter = 'blur(4px)';
+    sh2x.drawImage(sh, 0, 0);
+    sh2x.filter = 'none';
+    ctx.globalAlpha = .34; ctx.drawImage(sh2, 14, 20, W, H);
+    ctx.globalAlpha = .22; ctx.drawImage(sh2, 0, 4, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  function render(tc, clock) {
+    computePose(tc, clock);
+    const geo = geometry(clock);
+    torso.setCurve(geo.pts);
+    tail.setCurve(catmull(geo.tailPts, 10));
+    armU.setCurve(limbPts(geo.rU, geo.aU)); armL.setCurve(limbPts(geo.rL, geo.aL));
+    legA.setCurve(limbPts(geo.rA, geo.lA)); legB.setCurve(limbPts(geo.rB, geo.lB));
+
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.drawImage(scene, 0, 0, W, H);
+    drawCatShadow(geo);
+
+    ctx.save(); ctx.translate(CX, CY); ctx.rotate(A0);
+    ctx.lineCap = 'round';
+    tail.draw(ctx);
+    torso.draw(ctx);
+    drawHead(ctx, geo);
+    ctx.lineCap = 'round';
+    const s = P.s;
+    for (const [leg, ik, bend] of [[legA, geo.lA, -1], [legB, geo.lB, 1]]) {
+      leg.draw(ctx);
+      const p = pawOf(ik, bend, .5 * (1 - s), 38);
+      drawPaw(ctx, p.x, p.y, p.ang, 38, 1.22, P.spread, .8, P.claw * .7);
+    }
+    for (const [arm, ik, bend] of [[armU, geo.aU, 1], [armL, geo.aL, -1]]) {
+      arm.draw(ctx);
+      const p = pawOf(ik, bend, 1.3 * (1 - s), 31);
+      drawPaw(ctx, p.x, p.y, p.ang, 31, 1.05, P.spread, .5 + .5 * s, P.claw);
+    }
+    drawWhiskers(ctx, geo);
+    ctx.restore();
+
+    drawBeam(ctx, clock);
+    const vg = ctx.createRadialGradient(W * .5, H * .52, H * .35, W * .5, H * .52, H * .95);
+    vg.addColorStop(0, 'rgba(30,18,12,0)'); vg.addColorStop(1, 'rgba(30,18,12,.38)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---------- UI ----------
+  const playBtn = document.getElementById('play'), againBtn = document.getElementById('again');
+  const phaseEl = document.getElementById('phase'), bar = document.getElementById('bar');
+  const segEls = PHASES.map(([a, b, name]) => {
+    const el = document.createElement('div'); el.className = 'seg';
+    el.style.flex = String(b - a); el.textContent = name; bar.appendChild(el); return el;
+  });
+  const needle = document.createElement('div'); needle.className = 'needle'; bar.appendChild(needle);
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing = !reduce, speed = 1, tc = .4, clock = 0, last = performance.now(), dirty = true, lastPhase = -1;
+  if (location.hash === '#peak') { tc = 5.3; clock = 5.3; }
+
+  function setPlaying(p) { playing = p; playBtn.textContent = p ? 'Pause' : 'Play'; dirty = true; }
+  function jump(t) { tc = t; dirty = true; }
+  playBtn.addEventListener('click', () => setPlaying(!playing));
+  const stretchNow = () => { jump(2.9); if (!playing) setPlaying(true); };
+  againBtn.addEventListener('click', stretchNow);
+  canvas.addEventListener('click', stretchNow);
+  document.querySelectorAll('.speed button').forEach(b => b.addEventListener('click', () => {
+    speed = parseFloat(b.dataset.speed);
+    document.querySelectorAll('.speed button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const scrub = e => { const r = bar.getBoundingClientRect(); jump(clamp((e.clientX - r.left) / r.width, 0, .999) * CYCLE); };
+  bar.addEventListener('pointerdown', e => { scrub(e); bar.setPointerCapture(e.pointerId); });
+  bar.addEventListener('pointermove', e => { if (e.buttons) scrub(e); });
+  bar.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') jump((tc + .25) % CYCLE);
+    else if (e.key === 'ArrowLeft') jump((tc - .25 + CYCLE) % CYCLE);
+  });
+
+  function updateUI() {
+    needle.style.left = `calc(${(tc / CYCLE) * 100}% - 1px)`;
+    bar.setAttribute('aria-valuenow', tc.toFixed(1));
+    const i = PHASES.findIndex(([a, b]) => tc >= a && tc < b);
+    if (i !== lastPhase) {
+      lastPhase = i;
+      segEls.forEach((el, j) => el.classList.toggle('on', j === i));
+      phaseEl.textContent = PHASES[i][2];
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (playing) { tc = (tc + dt * speed) % CYCLE; clock += dt * speed; stepMotes(dt * speed); }
+    if (playing || dirty) { render(tc, clock); updateUI(); dirty = false; }
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  setPlaying(playing);
+  requestAnimationFrame(frame);
+})();
+</script>
