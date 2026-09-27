@@ -25,8 +25,17 @@ leaving it as-is once the project has code.
 │   ├── assets/      # Generated: plate.jpg (decluttered sink), cat.webp (cutout), aux.png, shadow.png
 │   ├── source/      # Original photo and BiRefNet matte used to generate assets/
 │   └── tools/build_assets.py  # Regenerates assets/ from source/ (numpy, opencv, scipy, pillow)
+├── trasheater/
+│   └── index.html   # "The Trasheater!" canvas game: Snoopy raids trash bags while Vanessa chases him
 └── CLAUDE.md
 ```
+
+`trasheater/index.html` is a single self-contained file (no assets, no build). Characters are drawn
+procedurally: Snoopy's fur is baked once into Path2D stroke groups per body part (`bakeFur`) and
+outfits into textured garment paths (`bakeOutfit`), then posed every frame. Pathfinding uses 10px
+grids (`dogGrid`, `momGrid`, `dadGrid`; value 2 = furniture only Snoopy fits under). Difficulty is
+tuned in `momSpeed()` and outfit perks live in `OUTFITS`/`PERKS`. Progress is saved to
+`localStorage` key `trasheater.v1`. Append `#play` to skip the title screen.
 
 `layla-bath` must be served over HTTP (WebGL can't read images from `file://`), e.g.
 `npx http-server layla-bath`. Regenerate assets with
