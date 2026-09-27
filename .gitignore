@@ -5,3 +5,7 @@ __pycache__/
 data/cache/
 data/overrides.json
 data/snapshots.json
+data/odds_api_key.txt
+data/td_odds.json
+data/td_manual_odds.json
+data/td_snapshots.json

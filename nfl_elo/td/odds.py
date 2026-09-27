@@ -1,0 +1,218 @@
+"""Sportsbook anytime-TD odds: fetch (The Odds API), manual entry, de-vig, consensus.
+
+Sources
+-------
+* The Odds API (https://the-odds-api.com): market ``player_anytime_td`` across US books.
+  Needs a free API key. Each game costs 1 credit per fetch (free tier: 500 credits/month),
+  so odds are only fetched when you press the button, and are stored on disk.
+* Manual entry: type the prices you see in your sportsbook app (also how D/ST odds get in).
+
+De-vig
+------
+* Book offers both Yes and No for a player → normalize the two sides (exact).
+* Yes-only (the norm for anytime TD) → divide the implied probability by (1 + margin), where the
+  margin is that book's median two-way overround in the same pull, or a configurable default.
+* Consensus fair probability = median across books. Best price = highest payout across books.
+"""
+from __future__ import annotations
+
+import json
+import os
+import statistics
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+from ..data.espn import TEAM_NAMES
+from ..model.injuries import norm_name
+from ..odds import american_to_prob
+from ..snapshots import ET, kickoff_times
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+KEY_PATH = DATA_DIR / "odds_api_key.txt"
+ODDS_STORE = DATA_DIR / "td_odds.json"
+MANUAL_PATH = DATA_DIR / "td_manual_odds.json"
+API = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl"
+MARKET = "player_anytime_td"
+
+
+# ---------------------------------------------------------------------------- API key
+def get_api_key() -> str | None:
+    k = os.environ.get("ODDS_API_KEY")
+    if k:
+        return k.strip()
+    try:
+        return KEY_PATH.read_text().strip() or None
+    except FileNotFoundError:
+        return None
+
+
+def save_api_key(key: str) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    KEY_PATH.write_text(key.strip())
+
+
+# ---------------------------------------------------------------------------- parsing
+def parse_event_props(event: dict) -> list[dict]:
+    """The Odds API event-odds payload -> rows (book, player, side, price)."""
+    rows = []
+    for bk in event.get("bookmakers", []):
+        for mk in bk.get("markets", []):
+            if mk.get("key") != MARKET:
+                continue
+            for o in mk.get("outcomes", []):
+                name, desc = o.get("name"), o.get("description")
+                if name in ("Yes", "No", "Over", "Under"):
+                    player, side = desc, "No" if name in ("No", "Under") else "Yes"
+                else:  # some books put the player in `name`
+                    player, side = name, "No" if (desc or "").lower() in ("no", "under") else "Yes"
+                price = o.get("price")
+                if player and price is not None:
+                    rows.append({"book": bk.get("title") or bk.get("key"), "player": player,
+                                 "side": side, "price": float(price)})
+    return rows
+
+
+# ---------------------------------------------------------------------------- fetch
+def _abbr(full_name: str) -> str | None:
+    return TEAM_NAMES.get(full_name)
+
+
+def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None) -> dict:
+    """Fetch props for this week's games that haven't kicked off. Returns info dict.
+
+    Started games are skipped so their stored (pre-game) prices are never overwritten.
+    """
+    now = now or datetime.now(ET)
+    started = dict(zip(games["game_id"], (kickoff_times(games) <= now).fillna(True)))
+    r = requests.get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
+    r.raise_for_status()
+    events = r.json()
+    ev_by_teams = {(_abbr(e.get("home_team")), _abbr(e.get("away_team"))): e for e in events}
+
+    store = load_store()
+    fetched, skipped, remaining = 0, 0, r.headers.get("x-requests-remaining")
+    for g in games.itertuples():
+        if started.get(g.game_id, True):
+            skipped += 1
+            continue
+        ev = ev_by_teams.get((g.home_team, g.away_team))
+        if not ev:
+            continue
+        resp = requests.get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
+            "apiKey": api_key, "regions": "us", "markets": MARKET, "oddsFormat": "american"})
+        if resp.status_code != 200:
+            continue
+        remaining = resp.headers.get("x-requests-remaining", remaining)
+        store[g.game_id] = {"fetched_at": now.isoformat(timespec="minutes"),
+                            "rows": parse_event_props(resp.json())}
+        fetched += 1
+    save_store(store)
+    return {"fetched": fetched, "skipped_started": skipped, "credits_remaining": remaining}
+
+
+def load_store() -> dict:
+    try:
+        return json.loads(ODDS_STORE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_store(store: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ODDS_STORE.write_text(json.dumps(store))
+
+
+# ---------------------------------------------------------------------------- manual
+def load_manual() -> list[dict]:
+    try:
+        return json.loads(MANUAL_PATH.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+def save_manual(rows: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    MANUAL_PATH.write_text(json.dumps(rows, indent=1, default=str))
+
+
+# ---------------------------------------------------------------------------- de-vig
+def devig_rows(rows: pd.DataFrame, default_margin: float) -> pd.DataFrame:
+    """Per (game, book, player) fair probability. Input columns: game_id, book, player, side, price."""
+    if rows.empty:
+        return pd.DataFrame(columns=["game_id", "book", "player", "yes", "no", "fair", "method"])
+    w = rows.pivot_table(index=["game_id", "book", "player"], columns="side", values="price", aggfunc="first")
+    w = w.reindex(columns=["Yes", "No"]).rename(columns={"Yes": "yes", "No": "no"}).reset_index()
+    w["p_yes"] = w["yes"].map(american_to_prob)
+    w["p_no"] = w["no"].map(lambda x: american_to_prob(x) if pd.notna(x) else None)
+    two = w["p_yes"].notna() & w["p_no"].notna()
+    w["overround"] = np.where(two, w["p_yes"].astype(float) + w["p_no"].astype(float) - 1, np.nan)
+    book_margin = w[two].groupby("book")["overround"].median()
+    book_n = w[two].groupby("book").size()
+
+    fair, method = [], []
+    for r in w.itertuples():
+        if pd.isna(r.p_yes):
+            fair.append(np.nan)
+            method.append(None)
+        elif pd.notna(r.overround):
+            fair.append(r.p_yes / (r.p_yes + r.p_no))
+            method.append("two-way")
+        else:
+            m = book_margin.get(r.book) if book_n.get(r.book, 0) >= 5 else None
+            m = default_margin if m is None or pd.isna(m) else m
+            fair.append(r.p_yes / (1 + m))
+            method.append(f"yes-only, {m:.0%} margin")
+    w["fair"], w["method"] = fair, method
+    return w
+
+
+def consensus(devigged: pd.DataFrame) -> pd.DataFrame:
+    """One row per (game, player): median fair prob, best price and its book."""
+    if devigged.empty:
+        return pd.DataFrame(columns=["game_id", "player", "book_fair", "best_odds", "best_book", "n_books", "method"])
+    out = []
+    for (gid, player), d in devigged.dropna(subset=["yes"]).groupby(["game_id", "player"]):
+        best = d.loc[d["yes"].idxmax()]
+        out.append({"game_id": gid, "player": player,
+                    "book_fair": statistics.median(d["fair"].dropna()) if d["fair"].notna().any() else np.nan,
+                    "best_odds": best["yes"], "best_book": best["book"], "n_books": len(d),
+                    "method": d["method"].mode().iat[0] if d["method"].notna().any() else None})
+    return pd.DataFrame(out)
+
+
+def odds_for_week(games: pd.DataFrame, season: int, week: int, default_margin: float) -> pd.DataFrame:
+    """All stored API odds + manual odds for the week's games, de-vigged and consolidated."""
+    store = load_store()
+    rows = []
+    for gid in games["game_id"]:
+        for r in store.get(gid, {}).get("rows", []):
+            rows.append({"game_id": gid, **r})
+    for m in load_manual():
+        if int(m.get("season", 0)) != season or int(m.get("week", 0)) != week:
+            continue
+        gid = m.get("game_id")
+        if not gid:
+            continue
+        if pd.notna(m.get("yes_odds")):
+            rows.append({"game_id": gid, "book": m.get("book") or "Manual", "player": m["player"],
+                         "side": "Yes", "price": float(m["yes_odds"])})
+        if m.get("no_odds") not in (None, "") and pd.notna(m.get("no_odds")):
+            rows.append({"game_id": gid, "book": m.get("book") or "Manual", "player": m["player"],
+                         "side": "No", "price": float(m["no_odds"])})
+    df = pd.DataFrame(rows, columns=["game_id", "book", "player", "side", "price"])
+    return consensus(devig_rows(df, default_margin))
+
+
+def match_players(cons: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
+    """Attach consensus odds to model rows by (game, normalized name). D/ST rows use 'TEAM D/ST'."""
+    if cons.empty:
+        return players.assign(book_fair=np.nan, best_odds=np.nan, best_book=None, n_books=0, method=None)
+    c = cons.copy()
+    c["name_key"] = c["player"].map(norm_name)
+    p = players.copy()
+    p["name_key"] = p["player"].map(norm_name)
+    return p.merge(c.drop(columns=["player"]), on=["game_id", "name_key"], how="left")

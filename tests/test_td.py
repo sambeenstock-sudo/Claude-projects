@@ -1,0 +1,148 @@
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from nfl_elo.snapshots import ET, lock_table
+from nfl_elo.td import model as tdm
+from nfl_elo.td import odds as tdo
+from nfl_elo.td import service
+
+
+# ------------------------------------------------------------------ odds parsing / de-vig
+def test_parse_event_props_handles_both_layouts():
+    ev = {"bookmakers": [
+        {"title": "DK", "markets": [{"key": "player_anytime_td", "outcomes": [
+            {"name": "Yes", "description": "Derrick Henry", "price": -150},
+            {"name": "No", "description": "Derrick Henry", "price": 120}]}]},
+        {"title": "FD", "markets": [{"key": "player_anytime_td", "outcomes": [
+            {"name": "Derrick Henry", "description": "Yes", "price": -140}]},
+            {"key": "h2h", "outcomes": [{"name": "BAL", "price": -300}]}]},
+    ]}
+    rows = tdo.parse_event_props(ev)
+    assert {(r["book"], r["side"], r["price"]) for r in rows} == {("DK", "Yes", -150), ("DK", "No", 120), ("FD", "Yes", -140)}
+    assert all(r["player"] == "Derrick Henry" for r in rows)
+
+
+def _rows(*items):
+    return pd.DataFrame([dict(zip(["game_id", "book", "player", "side", "price"], i)) for i in items])
+
+
+def test_devig_two_way_is_exact():
+    d = tdo.devig_rows(_rows(("g", "B", "P", "Yes", 210), ("g", "B", "P", "No", -280)), 0.12)
+    py, pn = 100 / 310, 280 / 380
+    assert d["fair"].iloc[0] == pytest.approx(py / (py + pn))
+    assert d["method"].iloc[0] == "two-way"
+
+
+def test_devig_yes_only_uses_default_margin():
+    d = tdo.devig_rows(_rows(("g", "B", "P", "Yes", 100)), 0.10)
+    assert d["fair"].iloc[0] == pytest.approx(0.5 / 1.10)
+
+
+def test_devig_yes_only_uses_books_measured_margin():
+    items = []
+    for i in range(6):  # book posts both sides for 6 players with a 5% overround
+        items += [("g", "B", f"p{i}", "Yes", 100), ("g", "B", f"p{i}", "No", -122.2222)]
+    items.append(("g", "B", "solo", "Yes", 100))
+    d = tdo.devig_rows(_rows(*items), 0.30).set_index("player")
+    assert d.loc["solo", "fair"] == pytest.approx(0.5 / 1.05, abs=1e-3)
+
+
+def test_consensus_median_and_best_price():
+    d = tdo.devig_rows(_rows(("g", "A", "P", "Yes", 120), ("g", "B", "P", "Yes", 150), ("g", "C", "P", "Yes", 130)), 0.1)
+    c = tdo.consensus(d).iloc[0]
+    assert c["best_odds"] == 150 and c["best_book"] == "B" and c["n_books"] == 3
+    assert c["book_fair"] == pytest.approx((100 / 230) / 1.1)
+
+
+def test_match_players_normalizes_names():
+    cons = pd.DataFrame([{"game_id": "g", "player": "Amon-Ra St. Brown", "book_fair": 0.3, "best_odds": 150,
+                          "best_book": "DK", "n_books": 1, "method": "x"}])
+    players = pd.DataFrame([{"game_id": "g", "player": "Amon-Ra St Brown"}, {"game_id": "g", "player": "Other"}])
+    m = tdo.match_players(cons, players)
+    assert m.loc[0, "best_odds"] == 150 and pd.isna(m.loc[1, "best_odds"])
+
+
+# ------------------------------------------------------------------ availability / redistribution
+def _team_rows():
+    return pd.DataFrame({
+        "game_id": "g", "team": "DET", "player": ["RB One", "RB Two", "WR One"], "pos_group": ["RB", "RB", "WR"],
+        "lam": [0.8, 0.2, 0.5], "lam_rush_part": [0.7, 0.2, 0.0], "lam_rec_part": [0.1, 0.0, 0.5],
+        "lam_rush": 0.8, "lam_pass": 1.2,
+    })
+
+
+def test_out_player_gives_expected_tds_to_same_position():
+    p = _team_rows()
+    inj = pd.DataFrame([{"team": "DET", "player": "RB One", "status": "Out"}])
+    p = service._availability(p, inj, tdm.TDConfig())
+    assert list(p["play_prob"]) == [0.0, 1.0, 1.0]
+    p = service._redistribute(p)
+    assert p.loc[1, "lam_boost"] == pytest.approx(0.8)  # all to the other RB
+    assert p.loc[2, "lam_boost"] == 0
+
+
+def test_questionable_partial_redistribution():
+    p = service._availability(_team_rows(), pd.DataFrame([{"team": "DET", "player": "RB One", "status": "Questionable"}]),
+                              tdm.TDConfig(questionable_play_prob=0.8))
+    p = service._redistribute(p)
+    assert p.loc[0, "play_prob"] == 0.8
+    assert p.loc[1, "lam_boost"] == pytest.approx(0.8 * 0.2)
+
+
+def test_cap_team_parts():
+    p = _team_rows()
+    p.loc[:, "lam_rush"] = 0.45  # players claim 0.9 rushing TDs but the team only expects 0.45
+    out = service._cap_team_parts(p)
+    assert out["lam_rush_part"].sum() == pytest.approx(0.45)
+
+
+def test_apply_game_lines_fills_missing_line():
+    tw = pd.DataFrame({"game_id": ["g", "g"], "team": ["H", "A"], "has_line": [False, False],
+                       "implied_pts": [22.0, 22.0], "implied_margin": [0.0, 0.0]})
+    gl = pd.DataFrame([{"game_id": "g", "home_team": "H", "home_margin": 4.0, "total": 46.0, "source": "ESPN"}])
+    out = service.apply_game_lines(tw, gl, {"implied_pts": 22.0})
+    assert list(out["implied_pts"]) == [25.0, 21.0] and out["has_line"].all()
+    gl2 = gl.assign(total=np.nan, source="Elo")
+    out2 = service.apply_game_lines(tw, gl2, {"implied_pts": 22.0})
+    assert list(out2["implied_margin"]) == [4.0, -4.0] and not out2["has_line"].any()
+
+
+# ------------------------------------------------------------------ model fitting maths
+def test_identity_poisson_recovers_weights():
+    rng = np.random.default_rng(0)
+    X = rng.uniform(0, 1, size=(20000, 3))
+    w = np.array([0.6, 0.0, 0.3])
+    y = rng.poisson(X @ w)
+    est = tdm._identity_poisson_fit(X, y)
+    assert est == pytest.approx(w, abs=0.05)
+
+
+def test_log_poisson_recovers_coefficients():
+    rng = np.random.default_rng(1)
+    X = np.column_stack([np.ones(20000), rng.normal(size=20000)])
+    b = np.array([np.log(2.4), 1.2 * 0.2])
+    y = rng.poisson(np.exp(X @ b))
+    assert tdm._poisson_log_fit(X, y) == pytest.approx(b, abs=0.03)
+
+
+def test_calibration_identity():
+    fit = tdm.TDFit(cfg=tdm.TDConfig(), calib=(0.0, 1.0))
+    p = np.array([0.1, 0.4, 0.7])
+    assert tdm.calibrate(p, fit) == pytest.approx(p)
+
+
+# ------------------------------------------------------------------ kickoff lock
+def test_lock_table_freezes_props(tmp_path):
+    games = pd.DataFrame({"game_id": ["g"], "gameday": [pd.Timestamp("2026-10-04")], "gametime": ["13:00"]})
+    path = tmp_path / "td.json"
+    before = datetime(2026, 10, 4, 11, 0, tzinfo=ET)
+    during = datetime(2026, 10, 4, 14, 0, tzinfo=ET)
+    df = pd.DataFrame({"game_id": ["g"], "player_id": ["p"], "p_td": [0.40], "best_odds": [150.0]})
+    out = lock_table(df, games, ["game_id", "player_id"], ["p_td", "best_odds"], path, before)
+    assert not out["locked"].iloc[0]
+    live = df.assign(p_td=0.9, best_odds=-500.0)
+    out = lock_table(live, games, ["game_id", "player_id"], ["p_td", "best_odds"], path, during)
+    assert out["locked"].iloc[0] and out["p_td"].iloc[0] == 0.40 and out["best_odds"].iloc[0] == 150.0

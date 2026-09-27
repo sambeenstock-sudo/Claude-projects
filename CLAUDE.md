@@ -27,8 +27,15 @@ nfl_elo/
     injuries.py     key-player detection from snap share, position-weighted penalties, manual overrides
     predict.py      build_model, predict_games, vegas_lines, compare_to_vegas
     backtest.py     scoring vs closing lines; CLI: python -m nfl_elo.model.backtest
+  td/               anytime-TD model (separate from Elo)
+    data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
+    model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
+    service.py      weekly predictions: roster/injury handling, redistribution, D/ST, explain_row
+    odds.py         The Odds API client, manual odds, de-vig (two-way exact / yes-only margin), consensus
+    backtest.py     out-of-sample evaluation + factor-importance study; CLI: python -m nfl_elo.td.backtest
+    ui.py           Streamlit helpers for the TD pages (cached fit, settings, odds panel)
 tests/              pytest (pure functions and fixtures; no network)
-data/               cache/, overrides.json and snapshots.json (all gitignored)
+data/               cache/, overrides.json, snapshots.json, td_*.json, odds_api_key.txt (all gitignored)
 ```
 
 ## Development setup
@@ -42,6 +49,7 @@ data/               cache/, overrides.json and snapshots.json (all gitignored)
 
 - Test: `pytest`
 - Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
+- TD backtest: `python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026` (log loss ~0.435)
 
 ## Conventions
 
@@ -58,3 +66,6 @@ data/               cache/, overrides.json and snapshots.json (all gitignored)
   0.628; Vegas is about 0.607).
 - Charts use the reference palette in `ui.py` (blue = model, orange = Vegas) with thin lines and
   hover tooltips.
+- TD model: all player-layer weights must stay non-negative (identity-link Poisson), so each one can be shown
+  as "expected TDs contributed". Check any new factor with `td.backtest.factor_importance`, and drop it if it
+  doesn't improve the holdout.

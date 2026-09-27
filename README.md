@@ -63,6 +63,37 @@ with nflverse's closing line.
 Every model constant can be changed live under **Model settings** in the sidebar. The backtest
 re-runs with your settings, so you can check whether a change actually helps.
 
+## 🎯 TD scorers (anytime touchdown props)
+
+A separate model estimates each RB, WR, TE, QB and defense/special teams unit's chance to score a TD, and compares it
+with sportsbook prices after removing the vig.
+
+- **TD Scorers:** every player this week, with model %, fair odds, book fair %, best price, edge and EV. Includes a D/ST
+  table, a "Why?" breakdown for any player, and an odds panel (fetch from The Odds API or type prices in).
+- **Top TD Bets:** most likely scorers, best value against the books, and positive-EV longshots.
+- **TD model explained:** every factor with its live fitted weight, an out-of-sample backtest with a calibration
+  chart, and a factor-importance study.
+
+**How it works.** A player's expected TDs = his team's expected rushing/receiving TDs × his share of the team's
+opportunities (carry share, target share, red-zone/goal-line/end-zone usage and TD history, weighted toward recent
+games), plus returns and a position baseline. This is adjusted for the injury report (injured players' work goes to
+teammates at the same position). Team TDs come from the Vegas implied team total, or from team form and opponent
+defense when there's no line. All weights are fit by maximum likelihood on 2017–present play-by-play.
+
+**Backtest** (fit on 2017–2023, tested on 2024–2026): log loss 0.435, vs 0.488 for "everyone scores at the average rate"
+and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
+
+**Sportsbook odds.** Get a free key at [the-odds-api.com](https://the-odds-api.com) (500 credits/month; one fetch
+costs about 1 credit per game). Paste it into **TD Scorers → 📥 Sportsbook odds**, or set the `ODDS_API_KEY` environment
+variable. Odds are only fetched when you press the button, and games that have kicked off are never re-fetched. You can
+also type prices in by hand, which is the only way to enter D/ST odds.
+
+The first time you open a TD page, it downloads play-by-play for 2016 onward (about a minute) and caches it.
+
+```bash
+python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026   # TD model backtest from the command line
+```
+
 ## Data sources
 
 | Data | Source | Fallback |

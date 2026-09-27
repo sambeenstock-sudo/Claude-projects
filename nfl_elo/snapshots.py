@@ -111,3 +111,41 @@ def freeze(games: pd.DataFrame, preds: pd.DataFrame, lines: pd.DataFrame, closin
     if changed:
         save(store, path)
     return preds, lines
+
+
+def lock_table(df: pd.DataFrame, games: pd.DataFrame, key_cols: list[str], value_cols: list[str],
+               path: Path, now: datetime | None = None) -> pd.DataFrame:
+    """Generic kickoff lock for row-level tables (e.g. TD props).
+
+    Rows whose game hasn't kicked off are saved (latest view wins); rows whose game has started
+    get their saved values back. Adds ``locked`` and ``locked_at``. Started rows with no saved
+    snapshot keep their current values but are still marked locked.
+    """
+    now = now or datetime.now(ET)
+    store = load(path).get("model", {})
+    started = dict(zip(games["game_id"], (kickoff_times(games) <= now).fillna(True)))
+    df = df.copy()
+    df["locked"] = df["game_id"].map(started).fillna(True).astype(bool)
+    df["locked_at"] = None
+    stamp = now.isoformat(timespec="minutes")
+    changed = False
+    keys = df[key_cols].astype(str).agg("|".join, axis=1)
+    for i, k in keys.items():
+        if not df.at[i, "locked"]:
+            store[k] = {c: _clean(df.at[i, c]) for c in value_cols if c in df}
+            store[k]["saved_at"] = stamp
+            changed = True
+        elif k in store:
+            for c in value_cols:
+                if c in store[k] and c in df:
+                    v = store[k][c]
+                    df.at[i, c] = np.nan if v is None and df[c].dtype.kind == "f" else v
+            df.at[i, "locked_at"] = store[k].get("saved_at")
+    if changed:
+        save({"model": store, "lines": {}}, path)
+    for c in value_cols:  # restored None values must not turn numeric columns into objects
+        if c in df and df[c].dtype == object:
+            conv = pd.to_numeric(df[c], errors="coerce")
+            if conv.notna().sum() == df[c].notna().sum():
+                df[c] = conv
+    return df
