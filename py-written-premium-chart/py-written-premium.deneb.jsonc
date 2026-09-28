@@ -1,0 +1,148 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": {"text": "Actual vs Expected Program Year Written Premium"},
+  "data": {"name": "dataset"},
+  "transform": [
+    {
+      "calculate": "isValid(datum['Sum of WP Goal']) && datum['Sum of WP Goal'] !== 0 ? format(datum['Sum of Written Premium For Graph'] - datum['Sum of WP Goal'], '+$,.0f') + ' (' + format(datum['Sum of Written Premium For Graph'] / datum['Sum of WP Goal'] - 1, '+.1%') + ')' : ''",
+      "as": "vs Goal"
+    }
+  ],
+
+  // Shared x and tooltip - inherited by every layer below
+  "encoding": {
+    "x": {
+      "field": "Program Year",
+      "type": "ordinal",
+      "title": "Program year",
+      "axis": {"labelAngle": 0, "labelPadding": 8, "titlePadding": 10}
+    },
+    "tooltip": [
+      {"field": "Program Year", "type": "ordinal", "title": "Program year"},
+      {"field": "Sum of Written Premium For Graph", "type": "quantitative", "format": "$,.0f", "title": "Written premium"},
+      {"field": "Sum of WP Goal", "type": "quantitative", "format": "$,.0f", "title": "Premium goal"},
+      {"field": "vs Goal", "type": "nominal", "title": "Written vs goal"}
+    ]
+  },
+
+  "layer": [
+    {
+      // Hover band - soft column highlight behind the hovered year
+      "mark": {"type": "bar", "y": 0, "y2": "height", "color": "#3d3d3a", "cornerRadius": 6},
+      "encoding": {
+        "opacity": {"condition": {"param": "hover", "empty": false, "value": 0.06}, "value": 0}
+      }
+    },
+    {
+      // Written premium and goal - one shared $ axis
+      "encoding": {
+        "y": {
+          "type": "quantitative",
+          "scale": {"nice": 4},
+          "axis": {"format": "$.2~s", "title": "Written premium", "tickCount": 5, "grid": true, "titlePadding": 10}
+        }
+      },
+      "layer": [
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Sum of Written Premium For Graph"},
+            "color": {"datum": "Written premium"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Gradient sheen - lightens the top of each written premium bar
+          "mark": {
+            "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4,
+            "color": {
+              "gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
+              "stops": [{"offset": 0, "color": "rgba(255,255,255,0.28)"}, {"offset": 0.65, "color": "rgba(255,255,255,0)"}]
+            }
+          },
+          "encoding": {
+            "y": {"field": "Sum of Written Premium For Graph"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Premium goal - target line across each bar
+          "mark": {
+            "type": "tick",
+            "thickness": 3,
+            "cornerRadius": 1.5,
+            "size": {"expr": "bandwidth('x') * 1.25"}
+          },
+          "encoding": {
+            "y": {"field": "Sum of WP Goal"},
+            "color": {"datum": "Premium goal"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Legend carrier - draws nothing. Vega-Lite drops custom legend symbols from
+          // layers that fade on hover, so the legend styling lives on this layer instead
+          "mark": {"type": "rule", "strokeOpacity": 0},
+          "encoding": {
+            "y": {"datum": 0},
+            "color": {
+              "datum": "Premium goal",
+              "type": "nominal",
+              "scale": {
+                "domain": ["Written premium", "Premium goal"],
+                "range": ["#2a78d6", "#eb6834"]
+              },
+              "legend": {
+                "encode": {
+                  "symbols": {
+                    "update": {
+                      "shape": {"signal": "datum.value === 'Premium goal' ? 'stroke' : 'square'"},
+                      "stroke": {"signal": "scale('color', datum.value)"},
+                      "strokeWidth": {"signal": "datum.value === 'Premium goal' ? 3 : 0"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      // Hover catcher - invisible full-height, full-width column per year (no gaps
+      // between years); owns the hover selection and shows the tooltip anywhere in it.
+      // band 1.62 = 1 / (1 - bandPaddingInner) - update it if you change the bar padding
+      "params": [{
+        "name": "hover",
+        "select": {"type": "point", "fields": ["Program Year"], "on": "mouseover", "clear": "mouseout"}
+      }],
+      "mark": {"type": "bar", "y": 0, "y2": "height", "width": {"band": 1.62}, "fill": "transparent", "cursor": "pointer"}
+    }
+  ],
+
+  "config": {
+    "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
+    "background": "transparent",
+    "padding": {"left": 8, "right": 16, "top": 8, "bottom": 8},
+    "view": {"stroke": null},
+    "title": {
+      "anchor": "start", "offset": 16,
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b"
+    },
+    "axis": {
+      "domain": false, "ticks": false,
+      "labelColor": "#52514e", "labelFontSize": 11, "labelPadding": 6,
+      "titleColor": "#52514e", "titleFontWeight": "normal", "titleFontSize": 11,
+      "gridColor": "#e8e7e3", "gridDash": [3, 3]
+    },
+    "axisX": {"grid": false, "domain": true, "domainColor": "#c9c8c2"},
+    "axisY": {"grid": true},
+    "scale": {"bandPaddingInner": 0.38, "bandPaddingOuter": 0.25},
+    "legend": {
+      "orient": "top", "direction": "horizontal", "title": null,
+      "labelColor": "#52514e", "labelFontSize": 11,
+      "symbolSize": 120, "labelLimit": 240, "columnPadding": 20, "offset": 12
+    },
+    "tooltip": {}
+  }
+}
