@@ -2,6 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from nfl_elo import blend
 from nfl_elo import scorecard as sc
 from nfl_elo import ui
 from nfl_elo.model.predict import current_week
@@ -107,6 +108,8 @@ with t1:
                 ("Priced by books", len(b), (f"model {sc._ll(b['p_td'], b['scored']):.3f} vs books "
                                               f"{sc._ll(b['book_fair'], b['scored']):.3f}") if len(b) else "no prices saved"),
             ])
+            if len(b):
+                blend.update("td", b["p_td"], b["book_fair"], b["scored"])
             ui.table(ts, fmt={"Expected TD scorers": "f1", "Actual": "int", "Model log loss": "f3",
                               "Model LL (priced)": "f3", "Book LL (priced)": "f3"})
 with t2:
@@ -115,6 +118,8 @@ with t2:
         st.info("No stat-prop leans with a saved pre-game book line yet. Open **Stat props** before kickoff with odds "
                 "refreshed and they'll be graded here.")
     else:
+        blend.update("stat", pd.to_numeric(s["p_over"], errors="coerce"), pd.to_numeric(s["book_p_over"], errors="coerce"),
+                     s["went_over"])
         by = s.groupby("stat").agg(Leans=("won", "size"), Won=("won", "sum"), Avg_edge=("edge", "mean")).reset_index()
         by["Hit rate"] = by["Won"] / by["Leans"]
         ui.metric_cards([("Stat-prop leans", f"{int(s['won'].sum())}-{int(len(s) - s['won'].sum())}",
@@ -124,3 +129,17 @@ with t2:
                  fmt={"Won": "int", "Avg edge": "spct", "Hit rate": "pct1"})
         with st.expander("Every graded lean"):
             ui.table(s.rename(columns=str.title), fmt={"Line": "f1", "Edge": "spct", "Actual": "f0", "Won": "int"})
+
+with st.expander("How much prop edges trust the model vs the book"):
+    fit = blend.load()
+    rows = []
+    for kind, label in (("td", "TD props"), ("stat", "Stat props")):
+        f = fit.get(kind) or {}
+        rows.append({"Props": label, "Weight on model now": blend.weight(kind), "Graded bets": f.get("n", 0),
+                     "Best fit on those": f.get("w"), "Model log loss": f.get("model_ll"),
+                     "Book log loss": f.get("book_ll")})
+    ui.table(pd.DataFrame(rows), fmt={"Weight on model now": "pct", "Graded bets": "int", "Best fit on those": "pct",
+                                      "Model log loss": "f3", "Book log loss": "f3"})
+    st.caption(f"Prop edges use weight × model + (1 − weight) × book. It starts at {blend.DEFAULT['td']:.0%} and moves "
+               f"toward the best fit on your graded pre-kickoff prices as they pile up ({blend.PRIOR_N:.0f} graded bets "
+               "count as much as the starting value). Grade TD props above to update it.")

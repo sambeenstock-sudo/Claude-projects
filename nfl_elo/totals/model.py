@@ -15,7 +15,7 @@ modeled as Normal(total, σ), which gives P(over), P(under) and P(push) at any l
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import pandas as pd
 

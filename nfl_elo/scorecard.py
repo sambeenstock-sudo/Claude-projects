@@ -22,7 +22,6 @@ def game_rows(cfg, season: int, weeks: list[int]) -> pd.DataFrame:
     from .totals import ui as tot_ui
     hist = ui.oddsapi.load_history()
     store = ui.oddsapi.load_store()
-    sched = ui.get_schedule().set_index("game_id")
     rows = []
     for w in weeks:
         wk, _ = ui.week_table(cfg, season, w, use_injuries=True)
@@ -145,5 +144,7 @@ def stat_rows(season: int, weeks: list[int]) -> pd.DataFrame:
             continue
         won = (actual > v["line"]) == (v["lean"] == "Over")
         rows.append({"week": r["week"], "stat": ym.STATS[stat]["label"], "player": r["player"], "line": v["line"],
-                     "lean": v["lean"], "edge": v.get("edge"), "actual": actual, "won": float(won)})
+                     "lean": v["lean"], "edge": v.get("edge"), "actual": actual, "won": float(won),
+                     "p_over": v.get("p_over"), "book_p_over": v.get("book_p_over"),
+                     "went_over": float(actual > v["line"])})
     return pd.DataFrame(rows)

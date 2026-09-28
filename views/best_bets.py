@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from nfl_elo import best_bets as bb
+from nfl_elo import bets as bk
 from nfl_elo import ui
 
 cfg = ui.sidebar_config()
@@ -13,7 +14,9 @@ Every bet the models can price this week, ranked by **expected value** at the be
 moneylines, spreads, totals and team totals (Elo + points models), anytime / first / 2+ TD (TD model) and every
 stat prop (stat model).
 
-- **Model %**: the model's chance the bet wins. **Book %**: the sportsbooks' price with the vig removed.
+- **Model %**: the model's chance the bet wins. For props it is shrunk toward the book (half and half until the
+  Scorecard has graded enough of your saved prices to fit the weight); the raw model % is shown next to it.
+  **Book %**: the sportsbooks' price with the vig removed.
 - **Edge** = model − book. **EV / $100**: average profit per $100 at the listed price. **Kelly**: full-Kelly stake.
 - Only games that haven't kicked off, and only bets with a sportsbook price.
 
@@ -61,6 +64,7 @@ if v.empty:
     st.info("Nothing passes these filters. Loosen them under **Settings**.")
     st.stop()
 
+unit = float(bk.load_bankroll()["unit"] or 10.0)
 tab_cards, tab_table = st.tabs(["Cards", "Table"])
 with tab_cards:
     show = v.head(top_n).reset_index(drop=True)
@@ -71,26 +75,33 @@ with tab_cards:
                 tc = ui.team_color(r["team"]) if isinstance(r["team"], str) else ui.MODEL_COLOR
                 book = f" at {r['book']}" if isinstance(r["book"], str) and r["book"] else ""
                 note = f" · {r['note']}" if isinstance(r["note"], str) and r["note"] else ""
+                raw = (f' <span class="g">(raw {r["raw_p"]:.0%})</span>'
+                       if pd.notna(r.get("raw_p")) and abs(r["raw_p"] - r["model_p"]) >= 0.005 else "")
                 chips = (ui.chip(f"EV +${r['ev']:.2f}", "good") + ui.edge_chip(r["edge"], "edge")
                          + (ui.chip(f"Kelly {r['kelly']:.1%}", "muted") if pd.notna(r["kelly"]) else ""))
                 st.markdown(
                     f'<div class="bb" style="--tc:{tc}"><div class="g">{r["market"]} · {r["game"]}{note}</div>'
                     f'<div class="t">{r["bet"]}</div>'
                     f'<div class="n"><span><b class="v">{r["odds"]:+.0f}</b>{book}</span>'
-                    f'<span>model <b class="m">{r["model_p"]:.0%}</b> vs book {r["book_p"]:.0%}</span></div>'
+                    f'<span>model <b class="m">{r["model_p"]:.0%}</b>{raw} vs book {r["book_p"]:.0%}</span></div>'
                     f'<div class="n">{chips}</div></div>',
                     unsafe_allow_html=True)
-                if st.button("Add to parlay slip", key=f"bb_add_{j}_{r['bet']}", icon=":material/add:",
-                             width="stretch"):
+                b1, b2 = st.columns(2)
+                if b1.button("Parlay slip", key=f"bb_add_{j}_{r['bet']}", icon=":material/add:", width="stretch"):
                     ui.add_to_slip(r["leg"])
                     st.rerun()
+                if b2.button(f"Track ${unit:g}", key=f"bb_bet_{j}_{r['bet']}", icon=":material/receipt_long:",
+                             width="stretch", help="Add as a single bet in the Bet tracker at this price (unit size "
+                                                   "from the tracker's bankroll settings)"):
+                    bk.add_bet({**r["leg"], "stake": float(unit), "odds": r["odds"], "vegas_odds": float(r["odds"])})
+                    st.toast(f"Tracked ${unit:g} on {r['bet']}", icon="🧾")
 
 with tab_table:
-    t = v.drop(columns=["leg", "group", "game_id"]).rename(columns={
+    t = v.drop(columns=["leg", "group", "game_id"]).rename(columns={"raw_p": "Model raw %",
         "market": "Market", "bet": "Bet", "game": "Game", "team": "Team", "model_p": "Model %", "book_p": "Book %",
         "odds": "Price", "book": "Book", "line": "Line", "edge": "Edge", "ev": "EV / $100", "kelly": "Kelly",
         "note": "Note"})
-    ui.table(t, fmt={"Model %": "pct1", "Book %": "pct1", "Price": "odds", "Line": "f1", "Edge": "spct",
+    ui.table(t, fmt={"Model raw %": "pct1", "Model %": "pct1", "Book %": "pct1", "Price": "odds", "Line": "f1", "Edge": "spct",
                      "EV / $100": "smoney", "Kelly": "pct1"},
              shade={"Edge": 0.10, "EV / $100": 25},
              core=["Market", "Bet", "Game", "Price", "Book", "Model %", "Book %", "Edge", "EV / $100"], key="bb_table",

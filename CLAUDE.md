@@ -21,20 +21,30 @@ nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
   snapshots.py      locks each game's model + line at kickoff (data/snapshots.json)
-  ui.py             Streamlit-only helpers: cached loaders, sidebar (init_sidebar slots: week / settings / slip),
-                    week_table(), chart styling, odds_board_html, parlay slip; design system: page_header (title +
-                    Settings/How-it-works popovers), metric_cards, chip/edge_chip/status_chip, table() (Styler formats,
-                    green/red shading, core columns + "All columns" toggle, row selection), game_header_html + game_badges
-                    + confidence, line_moves/line_move_chip, team colors/logos, recent_values (sparklines)
+  ui/               Streamlit-only helpers, re-exported as `ui.<name>` by ui/__init__.py:
+    data.py         cached loaders, data_version (per result) / fit_version (per finished week) / inputs_stamp (odds,
+                    manual prices, overrides, kickoffs: key for page caches), week_table(), injury_notes, week_weather,
+                    line_moves, recent_values (sparklines)
+    design.py       palette, GLOBAL_CSS, page_header (title + Settings/How-it-works popovers), metric_cards, chips,
+                    table() (Styler formats, shading, core columns + "All columns", row selection), odds_board_html,
+                    game_header_html + game_badges + confidence, line_move_chip, team colors/logos, odds_editor
+    sidebar.py      init_sidebar slots (week / settings / slip), sidebar_config, season_week_picker, data_status,
+                    parlay slip + parlay_popover, week_game_legs
+  blend.py          prop edges use w·model + (1−w)·book; w re-fit on graded pre-kickoff prices (scorecard), data/blend_fit.json
+  teasers.py        teaser legs (margin model at the teased number, model- and market-centered) and pricing
+  scheduled.py      scheduled odds refresh + model lock CLI (scripts/refresh_odds.bat, scripts/install_windows_tasks.ps1)
   best_bets.py      every priced bet of the week (games, team totals, TD, stat props) + alerts for new +EV bets
   arbs.py           arbitrage and middles from per-book prices (oddsapi store "books", yardage store rows)
   halves.py         1H / 1Q model: linear in full-game margin/total + empirical residuals; CLI: python -m nfl_elo.halves
-  futures.py        season Monte Carlo (hot Elo updates, strength noise, 7-team playoffs)
+  futures.py        season Monte Carlo (hot Elo updates, strength noise, 7-team playoffs) + picture(): odds if a team
+                    wins / loses its next game and each game's league-wide playoff swing
   scorecard.py      this season's grading (SU / ATS / O/U, log loss, line moved toward model, TD + stat-prop leans)
   team_stats.py     season team stats from the pbp "teamstats" table
   data/
     cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails);
-                    cached_pickle keeps fitted TD/yardage models on disk keyed by data version + code mtime
+                    cached_pickle(name, key, loader, code=(...)) keeps fitted models on disk keyed by the version plus a
+                    hash of only the listed source files; fits key on fit_version (weekly), frames on data_version;
+                    cleanup_obsolete() removes superseded caches (OBSOLETE prefixes)
     nflverse.py     schedules, QB game EPA, snap counts, injury reports; FRANCHISE + STADIUMS maps
     espn.py         ESPN scoreboard/odds/injuries with defensive parsers (two odds formats)
     sgo.py          SportsGameOdds (primary odds source): one /events call per refresh (billed per event, 2,500/month
@@ -97,7 +107,8 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 
 ## Common commands
 
-- Test: `pytest`
+- Test: `pytest` (tests/test_pages.py renders every page with Streamlit AppTest when the local data cache exists;
+  `pytest -m pages` runs just those)
 - Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
 - Totals backtest: `python -m nfl_elo.totals.backtest --seasons 2020-2025` (RMSE ~13.21 vs Vegas 13.08)
 - TD backtest: `python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026` (log loss ~0.435)
@@ -112,11 +123,16 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
   through `FRANCHISE` / `espn.norm_abbr`.
 - New tunables go into `ModelConfig` (and into `ui.TUNABLES` if they should be user-facing).
   Keep them hashable through `ModelConfig.key()`, because the Streamlit model cache is keyed on it.
+- Home field is `EloModel.hfa`, re-estimated from results when `cfg.hfa_rolling` (cfg.hfa is only the 1999 start);
+  anything that needs the current home-field value (e.g. the season sim) should read `model.hfa`.
+- Expensive per-week computations (td_week, totals_week, yards week_projections) are `st.cache_data`-wrapped and keyed
+  on `ui.inputs_stamp(season, week)`; anything new that reads a data/*.json store should be added to INPUT_FILES.
+- Snapshot stores (snapshots.py) are rewritten only when a saved value changes; seasons older than KEEP_SEASONS are pruned.
 - Don't mutate the cached `EloModel` from UI code. `predict_games` deepcopies the model before
   it rolls into a new season.
 - After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
-  0.6265; Vegas is about 0.607).
-- Charts use the reference palette in `ui.py` (blue = model, orange = Vegas) with thin lines and
+  0.6217; Vegas is about 0.607). Choose new defaults on 2008–2019 (the "train" seasons) and only confirm on 2020–25.
+- Charts use the reference palette in `ui/design.py` (blue = model, orange = Vegas) with thin lines and
   hover tooltips. Semantic colors: GOOD_COLOR green = good for the bettor, BAD_COLOR red, WARN_COLOR amber.
 - Pages follow one template: `ui.sidebar_config()`, `ui.season_week_picker()`, `ui.page_header(title, sub, how=...,
   settings=True)` (page options go in the returned popover, not the sidebar), `ui.metric_cards([...])`, then content.

@@ -21,7 +21,7 @@ st.markdown(f"""
 ### 2. Per-game adjustments (never stored in the rating)
 | Factor | Default |
 |---|---|
-| Home-field advantage (0 at neutral sites/international games) | {cfg.hfa:.0f} Elo |
+| Home-field advantage (0 at neutral sites/international games) | {"re-estimated after every game: a running average of what home teams gained beyond the rating gap (half-life " + f"{cfg.hfa_halflife_games:.0f} games, starting at {cfg.hfa:.0f} Elo in 1999). It fell from ≈50 Elo (2 pts) before 2019 to ≈25-35 since 2020" if cfg.hfa_rolling else f"{cfg.hfa:.0f} Elo"} |
 | Travel: away team, per 1,000 miles | {cfg.travel_per_1000mi:.0f} Elo |
 | Coming off a bye (≥ 13 days) | +{cfg.bye_bonus:.0f} Elo |
 | Short week (≤ 5 days) | −{cfg.short_week_penalty:.0f} Elo |
@@ -81,7 +81,9 @@ Defaults were tuned by minimizing log loss on 2008–2019 and checked on 2020–
 |---|---|
 | Elo only (earlier version) | 0.6285 |
 | + play-by-play efficiency | 0.6280 |
-| + fitted injury history | **0.6265** |
+| + fitted injury history | 0.6265 |
+| + rolling home-field advantage (2008–19 unchanged) | 0.6234 |
+| + travel 0, QB value 16 (chosen on 2008–19) | **0.6217** |
 | Vegas closing line | 0.6070 |
 
 Spread cover/push with key numbers: 3-way log loss 0.7739 → 0.7696 vs a plain bell curve.

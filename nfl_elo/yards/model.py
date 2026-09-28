@@ -16,7 +16,6 @@ size of projection), which keeps zero-catch games, blowouts and early exits at t
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 import numpy as np

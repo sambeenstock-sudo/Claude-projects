@@ -100,11 +100,13 @@ def _team_games(schedule: pd.DataFrame) -> pd.DataFrame:
 
 def _ewm_state(df: pd.DataFrame, by: str, cols: list[str], halflife: float) -> pd.DataFrame:
     """EWMA of ``cols`` *including* each row (state after that game) + games counted."""
+    cols = list(dict.fromkeys(cols))  # callers may repeat a column (several stats share one volume)
     df = df.sort_values([by, "order"])
     g = df.groupby(by, sort=False)
     out = df[[by, "order"]].copy()
-    for c in cols:
-        out[c] = g[c].transform(lambda x: x.ewm(halflife=halflife, ignore_na=True).mean())
+    # one grouped (cythonized) EWM instead of a Python call per player: same numbers, ~20× faster
+    e = g[cols].ewm(halflife=halflife, ignore_na=True).mean().reset_index(level=0, drop=True)
+    out[cols] = e.reindex(out.index)[cols].values  # rows with a missing key stay NaN, as with transform
     out["n_games"] = g.cumcount() + 1
     return out
 

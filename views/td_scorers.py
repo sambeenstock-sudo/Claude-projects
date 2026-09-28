@@ -3,7 +3,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from nfl_elo import ui
-from nfl_elo.td import model as tdm
 from nfl_elo.td import service
 from nfl_elo.td import ui as tui
 

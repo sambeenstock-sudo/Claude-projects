@@ -48,10 +48,38 @@ def load(path: Path = SNAPSHOT_PATH) -> dict:
         return {"model": {}, "lines": {}}
 
 
-def save(store: dict, path: Path = SNAPSHOT_PATH) -> None:
+KEEP_SEASONS = 2  # snapshots older than this many seasons are dropped on save (keys start with the game id)
+
+
+def _prune(section: dict, now: datetime) -> dict:
+    first = now.year - KEEP_SEASONS if now.month >= 8 else now.year - KEEP_SEASONS - 1
+    out = {}
+    for k, v in section.items():
+        try:
+            keep = int(str(k)[:4]) >= first
+        except ValueError:
+            keep = True
+        if keep:
+            out[k] = v
+    return out
+
+
+def _put(section: dict, key: str, values: dict, stamp: str) -> bool:
+    """Store ``values`` under ``key`` if they differ from what's saved. Returns True when something changed, so the
+    file is only rewritten when a number actually moved (not on every page view)."""
+    old = section.get(key)
+    if old is not None and {k: v for k, v in old.items() if k != "saved_at"} == values:
+        return False
+    section[key] = {**values, "saved_at": stamp}
+    return True
+
+
+def save(store: dict, path: Path = SNAPSHOT_PATH, now: datetime | None = None) -> None:
+    now = now or datetime.now(ET)
+    store = {k: _prune(v, now) if isinstance(v, dict) else v for k, v in store.items()}
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(store, indent=1, default=str))
+    tmp.write_text(json.dumps(store, separators=(",", ":"), default=str))
     tmp.replace(path)
 
 
@@ -82,9 +110,7 @@ def freeze(games: pd.DataFrame, preds: pd.DataFrame, lines: pd.DataFrame, closin
     for i, gid in preds["game_id"].items():
         mkey = f"{gid}|{settings}"
         if not started.get(gid, True):
-            store["model"][mkey] = {c: _clean(preds.at[i, c]) for c in MODEL_COLS if c in preds}
-            store["model"][mkey]["saved_at"] = stamp
-            changed = True
+            changed |= _put(store["model"], mkey, {c: _clean(preds.at[i, c]) for c in MODEL_COLS if c in preds}, stamp)
             continue
         snap = store["model"].get(mkey)
         if snap:
@@ -97,9 +123,7 @@ def freeze(games: pd.DataFrame, preds: pd.DataFrame, lines: pd.DataFrame, closin
     close = closing.set_index("game_id")
     for i, gid in lines["game_id"].items():
         if not started.get(gid, True):
-            store["lines"][gid] = {c: _clean(lines.at[i, c]) for c in LINE_COLS if c in lines}
-            store["lines"][gid]["saved_at"] = stamp
-            changed = True
+            changed |= _put(store["lines"], gid, {c: _clean(lines.at[i, c]) for c in LINE_COLS if c in lines}, stamp)
             continue
         snap = store["lines"].get(gid)
         src = snap if snap else (close.loc[gid].to_dict() if gid in close.index else {})
@@ -110,7 +134,7 @@ def freeze(games: pd.DataFrame, preds: pd.DataFrame, lines: pd.DataFrame, closin
             lines.at[i, "line_source"] = "nflverse closing line"
 
     if changed:
-        save(store, path)
+        save(store, path, now)
     return preds, lines
 
 
@@ -133,9 +157,7 @@ def lock_table(df: pd.DataFrame, games: pd.DataFrame, key_cols: list[str], value
     keys = df[key_cols].astype(str).agg("|".join, axis=1)
     for i, k in keys.items():
         if not df.at[i, "locked"]:
-            store[k] = {c: _clean(df.at[i, c]) for c in value_cols if c in df}
-            store[k]["saved_at"] = stamp
-            changed = True
+            changed |= _put(store, k, {c: _clean(df.at[i, c]) for c in value_cols if c in df}, stamp)
         elif k in store:
             for c in value_cols:
                 if c in store[k] and c in df:
@@ -143,7 +165,7 @@ def lock_table(df: pd.DataFrame, games: pd.DataFrame, key_cols: list[str], value
                     df.at[i, c] = np.nan if v is None and df[c].dtype.kind == "f" else v
             df.at[i, "locked_at"] = store[k].get("saved_at")
     if changed:
-        save({"model": store, "lines": {}}, path)
+        save({"model": store, "lines": {}}, path, now)
     for c in value_cols:  # restored None values must not turn numeric columns into objects
         if c in df and df[c].dtype == object:
             conv = pd.to_numeric(df[c], errors="coerce")

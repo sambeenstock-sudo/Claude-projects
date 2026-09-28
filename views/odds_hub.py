@@ -1,3 +1,5 @@
+import json
+
 import pandas as pd
 import streamlit as st
 
@@ -59,6 +61,26 @@ st.caption(f"Each refresh updates game lines (full game, 1st half, 1st quarter),
 
 if "oh_sgo" in st.session_state and st.session_state["oh_sgo"][0] != "error":
     st.page_link("views/best_bets.py", label="See what's new on Best bets", icon=":material/star:")
+
+with st.expander("Automatic refreshes (Windows Task Scheduler)", icon=":material/schedule:"):
+    st.markdown("""
+Save opening and closing lines even when the app is closed: run
+`powershell -ExecutionPolicy Bypass -File scripts\\install_windows_tasks.ps1` once in the project folder. It schedules
+full refreshes Tuesday and Friday at 10:00 and closing-line refreshes (`--pregame 100`, only games about to kick off)
+before Thursday, Sunday and Monday games: about 50 of your monthly 2,500 games a week. Each run also saves the
+model's pre-kickoff numbers, so the Scorecard and CLV have them.
+""")
+    try:
+        log = [json.loads(x) for x in (tdo.DATA_DIR / "scheduled_log.jsonl").read_text().splitlines() if x.strip()]
+    except FileNotFoundError:
+        log = []
+    if log:
+        st.dataframe(pd.DataFrame([{"When": r["at"][5:16].replace("T", " "), "Mode": r["mode"], "Week": r["week"],
+                                    "Games": r["games"], "Left this month": r.get("remaining"),
+                                    "Result": r.get("error") or ", ".join(r.get("locked", []))} for r in log[-12:]][::-1]),
+                     hide_index=True, width="stretch")
+    else:
+        st.caption("No scheduled refreshes have run on this computer yet.")
 
 with st.expander("Connection check (free)", icon=":material/stethoscope:", expanded="oh_check" in st.session_state):
     if st.button("Test connections"):

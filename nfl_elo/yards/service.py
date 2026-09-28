@@ -127,7 +127,6 @@ def explain(r: pd.Series, fit, stat: str) -> pd.DataFrame:
     eff_prior = pp.get("eff", fit.league[f"eff_{stat}"])
     share = r[f"{vol}_sh"]
     eff_raw = r.get(f"eff_{stat}")
-    wind = 0.0 if r.get("roof") in ("dome", "closed") else float(ym._wind_excess(pd.Series([r.get("wind")])).iloc[0])
     return pd.DataFrame([
         ("Team volume", f"{r[f'vol_{vol}']:.1f} {vol}", "Team's recent volume, what the opponent faces, game script"),
         ("Player share", f"{share:.1%}" if pd.notna(share) else "–", "Recent share of team volume (weighted, shrunk)"),
@@ -241,9 +240,13 @@ def attach_lines(p: pd.DataFrame, lines: pd.DataFrame, fit, stat: str) -> pd.Dat
     p["p_over"] = np.nan
     if has.any():
         p.loc[has, "p_over"] = ym.prob_over(p.loc[has, "line"].values, mu[has], fit, stat)
-    over = p["p_over"] >= 0.5
+    # Edges use the model shrunk toward the book (see blend.py); the lean is the side where that is above the book.
+    from ..blend import blend
+    p["p_over_used"] = blend(p["p_over"].values, p["book_p_over"].values, "stat")
+    has_book = p["book_p_over"].notna()
+    over = np.where(has_book, p["p_over"] >= p["book_p_over"], p["p_over"] >= 0.5)
     p["lean"] = np.where(p["p_over"].isna(), None, np.where(over, "Over", "Under"))
-    p["lean_p"] = np.where(over, p["p_over"], 1 - p["p_over"])
+    p["lean_p"] = np.where(over, p["p_over_used"], 1 - p["p_over_used"])
     book_side = np.where(over, p["book_p_over"], 1 - p["book_p_over"])
     p["edge"] = p["lean_p"] - book_side
     price = np.where(over, p["best_over"], p["best_under"])

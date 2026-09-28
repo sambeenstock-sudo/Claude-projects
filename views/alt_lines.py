@@ -7,7 +7,7 @@ from nfl_elo import bets as bk
 from nfl_elo import halves as hv
 from nfl_elo import ui
 from nfl_elo.model.margins import default as margin_model
-from nfl_elo.odds import devig, expected_value, normal_cdf, prob_to_american
+from nfl_elo.odds import devig, expected_value, prob_to_american
 from nfl_elo.totals import ui as tot_ui
 from nfl_elo.totals.model import lean_probs, prob_over
 
@@ -41,7 +41,7 @@ def _halves(version):
     def build():
         h = hv.history(ui.get_schedule())
         return hv.fit(h, sorted(h["season"].unique()))
-    return cached_pickle("halves_fit", version, build)
+    return cached_pickle("halves_fit", version, build, code=("halves.py", "td/data.py"))
 
 
 df, _ = ui.week_table(cfg, season, week, use_injuries=True)
@@ -180,7 +180,7 @@ with tab2:
 
 for tab, period in ((tab3, "h1"), (tab4, "q1")):
     with tab:
-        f = _halves(ui.data_version(sched))
+        f = _halves(ui.fit_version(sched))
         name = hv.PERIODS[period]
         full_total = t["total"] if t is not None else np.nan
         m_mar, m_tot = hv.expected(f, period, mu_model, full_total if pd.notna(full_total) else 44.0)

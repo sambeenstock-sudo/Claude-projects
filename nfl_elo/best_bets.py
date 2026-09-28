@@ -11,7 +11,6 @@ from datetime import datetime
 
 import numpy as np
 import pandas as pd
-import streamlit as st
 
 from . import bets, parlay
 from . import ui
@@ -34,12 +33,15 @@ def _fair(odds, other):
     return american_to_prob(odds) or np.nan
 
 
-def _row(market, label, game, gid, team, p, odds, fair, leg, book=None, line=None, extra=""):
+def _row(market, label, game, gid, team, p, odds, fair, leg, book=None, line=None, extra="", raw=None):
     ev = expected_value(p, odds) if p is not None and pd.notna(p) and odds is not None and pd.notna(odds) else np.nan
+    if leg is not None and book:
+        leg = {**leg, "book": book}
     return {"group": GROUPS.get(market, "Stat prop"), "market": market, "bet": label, "game": game, "game_id": gid,
             "team": team, "model_p": p, "book_p": fair, "odds": odds, "book": book, "line": line,
             "edge": (p - fair) if p is not None and pd.notna(p) and pd.notna(fair) else np.nan, "ev": ev,
-            "kelly": kelly_fraction(p, odds) if pd.notna(ev) else np.nan, "note": extra, "leg": leg}
+            "kelly": kelly_fraction(p, odds) if pd.notna(ev) else np.nan, "note": extra, "leg": leg,
+            "raw_p": p if raw is None else raw}
 
 
 def game_bets(cfg, season: int, week: int) -> list[dict]:
@@ -115,23 +117,21 @@ def td_bets(cfg, season: int, week: int) -> list[dict]:
                                         ("2+ TDs", tui.MARKETS["2plus"], "2+ TDs")):
         d = players[~players["locked"] & players[f"best_odds{suf}"].notna()]
         for _, r in d.iterrows():
-            out.append(_row(mkt, f"{r['player']} {label}", r["matchup_str"], r["game_id"], r["team"], r[pcol],
+            out.append(_row(mkt, f"{r['player']} {label}", r["matchup_str"], r["game_id"], r["team"], r[f"p_used{suf}"],
                             r[f"best_odds{suf}"], r[f"book_fair{suf}"], parlay.td_leg(r, mkt), r[f"best_book{suf}"],
-                            extra=r.get("status") if isinstance(r.get("status"), str) else ""))
+                            extra=r.get("status") if isinstance(r.get("status"), str) else "", raw=r[pcol]))
     return out
 
 
 def stat_bets(cfg, season: int, week: int) -> list[dict]:
-    from .td import ui as td_ui
     from .yards import model as ym
     from .yards import service as ys
     from .yards import ui as yui
 
     sched = ui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
-    fit, frames = yui.get_model()
-    p = ys.week_yards(fit, frames, sched, season, week, ui.get_injuries(season)[0], None,
-                      td_ui.game_lines_for_week(cfg, season, week))
+    fit, _ = yui.get_model()
+    p, _ = yui.week_projections(cfg, season, week, True)
     if p.empty:
         return []
     out = []
@@ -151,7 +151,8 @@ def stat_bets(cfg, season: int, week: int) -> list[dict]:
                                   price if pd.notna(price) else None)
             out.append(_row(v["label"], f"{r['player']} {side} {r['line']:g} {v['label'].lower()}", r["matchup_str"],
                             r["game_id"], r["team"], r["lean_p"], price, book_p, leg,
-                            r["over_book"] if side == "Over" else r["under_book"], float(r["line"])))
+                            r["over_book"] if side == "Over" else r["under_book"], float(r["line"]),
+                            raw=r["p_over"] if side == "Over" else 1 - r["p_over"]))
     return out
 
 

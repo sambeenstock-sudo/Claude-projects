@@ -6,6 +6,8 @@ import streamlit as st
 from . import fantasy as ff
 from . import ui as gui
 
+FANTASY_CODE = ("fantasy.py", "yards", "td")
+
 
 @st.cache_resource(show_spinner="Fitting the fantasy model (first run: about a minute)…", max_entries=2)
 def _fit(version: tuple):
@@ -17,11 +19,11 @@ def _fit(version: tuple):
         train = list(range(2017, last + 1))
         ys = ff.history_frame(s, train)
         return ff.fit_fantasy(ys, train)
-    return cached_pickle("fantasy_fit", version, build)
+    return cached_pickle("fantasy_fit", version, build, code=FANTASY_CODE)
 
 
 def get_fit() -> ff.FantasyFit:
-    return _fit(gui.data_version(gui.get_schedule()))
+    return _fit(gui.fit_version(gui.get_schedule()))
 
 
 @st.cache_resource(show_spinner="Backtesting fantasy projections…", max_entries=2)
@@ -35,8 +37,8 @@ def _backtest(version: tuple):
         ys = ff.history_frame(s, train)
         fit = ff.fit_fantasy(ys, train)
         return {"train": train, "test": test, "table": ff.evaluate(ys, fit, test)}
-    return cached_pickle("fantasy_backtest", version, build)
+    return cached_pickle("fantasy_backtest", version, build, code=FANTASY_CODE)
 
 
 def get_backtest() -> dict:
-    return _backtest(gui.data_version(gui.get_schedule()))
+    return _backtest(gui.fit_version(gui.get_schedule()))

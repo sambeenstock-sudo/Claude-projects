@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import dataclasses
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -51,7 +50,17 @@ def totals_settings(container=None) -> TotalsConfig:
     return dataclasses.replace(TotalsConfig(), use_weather=wx)
 
 
+@st.cache_data(ttl=900, max_entries=12, show_spinner="Projecting points for every game…")
+def _totals_week_cached(season, week, elo_key, cfg_key, stamp, _elo_cfg, _cfg):
+    return _totals_week(_elo_cfg, season, week, _cfg)
+
+
 def totals_week(elo_cfg, season: int, week: int, cfg: TotalsConfig):
+    """Cached per (week, settings, inputs_stamp)."""
+    return _totals_week_cached(season, week, elo_cfg.key(), cfg.key(), gui.inputs_stamp(season, week), elo_cfg, cfg)
+
+
+def _totals_week(elo_cfg, season: int, week: int, cfg: TotalsConfig):
     sched = gui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     model = get_totals_model(cfg)

@@ -335,6 +335,10 @@ def _parlay(b: dict, games, kicked, td_lookup, yard_lookup) -> dict:
     # Vegas: the book's parlay price if one was entered and no leg dropped out, else product of leg prices
     vm = decimal(vegas_odds_of(b)) if pd.notna(vegas_odds_of(b)) and all_live else np.prod(
         [decimal(vegas_odds_of(l)) for l in live]) if live and all(pd.notna(vegas_odds_of(l)) for l in live) else np.nan
+    tp = b.get("teaser_prices")
+    if tp and not all_live:  # a pushed teaser leg drops the teaser to the price for the remaining number of teams
+        price = tp.get(str(len(live)))
+        vm = decimal(float(price)) if price is not None else 1.0
     # Model: the correlated joint probability if one was given (SGP builder) and no leg dropped out,
     # otherwise the product of leg probabilities
     mm = (1 / model_prob_of(b)) if pd.notna(model_prob_of(b)) and all_live else (
@@ -460,6 +464,42 @@ def summary(df: pd.DataFrame) -> dict:
         # luck is only meaningful where we know the close
         "luck": float((settled["profit"] - settled["expected_profit_close"]).dropna().sum()),
     }
+
+
+EDGE_BUCKETS = [(-np.inf, 0.0, "Model against (EV < 0)"), (0.0, 0.05, "Model EV 0-5%"), (0.05, 0.10, "Model EV 5-10%"),
+                (0.10, np.inf, "Model EV 10%+")]
+
+
+def model_ev_at_bet(df: pd.DataFrame) -> pd.Series:
+    """Expected return per $1 by the model's own probability at the price you took (model % × Vegas × − 1)."""
+    p = pd.to_numeric(df.get("model_prob"), errors="coerce")
+    return p * pd.to_numeric(df["vegas_mult"], errors="coerce") - 1
+
+
+def edge_bucket(ev: pd.Series) -> pd.Series:
+    out = pd.Series("No model price", index=ev.index)
+    for lo, hi, label in EDGE_BUCKETS:
+        out[(ev >= lo) & (ev < hi)] = label
+    return out
+
+
+def analytics(df: pd.DataFrame, by: pd.Series) -> pd.DataFrame:
+    """Per group: bets, record, amount bet, net and ROI at Vegas odds, average closing-line value, how often the
+    bet beat the close, and the model's average EV when you placed it."""
+    rows = []
+    for name, d in df.groupby(by, sort=False):
+        settled = d[d["result"].isin(["win", "loss", "push", "void"])]
+        staked = settled["stake"].astype(float).sum()
+        net = settled["net_vegas"].fillna(0).sum()
+        clv = d["clv_ev"].dropna() if "clv_ev" in d else pd.Series(dtype=float)
+        mev = model_ev_at_bet(d).dropna()
+        rows.append({"Group": name, "Bets": len(d), "Record": f"{int((settled['result'] == 'win').sum())}-"
+                     f"{int((settled['result'] == 'loss').sum())}-{int((settled['result'] == 'push').sum())}",
+                     "Bet $": float(d["stake"].astype(float).sum()), "Net $": float(net),
+                     "ROI": net / staked if staked else np.nan, "Avg CLV": float(clv.mean()) if len(clv) else np.nan,
+                     "Beat close": float((clv > 0).mean()) if len(clv) else np.nan,
+                     "Model EV at bet": float(mev.mean()) if len(mev) else np.nan})
+    return pd.DataFrame(rows)
 
 
 def make_td_lookup(default_margin: float = 0.12):

@@ -1,4 +1,3 @@
-import math
 import types
 
 import pandas as pd
@@ -50,11 +49,31 @@ def test_prior_weight_decays_with_games():
 
 
 def test_neutral_site_has_no_home_field():
-    cfg = ModelConfig()
+    cfg = ModelConfig(travel_per_1000mi=8.0)
     adj = adjustments.game_adjustments("KC", "BAL", True, 7, 7, cfg)
     assert adj["hfa"] == 0 and adj["travel"] == 0
     adj = adjustments.game_adjustments("KC", "BAL", False, 7, 7, cfg)
     assert adj["hfa"] == cfg.hfa and adj["travel"] > 0
+
+
+def test_rolling_home_field_follows_results():
+    """Home teams that keep winning by more than the ratings say push the home-field value up; neutral games don't."""
+    import pandas as pd
+    from nfl_elo.model.elo import EloModel
+
+    cfg = ModelConfig(hfa=40.0, hfa_halflife_games=20.0)
+    m = EloModel(cfg)
+    rows = []
+    for i in range(40):
+        rows.append({"game_id": f"g{i}", "season": 2020, "week": 1 + i // 16, "game_type": "REG",
+                     "gameday": pd.Timestamp("2020-09-10") + pd.Timedelta(days=i), "home_team": "KC" if i % 2 else "BAL",
+                     "away_team": "BAL" if i % 2 else "KC", "home_score": 30, "away_score": 17, "neutral": False,
+                     "home_rest": 7, "away_rest": 7, "completed": True})
+    m.run(pd.DataFrame(rows))
+    assert m.hfa > 150  # home teams won by 13 every time
+    before = m.hfa
+    m.play(pd.DataFrame([{**rows[0], "game_id": "n", "neutral": True, "home_score": 0, "away_score": 40}]).itertuples().__next__())
+    assert m.hfa == before
 
 
 def test_bye_week_bonus_and_short_week():

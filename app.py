@@ -8,6 +8,15 @@ ui.inject_css()
 ui.use_dash_for_blanks()
 ui.init_sidebar()
 
+
+@st.cache_resource
+def _cleanup_once() -> int:
+    from nfl_elo.data.cache import cleanup_obsolete
+    return cleanup_obsolete()
+
+
+_cleanup_once()
+
 pages = {
     "": [
         st.Page("views/best_bets.py", title="Best bets", icon=":material/star:", default=True),
@@ -27,6 +36,7 @@ pages = {
     ],
     "Betting": [
         st.Page("views/td_sgp.py", title="SGP builder", icon=":material/extension:"),
+        st.Page("views/teasers.py", title="Teasers", icon=":material/unfold_more:"),
         st.Page("views/bet_tracker.py", title="Bet tracker", icon=":material/receipt_long:"),
         st.Page("views/odds_hub.py", title="Sportsbook odds", icon=":material/download:"),
     ],

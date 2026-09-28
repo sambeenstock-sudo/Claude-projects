@@ -55,18 +55,25 @@ def cached_json(name: str, ttl_hours: float, loader: Callable[[], object]) -> ob
     return data
 
 
-def _code_stamp() -> str:
-    """Changes whenever any source file in the package changes (e.g. after a git pull)."""
+def _code_stamp(code: tuple[str, ...] | None = None) -> str:
+    """Changes when a relevant source file changes (e.g. after a git pull). ``code``: files or folders inside the
+    nfl_elo package that the cached object depends on; None = the whole package. Uses file contents, not
+    modification times, so a checkout that only touches timestamps doesn't force a refit."""
     pkg = Path(__file__).resolve().parents[1]
-    return str(max(f.stat().st_mtime_ns for f in pkg.rglob("*.py")))
+    paths = [pkg / c for c in code] if code else [pkg]
+    files = sorted(f for p in paths for f in ([p] if p.suffix == ".py" else p.rglob("*.py")) if f.exists())
+    h = hashlib.sha1()
+    for f in files:
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
 
 
-def cached_pickle(name: str, key: object, loader: Callable[[], object]) -> object:
-    """Keep ``loader()``'s result on disk while ``key`` and the code are unchanged.
+def cached_pickle(name: str, key: object, loader: Callable[[], object], code: tuple[str, ...] | None = None) -> object:
+    """Keep ``loader()``'s result on disk while ``key`` and the relevant code (see _code_stamp) are unchanged.
 
     Used for fitted models, so restarting the app doesn't refit them until new results arrive.
     """
-    tag = hashlib.sha1(repr((key, _code_stamp())).encode()).hexdigest()[:12]
+    tag = hashlib.sha1(repr((key, _code_stamp(code))).encode()).hexdigest()[:12]
     p = _path(f"{name}_{tag}", "pkl")
     if p.exists():
         try:
@@ -78,3 +85,17 @@ def cached_pickle(name: str, key: object, loader: Callable[[], object]) -> objec
         old.unlink(missing_ok=True)
     p.write_bytes(pickle.dumps(obj))
     return obj
+
+
+OBSOLETE = ("pstats_", "pstats2_")  # caches replaced by newer versions (pstats3_ has the extra stat columns)
+
+
+def cleanup_obsolete() -> int:
+    """Delete cache files no current code reads. Returns how many were removed."""
+    n = 0
+    if CACHE_DIR.exists():
+        for f in CACHE_DIR.iterdir():
+            if f.name.startswith(OBSOLETE):
+                f.unlink(missing_ok=True)
+                n += 1
+    return n

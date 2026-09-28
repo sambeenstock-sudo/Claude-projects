@@ -26,8 +26,14 @@ class ModelConfig:
     prior_games: float = 2.0
 
     # --- home field / travel -----------------------------------------------
-    hfa: float = 48.0
-    travel_per_1000mi: float = 8.0     # extra penalty for the travelling team
+    hfa: float = 48.0                  # starting value; with hfa_rolling the model re-estimates it as it goes
+    # Home edges have shrunk (≈2.5 pts in the 2000s, ≈1.5 since 2020). With hfa_rolling the home-field value is
+    # a running average of what home teams actually gained over recent games (margin beyond the rating gap),
+    # using only games already played, so it tracks the era without peeking at the future.
+    hfa_rolling: bool = True
+    hfa_halflife_games: float = 400.0  # ~1.5 seasons of games
+    hfa_cap_mov: float = 24.0          # cap each game's margin so blowouts don't swing it
+    travel_per_1000mi: float = 0.0     # per 1000 mi; 0: no gain on 2008-19 once home field is rolling
 
     # --- rest ---------------------------------------------------------------
     bye_bonus: float = 25.0            # coming off a bye (>= 13 days rest)
@@ -35,7 +41,7 @@ class ModelConfig:
     rest_per_day: float = 2.0          # per day of rest advantage (capped at 3 days)
 
     # --- quarterbacks -------------------------------------------------------
-    qb_scale: float = 12.0             # Elo per QB EPA/game above the team's usual QB
+    qb_scale: float = 16.0             # Elo per QB EPA/game above the team's usual QB (fit on 2008-19)
     qb_ewma_games: float = 20.0        # memory of QB value (games)
     qb_prior_games: float = 6.0        # shrinkage of a QB with few games toward replacement
     team_qb_ewma_games: float = 16.0   # memory of the team's "usual" QB value

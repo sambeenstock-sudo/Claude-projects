@@ -112,30 +112,25 @@ with st.expander("Team-total prices: fetch or enter", icon=":material/download:"
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     td_ui.show_fetch_report("tt_fetch_msg")
     td_ui.sgo_refresh_button(games, "tt_fetch_msg")
-    allm = service.load_team_manual()
-    mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
-    rest = [m for m in allm if m not in mine]
+    mine, rest = ui.split_week(service.load_team_manual(), season, week)
     grouped = {}
     for m in mine:
         g = grouped.setdefault((m["team"], m.get("point"), m.get("book")), {"team": m["team"], "line": m.get("point"),
                                                                              "book": m.get("book")})
         g["over" if m["side"] == "Over" else "under"] = m["price"]
-    ed = st.data_editor(pd.DataFrame(list(grouped.values()), columns=["team", "line", "over", "under", "book"]),
-                        num_rows="dynamic", width="stretch", key=f"tt_manual_{season}_{week}", column_config={
+    ed = ui.odds_editor(pd.DataFrame(list(grouped.values()), columns=["team", "line", "over", "under", "book"]),
+                        key=f"tt_manual_{season}_{week}", save_label="Save team-total prices", column_config={
                             "team": st.column_config.SelectboxColumn("Team", options=sorted(teams["team"]), required=True),
                             "line": st.column_config.NumberColumn("Line", format="%.1f", required=True),
                             "over": st.column_config.NumberColumn("Over odds", format="%+d"),
                             "under": st.column_config.NumberColumn("Under odds", format="%+d"),
                             "book": st.column_config.TextColumn("Book", default="Manual")})
-    if st.button("Save team-total prices"):
+    if ed is not None:
         gid = dict(zip(teams["team"], teams["game_id"]))
-        rows = []
-        for r in ed.dropna(subset=["team", "line"]).to_dict("records"):
-            for side, col in (("Over", "over"), ("Under", "under")):
-                if pd.notna(r.get(col)):
-                    rows.append({"season": season, "week": week, "game_id": gid.get(r["team"]), "team": r["team"],
-                                 "side": side, "price": float(r[col]), "point": float(r["line"]),
-                                 "book": r.get("book") or "Manual"})
+        rows = [{"season": season, "week": week, "game_id": gid.get(r["team"]), "team": r["team"], "side": side,
+                 "price": float(r[col]), "point": float(r["line"]), "book": r.get("book") or "Manual"}
+                for r in ed.dropna(subset=["team", "line"]).to_dict("records")
+                for side, col in (("Over", "over"), ("Under", "under")) if pd.notna(r.get(col))]
         service.save_team_manual(rest + rows)
         st.success(f"Saved {len(rows)} price(s).")
         st.rerun()

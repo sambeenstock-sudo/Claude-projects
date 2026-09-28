@@ -423,28 +423,28 @@ with tab_hist:
 with tab_perf:
     # ------------------------------------------------------------------ breakdowns
     st.subheader("Breakdown")
-    t1, t2 = st.tabs(["By bet type", "By team"])
-
-
-    def _agg(groups):
-        rows = []
-        for name, d in groups:
-            ss = bk.paper_summary(d)
-            rows.append({"": name, "Bets": ss["bets"], "Record": f"{ss['wins']}-{ss['losses']}-{ss['pushes']}",
-                         "Bet $": ss["total_bet"], "Won (Vegas)": ss["won_vegas"], "Net (Vegas)": ss["net_vegas"],
-                         "Won (model)": ss["won_model"], "Net (model)": ss["net_model"]})
-        return pd.DataFrame(rows)
-
-
-    cc = {c: st.column_config.NumberColumn(format="dollar") for c in ("Bet $", "Won (Vegas)", "Net (Vegas)", "Won (model)",
-                                                                     "Net (model)")}
-    with t1:
-        st.dataframe(_agg(view.groupby("Type")), hide_index=True, width="stretch", column_config=cc)
-    with t2:
+    group = st.segmented_control("Group by", ["Bet type", "Model edge when placed", "Book", "Week", "Team"],
+                                 default="Bet type", key="bt_group", label_visibility="collapsed") or "Bet type"
+    if group == "Team":
         ex = view.explode("teams_list")
-        st.dataframe(_agg(ex[ex["teams_list"].notna()].groupby("teams_list")), hide_index=True, width="stretch",
-                     column_config=cc)
-        st.caption("A bet counts for every team involved (both teams for a game total; every leg's team for parlays).")
+        ex = ex[ex["teams_list"].notna()]
+        tbl = bk.analytics(ex, ex["teams_list"])
+        note = "A bet counts for every team involved (both teams for a game total; every leg's team for parlays)."
+    else:
+        key = {"Bet type": view["Type"], "Week": view["season"].astype("Int64").astype(str) + " wk "
+               + view["week"].astype("Int64").astype(str),
+               "Book": view.get("book", pd.Series(index=view.index, dtype=object)).fillna("not recorded"),
+               "Model edge when placed": bk.edge_bucket(bk.model_ev_at_bet(view))}[group]
+        tbl = bk.analytics(view, key)
+        note = {"Model edge when placed": "Model EV = model % × the Vegas payout you took − 1. If the model has real "
+                "skill, ROI and CLV should rise from the 'against' row to the 10%+ row; the rows where you went "
+                "against the model show how your own picks do.",
+                "Book": "Book is recorded for bets added from Best bets (the best price's book)."}.get(group, "")
+    ui.table(tbl.sort_values("Bets", ascending=False) if group != "Model edge when placed" else tbl,
+             fmt={"Bet $": "money", "Net $": "smoney", "ROI": "spct", "Avg CLV": "spct", "Beat close": "pct",
+                  "Model EV at bet": "spct"}, shade={"ROI": 0.2, "Avg CLV": 0.05})
+    if note:
+        st.caption(note)
 
     settled = view[view["result"].isin(["win", "loss", "push", "void"])].copy()
     if len(settled) >= 2:

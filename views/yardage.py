@@ -5,9 +5,7 @@ import streamlit as st
 
 from nfl_elo import ui
 from nfl_elo.snapshots import lock_table
-from nfl_elo.td import data as tdd
 from nfl_elo.td import ui as td_ui
-from nfl_elo.totals import ui as tot_ui
 from nfl_elo.yards import model as ym
 from nfl_elo.yards import service as ys
 from nfl_elo.yards import ui as yui
@@ -33,16 +31,7 @@ fit, frames = yui.get_model()
 games = sched[(sched["season"] == season) & (sched["week"] == week)]
 with pop:
     use_inj = st.toggle("Apply injury report", value=True, key="yd_inj")
-injuries = ui.get_injuries(season)[0] if use_inj else None
-rosters = None
-if season == tdd.current_season():
-    try:
-        rosters = tdd.load_current_rosters(season)
-    except Exception:
-        pass
-lines = td_ui.game_lines_for_week(cfg, season, week)
-fc = tot_ui.get_forecasts(tuple(games["game_id"]), games)
-p = ys.week_yards(fit, frames, sched, season, week, injuries, rosters, lines, fc)
+p, fc = yui.week_projections(cfg, season, week, use_inj)
 
 if p.empty:
     st.warning("No players to project this week.")
@@ -82,25 +71,20 @@ td_ui.odds_notice(games, int(d["line"].notna().sum()),
 with st.expander("Sportsbook lines: fetch or enter", icon=":material/download:", expanded="yd_fetch_msg" in st.session_state):
     td_ui.show_fetch_report("yd_fetch_msg")
     td_ui.sgo_refresh_button(games, "yd_fetch_msg")
-    allm = ys.load_manual()
-    mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
-    rest = [m for m in allm if m not in mine]
+    mine, rest = ui.split_week(ys.load_manual(), season, week)
     opts = (d["player"] + " (" + d["team"] + ")").tolist()
-    ed = st.data_editor(pd.DataFrame(mine, columns=["label", "stat", "line", "over", "under", "book"]), num_rows="dynamic",
-                        width="stretch", key=f"yd_manual_{season}_{week}", column_config={
+    ed = ui.odds_editor(pd.DataFrame(mine, columns=["label", "stat", "line", "over", "under", "book"]),
+                        key=f"yd_manual_{season}_{week}", save_label="Save stat-prop lines", column_config={
                             "label": st.column_config.SelectboxColumn("Player", options=sorted(set(opts)), required=True),
                             "stat": st.column_config.SelectboxColumn("Stat", options=list(ym.STATS), default=stat, required=True),
                             "line": st.column_config.NumberColumn("Line", format="%.1f", required=True),
                             "over": st.column_config.NumberColumn("Over odds", format="%+d"),
                             "under": st.column_config.NumberColumn("Under odds", format="%+d"),
                             "book": st.column_config.TextColumn("Book", default="Manual")})
-    if st.button("Save yardage lines"):
+    if ed is not None:
         lab = dict(zip(opts, d[["player", "game_id"]].to_dict("records")))
-        rows = []
-        for r in ed.dropna(subset=["label", "line"]).to_dict("records"):
-            info = lab.get(r["label"], {})
-            rows.append({**r, "season": season, "week": week, "player": info.get("player", r["label"]),
-                         "game_id": info.get("game_id")})
+        rows = [{**r, "season": season, "week": week, "player": lab.get(r["label"], {}).get("player", r["label"]),
+                 "game_id": lab.get(r["label"], {}).get("game_id")} for r in ed.dropna(subset=["label", "line"]).to_dict("records")]
         ys.save_manual(rest + rows)
         st.success(f"Saved {len(rows)} line(s).")
         st.rerun()

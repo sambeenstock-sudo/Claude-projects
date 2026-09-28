@@ -8,11 +8,8 @@ from nfl_elo import fantasy_ui
 from nfl_elo import ui
 from nfl_elo.data import espn_fantasy
 from nfl_elo.model.injuries import norm_name
-from nfl_elo.td import data as tdd
 from nfl_elo.td import ui as tui
 from nfl_elo.td.odds import link_names
-from nfl_elo.totals import ui as tot_ui
-from nfl_elo.yards import service as ys
 from nfl_elo.yards import ui as yui
 
 cfg = ui.sidebar_config()
@@ -34,15 +31,7 @@ TD, 1/reception, −2/fumble lost, 2/two-point conversion.
 fit = fantasy_ui.get_fit()
 yfit, yframes = yui.get_model()
 games = sched[(sched["season"] == season) & (sched["week"] == week)]
-rosters = None
-if season == tdd.current_season():
-    try:
-        rosters = tdd.load_current_rosters(season)
-    except Exception:
-        rosters = None
-lines = tui.game_lines_for_week(cfg, season, week)
-fc = tot_ui.get_forecasts(tuple(games["game_id"]), games)
-yd = ys.week_yards(yfit, yframes, sched, season, week, ui.get_injuries(season)[0], rosters, lines, fc)
+yd, fc = yui.week_projections(cfg, season, week, True)
 players, _, _ = tui.td_week(season, week, cfg, {"use_injuries": True, "questionable": 0.85, "doubtful": 0.25,
                                                  "margin": 0.12})
 if yd.empty or players.empty:

@@ -11,8 +11,10 @@ The model accounts for:
   margin-of-victory multiplier. The rating actually used is `w·prior + (1−w)·form`, where
   `w = prior_games / (prior_games + games played)`. Early predictions lean on last season; later
   ones lean on this season.
-- **Home-field advantage**: set to zero at neutral and international sites, plus a travel-distance
-  penalty for the away team.
+- **Home-field advantage**: re-estimated after every game as a running average of what home teams actually
+  gained beyond the rating gap (half-life ~400 games), so it follows the era: about 2 points before 2019, about
+  1-1.5 since 2020. Zero at neutral and international sites. (A travel-distance penalty is still available under
+  Model settings but defaults to 0: it added nothing on 2008-19 once home field was estimated this way.)
 - **Bye weeks and rest**: a bonus coming off a bye, a penalty on a short week, and a capped
   per-day rest edge.
 - **Quarterbacks**: each QB is valued from his EPA per game. A backup or new starter shifts the
@@ -65,11 +67,11 @@ The app opens on **Best bets**. Pages are grouped in the sidebar:
 | | **Model vs Vegas** | Dumbbell chart, then cards or a table: edge, EV, Kelly, line move (open → now), best moneyline at any book |
 | | **Over / under** | Game and team totals vs Vegas, weather, calibrated leans |
 | | **Alt lines & halves** | Model and market-implied fair prices for every alternate spread/total; 1st-half and 1st-quarter lines |
-| | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, win-total calculator |
+| | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, playoff picture (odds if win / lose this week, biggest games), win-total calculator |
 | Players | **TD scorers**, **Top TD bets** | Anytime / first / 2+ TD model vs book prices, with a last-6-games touches sparkline |
 | | **Stat props** | Yards, receptions, rush/pass attempts, completions, passing TDs, INTs, rush+rec yards, longest reception/rush |
 | | **Fantasy (PPR)** | Projections vs ESPN with matchup grades, start/sit comparisons and rest-of-season rankings |
-| Betting | **SGP builder**, **Bet tracker**, **Sportsbook odds** | Same-game parlays; fake-money tracker with tabs, bankroll and Kelly stake suggestions; odds refresh, API budget, arbitrage & middles finder |
+| Betting | **SGP builder**, **Teasers**, **Bet tracker**, **Sportsbook odds** | Same-game parlays; teasers priced with key numbers; fake-money tracker with tabs, bankroll, Kelly stake suggestions and ROI / CLV by bet type, model edge, book and week; odds refresh, scheduled-refresh log, API budget, arbitrage & middles finder |
 | Model & research | **Model scorecard** | This season's record: straight up, ATS, O/U, log loss vs Vegas, how often lines moved toward the model, TD and stat-prop grading |
 | | **Power ratings**, **Team stats** | Elo ratings and history; EPA/play, success rate, pace, 3rd down, red zone, ATS and O/U records |
 | | **Injuries** | Impact summary (Elo cost and who picks up the slack), full list and manual overrides |
@@ -235,6 +237,28 @@ by the player's yards per touch, N = expected catches or carries). Holdout 2024�
 | Longest reception | 16.3 | 16.7 | 50.4% | 2.9% / 10.0% |
 | Longest rush | 13.0 | 13.0 | 49.0% | 6.9% / 9.9% |
 
+## Prop edges shrunk toward the book
+
+A model that disagrees with the book by 20–30 points on a prop is almost always missing news the market has. TD and
+stat-prop edges and EV therefore use `w × model + (1 − w) × book` (the raw model % is still shown). `w` starts at
+50% and is re-fit on the app's own graded pre-kickoff prices whenever the Model scorecard grades them (shrunk
+toward 50% until a few hundred bets are graded).
+
+## Teasers
+
+6 / 6.5 / 7-point teasers on spreads and totals, each leg priced at its teased number with the key-number margin
+model (model-centered and market-centered), with break-even per leg at your book's prices and Wong legs (favorites
+−7.5 to −8.5, dogs +1.5 to +2.5) marked. Teasers go into the Bet tracker and are graded leg by leg; a pushed leg
+drops to the price for one fewer team.
+
+## Scheduled odds refresh
+
+`python -m nfl_elo.scheduled` refreshes every market for the betting week and saves the model's pre-kickoff
+numbers; `--pregame 100` does only games kicking off in the next 100 minutes (closing lines); `--dry-run` spends
+nothing. On Windows, `powershell -ExecutionPolicy Bypass -File scripts\install_windows_tasks.ps1` schedules the
+suggested runs (Tuesday and Friday full refreshes, pre-game refreshes before Thursday, Sunday and Monday games:
+about 50 of the 2,500 monthly SportsGameOdds games a week). Runs are listed on the Sportsbook odds page.
+
 ## 1st half / 1st quarter and alternate lines
 
 Quarter scores from play-by-play since 2016, fitted against the closing full-game line: 1H margin = 0.52 + 0.54 ×
@@ -249,6 +273,8 @@ distribution on the main Vegas line with the vig removed.
 The rest of the regular season is simulated 10,000 times (about half a second): Elo game probabilities, a random
 per-season strength offset per team (σ 35 Elo, adjustable) and in-season rating updates after every simulated game.
 Four division winners and three wild cards per conference; the 1 seed has a bye and the better seed hosts.
+The **Playoff picture** view conditions the same simulations on this week's results: each team's playoff and division
+odds if it wins vs loses, and which games swing the whole league's playoff odds the most.
 
 ## 🎯 TD scorers (anytime touchdown props)
 
@@ -310,7 +336,9 @@ automatically.
 ## Command line
 
 ```bash
-pytest                                              # unit tests
+pytest                                              # unit tests + every page (page tests need the local data cache)
+pytest -m pages                                     # just the page-render tests
+python -m nfl_elo.scheduled --dry-run               # scheduled odds refresh (see above)
 python -m nfl_elo.model.backtest --seasons 2015-2025   # season-by-season backtest vs Vegas
 python -m nfl_elo.yards.backtest                        # every stat prop, holdout calibration
 python -m nfl_elo.halves                                # 1st half / 1st quarter holdout
@@ -323,11 +351,13 @@ never saw:
 
 | 2020–2025 | Model | Vegas close |
 |---|---|---|
-| Log loss | 0.6265 | 0.607 |
-| Brier | 0.219 | 0.210 |
-| Straight-up accuracy | 63.3% | 66.7% |
+| Log loss | 0.6217 | 0.607 |
+| Brier | 0.217 | 0.210 |
+| Straight-up accuracy | 65.3% | 66.7% |
 
-Log loss went from 0.6285 (Elo only) to 0.6280 with efficiency and 0.6265 with fitted injury history. Weather was
+Log loss went from 0.6285 (Elo only) to 0.6280 with efficiency, 0.6265 with fitted injury history, 0.6234 with the
+rolling home-field advantage (2008–19 unchanged at 0.6192, so it isn't overfitting the recent seasons), and 0.6217
+with travel at 0 and QB value 16 Elo per EPA/game (both chosen on 2008–19, where they tie or help). Weather was
 tested as a pull toward 50/50 on the win probability and made the holdout worse, so it's used only for totals and props.
 Spread cover/push with key numbers: 3-way log loss 0.7739 → 0.7696 vs a plain bell curve.
 
@@ -343,7 +373,11 @@ app.py                  Streamlit entrypoint (st.navigation, global CSS, sidebar
 views/                  one file per page; views/explain/ holds the explainer sections
 nfl_elo/config.py       ModelConfig: every tunable constant
 nfl_elo/odds.py         odds / probability / EV math
-nfl_elo/ui.py           cached loaders, sidebar, design system (page_header, metric_cards, chips, table), badges
+nfl_elo/ui/             data.py (cached loaders, week tables), design.py (page_header, metric_cards, chips, table,
+                        badges, odds_editor), sidebar.py (week picker, settings, parlay slip); re-exported as ui.*
+nfl_elo/blend.py        prop probabilities shrunk toward the book, weight re-fit on graded bets
+nfl_elo/teasers.py      teaser legs and pricing
+nfl_elo/scheduled.py    scheduled odds refresh CLI (+ scripts/ for Windows Task Scheduler)
 nfl_elo/best_bets.py    every priced bet of the week + new-bet alerts
 nfl_elo/arbs.py         arbitrage and middles across books
 nfl_elo/halves.py       1st-half / 1st-quarter model

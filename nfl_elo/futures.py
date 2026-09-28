@@ -30,7 +30,7 @@ CONF_OF = {t: d[:3] for t, d in DIV_OF.items()}
 
 
 def simulate(model, sched: pd.DataFrame, season: int, n: int = 10000, strength_sd: float = 35.0, k: float = 20.0,
-             hfa: float = 48.0, seed: int = 7) -> dict:
+             hfa: float = 48.0, seed: int = 7, focus_week: int | None = None) -> dict:
     """Returns {'teams': per-team summary DataFrame, 'wins': (n × 32) simulated win totals, 'teams_order': TEAMS}."""
     from .model.predict import predict_games
 
@@ -54,6 +54,10 @@ def simulate(model, sched: pd.DataFrame, season: int, n: int = 10000, strength_s
     shock = rng.normal(0, strength_sd, (n, 32))
     delta = np.zeros((n, 32))
 
+    next_week = int(todo["week"].min()) if len(todo) else None
+    focus_week = focus_week or next_week  # the week whose games the playoff picture looks at
+    watch = {next_week, focus_week}
+    watched: dict[str, tuple] = {}  # next week's games: game_id -> (home idx, away idx, home_win per sim, p)
     if len(todo):
         pg = predict_games(model, todo)
         for g, (_, r) in zip(todo.itertuples(), pg.iterrows()):
@@ -63,6 +67,8 @@ def simulate(model, sched: pd.DataFrame, season: int, n: int = 10000, strength_s
             diff = r["elo_diff"] + shock[:, h] - shock[:, a] + delta[:, h] - delta[:, a]
             p = 1 / (1 + 10 ** (-diff / 400))
             home_win = rng.random(n) < p
+            if g.week in watch:
+                watched[g.game_id] = (h, a, home_win, float(np.mean(p)))
             res = home_win.astype(float)
             wins[:, h] += res
             wins[:, a] += 1 - res
@@ -105,7 +111,38 @@ def simulate(model, sched: pd.DataFrame, season: int, n: int = 10000, strength_s
         "playoffs": (seeds > 0).mean(0), "win_div": div_win.mean(0),
         "seed1": (seeds == 1).mean(0), "conf": conf_champ.mean(0), "sb": sb_win.mean(0),
     })
-    return {"teams": out, "wins": wins, "order": TEAMS, "lines": lines, "n": n}
+    return {"teams": out, "wins": wins, "order": TEAMS, "lines": lines, "n": n,
+            **picture(watched, seeds, div_win, sched, focus_week, todo)}
+
+
+def picture(watched: dict, seeds: np.ndarray, div_win: np.ndarray, sched: pd.DataFrame, week, todo) -> dict:
+    """Playoff odds if each team wins / loses its next game, and how much each of next week's games moves
+    everyone's playoff chances (sum over all 32 teams of |P(playoffs | home wins) − P(playoffs | away wins)|)."""
+    made = seeds > 0
+    team_rows, game_rows = [], []
+    week_of = dict(zip(todo["game_id"], todo["week"]))
+    seen_team = set()
+    for gid, (h, a, hw, p) in watched.items():  # in schedule order, so each team's first game comes first
+        if hw.all() or (~hw).all():
+            continue
+        po_h, po_a = made[hw].mean(0), made[~hw].mean(0)
+        swing = np.abs(po_h - po_a)
+        others = [(TEAMS[i], float(po_h[i] - po_a[i])) for i in np.argsort(-swing) if i not in (h, a)][:3]
+        if week_of.get(gid) == week:
+            game_rows.append({"game_id": gid, "game": f"{TEAMS[a]} @ {TEAMS[h]}", "home_win_p": p,
+                              "leverage": float(swing.sum()), "home_swing": float(po_h[h] - po_a[h]),
+                              "away_swing": float(po_a[a] - po_h[a]),
+                              "also_moves": ", ".join(f"{t} {d:+.0%}" for t, d in others if abs(d) >= 0.005)})
+        for i, win_mask, p_win, opp in ((h, hw, p, a), (a, ~hw, 1 - p, h)):
+            if i in seen_team:  # only each team's next game
+                continue
+            seen_team.add(i)
+            po_w, po_l = float(made[win_mask, i].mean()), float(made[~win_mask, i].mean())
+            team_rows.append({"team": TEAMS[i], "opp": TEAMS[opp], "home": i == h, "p_win": p_win,
+                              "po_now": float(made[:, i].mean()), "po_win": po_w, "po_loss": po_l,
+                              "leverage": po_w - po_l, "div_win": float(div_win[win_mask, i].mean()),
+                              "div_loss": float(div_win[~win_mask, i].mean())})
+    return {"picture_week": week, "picture_teams": pd.DataFrame(team_rows), "picture_games": pd.DataFrame(game_rows)}
 
 
 def _game(sa, sb, home_a, hfa, rng):

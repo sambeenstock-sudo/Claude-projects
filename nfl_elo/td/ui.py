@@ -23,27 +23,41 @@ TD_SNAPSHOTS = tdo.DATA_DIR / "td_snapshots.json"
 
 @st.cache_resource(show_spinner="Fitting the TD model on every game since 2017 (first run downloads play-by-play, ~1 min)…",
                    max_entries=2)
-def _fit(version: tuple):
+def _fit(fit_ver: tuple):
+    """Coefficients: refit once per finished week."""
     from ..data.cache import cached_pickle
-    return cached_pickle("td_fit", version, lambda: service.fit_production(gui.get_schedule()))
+    return cached_pickle("td_fit", fit_ver, lambda: service.fit_production(gui.get_schedule())[0], code=("td",))
+
+
+@st.cache_resource(show_spinner="Updating recent usage for every player…", max_entries=2)
+def _frames(version: tuple):
+    """Per-game usage states: rebuilt whenever a result lands (a second or two)."""
+    from ..data.cache import cached_pickle
+    return cached_pickle("td_frames", version, lambda: tdm.build_frames(gui.get_schedule(), tdm.TDConfig()),
+                         code=("td",))
 
 
 def get_td_model():
-    return _fit(gui.data_version(gui.get_schedule()))
+    s = gui.get_schedule()
+    return _fit(gui.fit_version(s)), _frames(gui.data_version(s))
 
 
 @st.cache_resource(show_spinner="Running the out-of-sample TD backtest…", max_entries=2)
-def _backtest(version: tuple):
-    sched = gui.get_schedule()
-    last = int(sched.loc[sched["completed"], "season"].max())
-    train, test = list(range(2017, last - 2)), list(range(last - 2, last + 1))
-    fit, m, t, extra = tdb.run(sched, train, test, extras=True)
-    return {"fit": fit, "metrics": m, "test": t, "train": train, "test_seasons": test,
-            "calibration": tdb.calibration(t), "by_position": tdb.by_position(t), "extra": extra}
+def _backtest(fit_ver: tuple):
+    from ..data.cache import cached_pickle
+
+    def build():
+        sched = gui.get_schedule()
+        last = int(sched.loc[sched["completed"], "season"].max())
+        train, test = list(range(2017, last - 2)), list(range(last - 2, last + 1))
+        fit, m, t, extra = tdb.run(sched, train, test, extras=True)
+        return {"fit": fit, "metrics": m, "test": t, "train": train, "test_seasons": test,
+                "calibration": tdb.calibration(t), "by_position": tdb.by_position(t), "extra": extra}
+    return cached_pickle("td_backtest", fit_ver, build, code=("td",))
 
 
 def get_td_backtest():
-    return _backtest(gui.data_version(gui.get_schedule()))
+    return _backtest(gui.fit_version(gui.get_schedule()))
 
 
 def td_settings(container=None) -> dict:
@@ -95,14 +109,19 @@ def game_lines_for_week(elo_cfg, season, week) -> pd.DataFrame:
 # market -> (model probability column, model fair-odds column, column suffix)
 MARKETS = {"anytime": ("p_td", "fair_odds", ""), "first": ("p_first_td", "fair_odds_first", "_first"),
            "2plus": ("p_2plus", "fair_odds_2plus", "_2plus")}
-ODDS_COLS = ["book_fair", "best_odds", "best_book", "n_books", "method", "edge", "ev_per_100", "kelly"]
+ODDS_COLS = ["book_fair", "best_odds", "best_book", "n_books", "method", "p_used", "edge", "ev_per_100", "kelly"]
 
 
 def _attach_market(df: pd.DataFrame, cons: pd.DataFrame, pcol: str, suffix: str) -> pd.DataFrame:
     m = tdo.match_players(cons, df[["game_id", "player"]])
     for c in ("book_fair", "best_odds", "best_book", "n_books", "method"):
         df[c + suffix] = m[c].values
-    p, o = df[pcol], df["best_odds" + suffix]
+    from ..blend import blend
+    # edges and EV use the model shrunk toward the book (see blend.py); the model's own % is shown as is
+    p = pd.Series(blend(df[pcol].values, pd.to_numeric(df["book_fair" + suffix], errors="coerce").values, "td"),
+                  index=df.index)
+    o = df["best_odds" + suffix]
+    df["p_used" + suffix] = p
     df["edge" + suffix] = p - df["book_fair" + suffix]
     df["ev_per_100" + suffix] = [expected_value(a, b) if pd.notna(b) else np.nan for a, b in zip(p, o)]
     df["kelly" + suffix] = [kelly_fraction(a, b) if pd.notna(b) else np.nan for a, b in zip(p, o)]
@@ -125,7 +144,18 @@ def market_view(df: pd.DataFrame, market: str) -> pd.DataFrame:
     return out
 
 
+@st.cache_data(ttl=900, max_entries=12, show_spinner="Pricing every TD scorer…")
+def _td_week_cached(season, week, cfg_key, s_key, stamp, _elo_cfg, _s):
+    return _td_week(season, week, _elo_cfg, _s)
+
+
 def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Cached per (week, settings, inputs_stamp): row clicks and filters don't recompute the whole board."""
+    return _td_week_cached(season, week, elo_cfg.key(), tuple(sorted(s.items())), gui.inputs_stamp(season, week),
+                           elo_cfg, s)
+
+
+def _td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     fit, frames = get_td_model()
     sched = gui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
@@ -247,36 +277,34 @@ def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame)
     """Fetch button and manual odds editor."""
     sched = gui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
-    with st.expander("📥 Sportsbook odds: fetch or enter", expanded="td_fetch_msg" in st.session_state):
+    with st.expander("Sportsbook odds: fetch or enter", icon=":material/download:",
+                     expanded="td_fetch_msg" in st.session_state):
         show_fetch_report("td_fetch_msg")
         sgo_refresh_button(games, "td_fetch_msg")
         st.divider()
-        st.markdown("**Manual odds**: type the prices from your sportsbook (American odds). "
-                    "'No' odds are optional; when present the vig is removed exactly.")
         opts = (players["player"] + " (" + players["team"] + ")").tolist() + (dst["team"] + " D/ST").tolist()
         gid_of = dict(zip(players["player"] + " (" + players["team"] + ")", players["game_id"]))
         gid_of.update(dict(zip(dst["team"] + " D/ST", dst["game_id"])))
         name_of = dict(zip(players["player"] + " (" + players["team"] + ")", players["player"]))
         name_of.update({f"{t} D/ST": f"{t} D/ST" for t in dst["team"]})
-        allm = tdo.load_manual()
-        mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
-        rest = [m for m in allm if m not in mine]
+        mine, rest = gui.split_week(tdo.load_manual(), season, week)
         df = pd.DataFrame(mine, columns=["label", "market", "book", "yes_odds", "no_odds"])
         df["market"] = df["market"].fillna("anytime")
-        ed = st.data_editor(df, num_rows="dynamic", width="stretch", key=f"td_manual_{season}_{week}",
-                            column_config={
-                                "label": st.column_config.SelectboxColumn("Player / D/ST", options=sorted(opts), required=True),
-                                "market": st.column_config.SelectboxColumn("Market", options=list(tdo.MARKET_LABELS),
-                                                                           default="anytime", required=True),
-                                "book": st.column_config.TextColumn("Book", default="Manual"),
-                                "yes_odds": st.column_config.NumberColumn("Yes odds", format="%+d", required=True),
-                                "no_odds": st.column_config.NumberColumn("No odds (optional)", format="%+d"),
-                            })
-        if st.button("Save manual odds"):
-            rows = []
-            for r in ed.dropna(subset=["label", "yes_odds"]).to_dict("records"):
-                rows.append({**r, "season": season, "week": week, "game_id": gid_of.get(r["label"]),
-                             "player": name_of.get(r["label"], r["label"])})
+        ed = gui.odds_editor(df, key=f"td_manual_{season}_{week}", save_label="Save manual odds",
+                             intro="**Manual odds**: type the prices from your sportsbook (American odds). "
+                                   "'No' odds are optional; when present the vig is removed exactly.",
+                             column_config={
+            "label": st.column_config.SelectboxColumn("Player / D/ST", options=sorted(opts), required=True),
+            "market": st.column_config.SelectboxColumn("Market", options=list(tdo.MARKET_LABELS), default="anytime",
+                                                       required=True),
+            "book": st.column_config.TextColumn("Book", default="Manual"),
+            "yes_odds": st.column_config.NumberColumn("Yes odds", format="%+d", required=True),
+            "no_odds": st.column_config.NumberColumn("No odds (optional)", format="%+d"),
+        })
+        if ed is not None:
+            rows = [{**r, "season": season, "week": week, "game_id": gid_of.get(r["label"]),
+                     "player": name_of.get(r["label"], r["label"])}
+                    for r in ed.dropna(subset=["label", "yes_odds"]).to_dict("records")]
             tdo.save_manual(rest + rows)
             st.success(f"Saved {len(rows)} price(s).")
             st.rerun()

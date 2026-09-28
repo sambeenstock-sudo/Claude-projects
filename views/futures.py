@@ -34,11 +34,12 @@ if season not in set(sched.loc[sched["game_type"] == "REG", "season"]):
 
 
 @st.cache_data(show_spinner="Simulating the rest of the season…", max_entries=6)
-def _sim(season, n, sd, version, cfg_key, _cfg):
-    return fu.simulate(ui.get_model(_cfg), ui.get_schedule(), season, n=n, strength_sd=sd, k=_cfg.k, hfa=_cfg.hfa)
+def _sim(season, n, sd, version, cfg_key, focus, _cfg):
+    return fu.simulate(ui.get_model(_cfg), ui.get_schedule(), season, n=n, strength_sd=sd, k=_cfg.k,
+                       hfa=ui.get_model(_cfg).hfa, focus_week=focus)
 
 
-res = _sim(season, n, sd, ui.data_version(sched), cfg.key(), cfg)
+res = _sim(season, n, sd, ui.data_version(sched), cfg.key(), ui.betting_week(sched, season), cfg)
 t = res["teams"].sort_values("sb", ascending=False).reset_index(drop=True)
 left = int(t["left"].max())
 if left == 0:
@@ -52,7 +53,7 @@ ui.metric_cards([
     ("Games left", f"up to {left} per team", f"{res['n']:,} simulated seasons"),
 ])
 
-view = st.segmented_control("View", ["Odds", "By division"], default="Odds", key="fu_view",
+view = st.segmented_control("View", ["Odds", "By division", "Playoff picture"], default="Odds", key="fu_view",
                             label_visibility="collapsed") or "Odds"
 cols = {"team": "Team", "record": "Record", "mean_wins": "Proj. wins", "p10_wins": "Wins 10%", "p90_wins": "Wins 90%",
         "playoffs": "Playoffs", "win_div": "Win division", "seed1": "#1 seed", "conf": "Win conference", "sb": "Win Super Bowl"}
@@ -68,6 +69,35 @@ if view == "Odds":
     ui.table(tbl[list(cols.values()) + ["Playoffs fair odds", "SB fair odds"]], fmt=fmt,
              core=["Team", "Record", "Proj. wins", "Playoffs", "Win division", "#1 seed", "Win Super Bowl", "SB fair odds"],
              key="fu_tbl", height=36 * 33 + 10, column_config=pcfg)
+elif view == "Playoff picture":
+    pt, pg = res["picture_teams"], res["picture_games"]
+    if pt.empty:
+        st.info("No games left to simulate.")
+    else:
+        st.markdown(f"#### Week {res['picture_week']}: what each result does to the playoff race")
+        c1, c2 = st.columns([1, 1])
+        with c1:
+            st.markdown("**Biggest games** (total change in all 32 teams' playoff chances)")
+            g = pg.sort_values("leverage", ascending=False)
+            ui.table(pd.DataFrame({"Game": g["game"], "Swing": g["leverage"], "Home win %": g["home_win_p"],
+                                   "Also moves": g["also_moves"]}),
+                     fmt={"Swing": "pct", "Home win %": "pct"}, height=36 * len(g) + 40,
+                     column_config={"Swing": st.column_config.ProgressColumn(
+                         "Swing", format="percent", min_value=0, max_value=float(max(g["leverage"].max(), 0.01)),
+                         help="Sum over every team of |P(playoffs if home wins) − P(playoffs if away wins)|")})
+        with c2:
+            st.markdown("**Each team's next game**")
+            tt = pt.sort_values("leverage", ascending=False)
+            ui.table(pd.DataFrame({"Team": tt["team"], "vs": [("vs " if h else "@ ") + o for h, o in zip(tt["home"], tt["opp"])],
+                                   "Win %": tt["p_win"], "Playoffs now": tt["po_now"], "If win": tt["po_win"],
+                                   "If loss": tt["po_loss"], "At stake": tt["leverage"],
+                                   "Division if win": tt["div_win"], "Division if loss": tt["div_loss"]}),
+                     fmt={"Win %": "pct", "Playoffs now": "pct", "If win": "pct", "If loss": "pct", "At stake": "pct",
+                          "Division if win": "pct", "Division if loss": "pct"},
+                     shade={"At stake": 0.4}, core=["Team", "vs", "Win %", "Playoffs now", "If win", "If loss", "At stake"],
+                     key="fu_pic", height=36 * len(tt) + 40)
+        st.caption("From the same simulated seasons: playoff chances in the seasons where the team won that game vs "
+                   "lost it. Early in the season every game moves a team by 15-25 points.")
 else:
     for conf in ("AFC", "NFC"):
         st.markdown(f"#### {conf}")

@@ -108,6 +108,7 @@ class EloModel:
             self.qb_epa = {(int(r.season), int(r.week), r.player_id): float(r.epa)
                            for r in qb_games.itertuples()}
         self.qb = QBTracker(cfg, repl)
+        self.hfa = float(cfg.hfa)  # current home-field value (re-estimated from results when cfg.hfa_rolling)
 
     # --- season handling ----------------------------------------------------
     def _team(self, abbr: str) -> TeamState:
@@ -144,6 +145,8 @@ class EloModel:
         home, away = g.home_team, g.away_team
         th, ta = self._team(home), self._team(away)
         adj = game_adjustments(home, away, bool(g.neutral), g.home_rest, g.away_rest, self.cfg)
+        if self.cfg.hfa_rolling and not bool(g.neutral):
+            adj["hfa"] = self.hfa
         adj["qb"] = self.qb_adjustment(home, getattr(g, "home_qb_id", None)) - \
             self.qb_adjustment(away, getattr(g, "away_qb_id", None))
         if self.eff and (self.cfg.eff_pass_w or self.cfg.eff_rush_w):
@@ -187,6 +190,12 @@ class EloModel:
         if self.cfg.use_mov:
             mult = mov_multiplier(mov, pre["elo_diff"] if mov > 0 else -pre["elo_diff"])
         shift = self.cfg.k * mult * (s - pre["p_home"])
+
+        if self.cfg.hfa_rolling and not bool(g.neutral):
+            # what the home team gained beyond the rest of the rating gap, in Elo (25 per point)
+            cap = self.cfg.hfa_cap_mov
+            seen = 25.0 * max(-cap, min(cap, mov)) - (pre["elo_diff"] - pre["adj_hfa"])
+            self.hfa += (seen - self.hfa) * (1 - 0.5 ** (1 / self.cfg.hfa_halflife_games))
 
         th, ta = self._team(g.home_team), self._team(g.away_team)
         th.form += shift
