@@ -87,8 +87,22 @@ Do this for each of the three slicers:
    joined "segmented" look in the mock-up (use **4** if you prefer separate pills).
 3. **Callout values**: font **Segoe UI 10**. Turn **Label** (second line of text) **Off**.
 4. **Shape** (or **Button → Shape**): **Rounded rectangle**, corner radius **6**.
-5. **Button** styling – use the **Apply settings to** / **State** dropdown at the top of the
-   section and set each state:
+5. **Button** styling per state. A button slicer can look different when a button is idle,
+   hovered, pressed and selected. Some sections of the Format pane have a **State** dropdown at
+   the top (under **Apply settings to**); the colours you set below it apply only to the state
+   it shows.
+   1. Click the button slicer on the page, then the paintbrush (**Format visual**) → **Visual**.
+   2. Expand **Button** (in some versions it's called **Style**). At the top, find
+      **Apply settings to → State** (it starts on **Default**).
+   3. With **Default** chosen: expand **Fill** → click the colour swatch → **More colors** →
+      type the hex code (e.g. `FFFFFF`) in the **Hex** box → Enter. Then expand **Border** and
+      set its colour and width the same way.
+   4. Change the dropdown to **Hover** and repeat, then **Press**, then **Selected**, using the
+      table below.
+   5. Text colour is set separately: expand **Callout values**, use *its* **State** dropdown and
+      set the text colour (and **Bold** for **Selected**) for each state.
+   6. Can't find the dropdown? Type `state` or `selected` in the search box at the top of the
+      Format pane.
 
    | State | Fill | Text | Border |
    |---|---|---|---|
