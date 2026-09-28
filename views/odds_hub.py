@@ -43,6 +43,14 @@ c[1].metric("Credits left", usage.get("remaining", "–"),
                  f"The free plan gives {FREE_CREDITS} per month.")
 c[2].metric("Credits used this month", usage.get("used", "–"))
 
+with st.expander("🩺 Connection check (free, uses no credits)", expanded="oh_check" in st.session_state):
+    if st.button("Test connection to The Odds API"):
+        st.session_state["oh_check"] = tdo.check_connection(key)
+    if "oh_check" in st.session_state:
+        res = st.session_state["oh_check"]
+        (st.success if res["ok"] else st.error)(res["message"])
+    st.caption("If this fails, run `python -m nfl_elo.td.odds` in the project folder and send the output.")
+
 st.subheader("Refresh")
 picked = [m for m, (label, cost, _) in MARKETS.items()
           if st.checkbox(f"{label} · ~{cost(n)} credit{'s' if cost(n) != 1 else ''}", value=m in DEFAULT, key=f"oh_{m}")]
@@ -82,7 +90,7 @@ if st.button(f"🔄 Refresh selected odds (~{est} credits)", type="primary", dis
                 report.append((label, ("error", f"The Odds API refused the request. {e}")))
                 break  # a rejected key / no credits fails every other market the same way
             except Exception as e:
-                report.append((label, ("error", f"Fetch failed: {e}")))
+                report.append((label, ("error", f"Fetch failed. {tdo.explain_error(e)}")))
     report.append(("Total", ("info", f"This refresh used {total_used} credit(s).")))
     st.session_state["oh_report"] = report
     st.rerun()

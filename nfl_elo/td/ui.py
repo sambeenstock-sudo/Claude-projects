@@ -185,7 +185,7 @@ def run_fetch(fetch, state_key: str, what: str) -> None:
     except tdo.OddsAPIError as e:
         st.session_state[state_key] = ("error", f"The Odds API refused the request. {e}")
     except Exception as e:
-        st.session_state[state_key] = ("error", f"Fetch failed: {e}")
+        st.session_state[state_key] = ("error", f"Fetch failed. {tdo.explain_error(e)}")
     st.rerun()
 
 

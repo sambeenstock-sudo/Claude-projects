@@ -103,6 +103,42 @@ def note_usage(headers) -> None:
                                  "at": datetime.now(ET).isoformat(timespec="minutes")}))
 
 
+def explain_error(e: Exception) -> str:
+    """Readable message + likely cause for a failed request (the raw text alone is rarely enough)."""
+    msg = f"{type(e).__name__}: {e}"
+    if isinstance(e, OddsAPIError):
+        return str(e)
+    if isinstance(e, requests.exceptions.SSLError):
+        hint = ("Something on this computer or network is intercepting secure connections (often antivirus 'web "
+                "shield'/HTTPS scanning, a work network or a VPN). Try another network or turn that scanning off.")
+    elif isinstance(e, requests.exceptions.Timeout):
+        hint = "The Odds API didn't answer in time. Try again in a minute."
+    elif isinstance(e, requests.exceptions.ConnectionError):
+        hint = ("This computer couldn't reach api.the-odds-api.com. A firewall, VPN, ad blocker or DNS filter "
+                "(gambling-category blocking is common) may be blocking it; the website itself can still load.")
+    else:
+        hint = "This looks like a bug in the app. Please send this message along."
+    return f"{msg} — {hint}"
+
+
+def check_connection(api_key: str | None = None) -> dict:
+    """Free call (the sports list doesn't count against the quota): is the key valid and the API reachable?"""
+    api_key = api_key or get_api_key()
+    base = API.rsplit("/", 1)[0]  # .../v4/sports
+    try:
+        r = requests.get(f"{base}/", params={"apiKey": api_key}, timeout=20)
+    except Exception as e:
+        return {"ok": False, "message": explain_error(e)}
+    if r.status_code != 200:
+        return {"ok": False, "message": api_error(r)}
+    note_usage(r.headers)
+    nfl = any(sp.get("key") == "americanfootball_nfl" for sp in r.json())
+    return {"ok": True, "message": f"Connected. Key accepted; credits left {r.headers.get('x-requests-remaining')}, "
+                                   f"used this month {r.headers.get('x-requests-used')}"
+                                   + ("." if nfl else "; NFL isn't in season on the API right now."),
+            "remaining": r.headers.get("x-requests-remaining"), "used": r.headers.get("x-requests-used")}
+
+
 def last_usage() -> dict:
     try:
         return json.loads(USAGE.read_text())
@@ -361,3 +397,15 @@ def match_players(cons: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
     c["name_key"] = link_names(c, p)
     c = c.drop_duplicates(["game_id", "name_key"])
     return p.merge(c.drop(columns=["player"]), on=["game_id", "name_key"], how="left")
+
+
+if __name__ == "__main__":  # python -m nfl_elo.td.odds  -> connection check (free, uses no credits)
+    import traceback
+
+    res = check_connection()
+    print(res["message"])
+    if not res["ok"]:
+        try:
+            requests.get(f"{API.rsplit('/', 1)[0]}/", params={"apiKey": get_api_key()}, timeout=20)
+        except Exception:
+            traceback.print_exc()

@@ -237,3 +237,20 @@ def test_match_players_handles_nicknames_by_unique_surname():
     # two Browns in the game: ambiguous surname, so no guess
     assert pd.isna(m.at["Marquise Brown", "best_odds"]) and pd.isna(m.at["A.J. Brown", "best_odds"])
     assert pd.isna(m.at["Nick Chubb", "best_odds"])
+
+
+def test_explain_error_gives_a_cause():
+    import requests
+    assert "couldn't reach" in tdo.explain_error(requests.exceptions.ConnectionError("boom"))
+    assert "intercepting" in tdo.explain_error(requests.exceptions.SSLError("cert"))
+    assert tdo.explain_error(ValueError("x")).startswith("ValueError: x")
+
+
+def test_check_connection_reports_key_and_credits(monkeypatch, tmp_path):
+    monkeypatch.setattr(tdo, "USAGE", tmp_path / "u.json")
+    monkeypatch.setattr(tdo.requests, "get", lambda *a, **k: _Resp(200, [{"key": "americanfootball_nfl"}], "321"))
+    res = tdo.check_connection("k")
+    assert res["ok"] and "321" in res["message"]
+    monkeypatch.setattr(tdo.requests, "get", lambda *a, **k: _Resp(401, {"message": "API key is not valid"}))
+    res = tdo.check_connection("bad")
+    assert not res["ok"] and "not valid" in res["message"]
