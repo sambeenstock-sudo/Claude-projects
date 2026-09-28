@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from ..odds import american_to_prob, prob_to_american
 from ..snapshots import ET, kickoff_times
 from ..td.odds import API, DATA_DIR, OddsAPIError, api_error, note_usage
 from .espn import TEAM_NAMES
@@ -34,9 +35,22 @@ def _median(xs):
     return float(statistics.median(xs)) if xs else np.nan
 
 
+def _median_price(prices):
+    """Median American price, taken in implied-probability space.
+
+    Averaging raw American odds breaks around even money (the midpoint of −102 and +100 is −1).
+    """
+    ps = [american_to_prob(x) for x in prices if x is not None]
+    ps = [p for p in ps if p is not None]
+    if not ps:
+        return np.nan
+    p = statistics.median(ps)
+    return round(prob_to_american(p)) if 0 < p < 1 else np.nan
+
+
 def _at_point(rows: list[tuple], point: float):
     """Median price of the rows quoted at ``point`` (rows: (point, price))."""
-    return _median([pr for pt, pr in rows if pt == point])
+    return _median_price([pr for pt, pr in rows if pt == point])
 
 
 def parse_event(ev: dict) -> dict | None:
@@ -66,7 +80,7 @@ def parse_event(ev: dict) -> dict | None:
     total = _median([pt for pt, _ in ov])
     if ov and total not in {pt for pt, _ in ov}:
         total = statistics.mode([pt for pt, _ in ov])
-    return {"home_team": home, "away_team": away, "home_ml": _median(hml), "away_ml": _median(aml),
+    return {"home_team": home, "away_team": away, "home_ml": _median_price(hml), "away_ml": _median_price(aml),
             "home_spread": spread, "home_spread_odds": _at_point(hsp, spread) if hsp else np.nan,
             "away_spread_odds": _at_point(asp, -spread) if asp else np.nan,
             "total": total, "over_odds": _at_point(ov, total) if ov else np.nan,

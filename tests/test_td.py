@@ -254,3 +254,11 @@ def test_check_connection_reports_key_and_credits(monkeypatch, tmp_path):
     monkeypatch.setattr(tdo.requests, "get", lambda *a, **k: _Resp(401, {"message": "API key is not valid"}))
     res = tdo.check_connection("bad")
     assert not res["ok"] and "not valid" in res["message"]
+
+
+def test_book_defense_names_map_to_team_dst():
+    ev = {"bookmakers": [{"title": "DK", "markets": [{"key": "player_anytime_td", "outcomes": [
+        {"name": "Yes", "description": "Chicago Bears D/ST", "price": 800},
+        {"name": "Yes", "description": "Philadelphia Eagles Defense", "price": 700},
+        {"name": "Yes", "description": "Saquon Barkley", "price": -110}]}]}]}
+    assert [r["player"] for r in tdo.parse_event_props(ev)] == ["CHI D/ST", "PHI D/ST", "Saquon Barkley"]

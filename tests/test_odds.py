@@ -134,3 +134,10 @@ def test_vegas_lines_prefers_fresh_odds_api_over_espn():
     assert vegas_lines(games, espn, api).iloc[0]["home_ml"] == -200
     assert vegas_lines(games, espn, api.assign(fresh=False)).iloc[0]["home_ml"] == -190  # stale: ESPN wins
     assert vegas_lines(games, None, api.assign(fresh=False)).iloc[0]["line_source"].startswith("The Odds API")
+
+
+def test_median_price_is_taken_in_probability_space():
+    from nfl_elo.data.oddsapi import _median_price
+    assert _median_price([-102, 100]) in (-101, 101, 100, -100)  # was -1 when averaging raw odds
+    assert _median_price([-110, -110, -120]) == -110
+    assert _median_price([150, 170, 160]) == 160

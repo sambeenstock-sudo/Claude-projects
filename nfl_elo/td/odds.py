@@ -52,6 +52,18 @@ def get_api_key() -> str:
 
 
 # ---------------------------------------------------------------------------- parsing
+def _dst_name(player: str | None) -> str | None:
+    """Books list defenses as 'Chicago Bears D/ST' or 'Chicago Bears Defense'; the app uses 'CHI D/ST'."""
+    if not player:
+        return player
+    for suffix in (" D/ST", " DST", " Defense", " Defense/Special Teams"):
+        if player.endswith(suffix):
+            abbr = TEAM_NAMES.get(player[: -len(suffix)].strip())
+            if abbr:
+                return f"{abbr} D/ST"
+    return player
+
+
 def parse_event_props(event: dict) -> list[dict]:
     """The Odds API event-odds payload -> rows (book, player, side, price)."""
     rows = []
@@ -69,6 +81,7 @@ def parse_event_props(event: dict) -> list[dict]:
                 else:  # some books put the player in `name` (and first-TD lists are just names)
                     player, side = name, "No" if (desc or "").lower() in ("no", "under") else "Yes"
                 price = o.get("price")
+                player = _dst_name(player)
                 if player and price is not None:
                     rows.append({"book": bk.get("title") or bk.get("key"), "player": player,
                                  "side": side, "price": float(price), "market": market})
