@@ -46,10 +46,16 @@ RETURN
 
 ## Design
 
-- Colours follow the AvE charts: ELR tiles use the incurred-bar blue, shaded by where the
-  value sits within its own column; the current PY is outlined in the AvE expected-line
-  orange (key under the table).
-- Prospective rate change is signed text with no tile: dark blue for increases, deep orange
-  for decreases, zeros muted.
-- The CAT footnote is drawn under the table.
-- Rows are a fixed 30 px and columns 84 px, so the visual grows as programs are expanded.
+- Colours follow the AvE charts. ELR tiles use the incurred-bar blue, shaded by where the
+  value sits within its own column. The CAT column uses a neutral grey ramp because it is
+  a component of the ELRs to its left. The current PY is outlined in the AvE
+  expected-line orange.
+- Prospective rate change: ▲/▼ pills (blue tint for increases, orange tint for
+  decreases); no change shows as a muted dash. A thin vertical divider separates the PY
+  columns from rate change and CAT.
+- Section headers show a program count (ACTIVE PROGRAMS · 18).
+- An expanded program gets a soft tinted band, a blue chevron, and a thin guide line
+  connecting its segments.
+- The key under the table explains the orange outline and the shading; the CAT footnote
+  sits below it.
+- Rows are a fixed 32 px and columns 86 px, so the visual grows as programs are expanded.
