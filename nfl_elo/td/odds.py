@@ -489,8 +489,14 @@ def match_players(cons: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
 if __name__ == "__main__":  # python -m nfl_elo.td.odds  -> connection check (free, uses no credits)
     import traceback
 
+    from ..data import sgo
+    try:
+        u = sgo.usage()
+        print(f"SportsGameOdds: connected ({u['tier']} plan), {u['remaining']} of {u['cap']} monthly games left.")
+    except Exception as e:
+        print("SportsGameOdds:", explain_error(e))
     res = check_connection()
-    print(res["message"])
+    print("The Odds API:", res["message"])
     if not res["ok"]:
         try:
             requests.get(f"{API.rsplit('/', 1)[0]}/", params={"apiKey": get_api_key()}, timeout=20)

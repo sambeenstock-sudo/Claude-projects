@@ -103,21 +103,21 @@ at real closing prices went 53.3% when the model disagreed by 3+ pts (333 bets, 
 (155 bets, +9.1% ROI). Those samples are too small to be conclusive. P(over) is calibrated, so a 3-point
 disagreement is worth about 54%, not the ~59% a naive model would claim.
 
-## 📥 Sportsbook odds (The Odds API)
+## 📥 Sportsbook odds (SportsGameOdds, with The Odds API as backup)
 
-One page refreshes every price the app uses. Tick the markets you want and press **🔄 Refresh selected odds**:
+One button refreshes every price the app uses: **🔄 Refresh all odds** on the Sportsbook odds page (the same button
+is on TD Scorers, Yardage props and Over / Under).
 
-| Market | Credits per refresh (full 16-game week) | Used by |
-|---|---|---|
-| Game lines (moneyline, spread, total) | 3 in total: one call covers every game | This Week, Model vs Vegas, Over / Under, bet tracker |
-| Team totals | 1 per game (16) | Over / Under, bet tracker |
-| Anytime TD / First TD / 2+ TDs | 1 per game each (16 each) | TD pages, SGP builder, bet tracker |
-| Rushing / receiving / passing yards | 1 per game each (16 each) | Yardage props, bet tracker |
-
-Props only cost credits for games where books have posted them, and games that have kicked off are never fetched.
-On the free plan (500 credits a month), game lines alone allow about 166 refreshes a month. Lines + anytime TD +
-rushing/receiving yards (51 credits) allow about 9 (≈ 2 a week), and everything (115 credits) allows about 4. The page
-shows the credits left, the real cost of each refresh, and when each market was last fetched.
+- **Source:** [SportsGameOdds](https://sportsgameodds.com). Game lines, team totals, anytime / first / 2+ TD and
+  rushing / receiving / passing yards for every game in one call, from FanDuel, DraftKings, BetMGM, Caesars, ESPN BET,
+  Bovada and others. The key is built in (`DEFAULT_API_KEY` in `nfl_elo/data/sgo.py`; `SGO_API_KEY` overrides it).
+- **Cost:** billed per game returned, whatever the markets: a 16-game week costs 16 of the free plan's 2,500 games a
+  month, so about 150 full refreshes a month. Games that have kicked off are never fetched.
+- **Free-plan limit:** many props come without per-book prices, only SportsGameOdds' consensus price (shown with
+  book "Consensus"). Checked against games that have both: the consensus sits within 0.35 percentage points of the
+  median book price on average.
+- **Backup:** The Odds API (500 credits/month, per market per game) is still available in an expander on the
+  Sportsbook odds page. Some networks block it as a gambling site.
 
 The betting pages (Sportsbook odds, TD pages, SGP builder, Yardage props) open on the **next week to bet** once 75% of
 the current week's games have kicked off, and a week you pick in the sidebar carries over to every page. Player names
@@ -203,8 +203,7 @@ within 5%. Enter your book's SGP price to see EV, and log the bet straight to th
 **Backtest** (fit on 2017–2023, tested on 2024–2026): log loss 0.435, vs 0.488 for "everyone scores at the average rate"
 and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 
-**Sportsbook odds.** Prices come from [The Odds API](https://the-odds-api.com). The key is built in
-(`DEFAULT_API_KEY` in `nfl_elo/td/odds.py`; set the `ODDS_API_KEY` environment variable to use a different one).
+**Sportsbook odds.** Prices come from SportsGameOdds (see **📥 Sportsbook odds** above), with The Odds API as a backup.
 You can also type prices in by hand, which is the only way to enter D/ST odds.
 
 The first time you open a TD page, it downloads play-by-play for 2016 onward (~20 MB per season, one download per

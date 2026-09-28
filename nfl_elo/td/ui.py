@@ -162,7 +162,8 @@ def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.
     players[num] = players[num].apply(pd.to_numeric, errors="coerce")
     dst[num] = dst[num].apply(pd.to_numeric, errors="coerce")
     info["odds_players"] = int(players["best_odds"].notna().sum())
-    info["fetched"] = {gid: v.get("fetched_at") for gid, v in tdo.load_store().items() if gid in set(games["game_id"])}
+    info["fetched"] = {gid: v.get("fetched_at") for gid, v in tdo.load_store().items()
+                       if gid in set(games["game_id"]) and v.get("rows")}
     return players, dst, info
 
 
@@ -178,15 +179,39 @@ def not_started(games: pd.DataFrame) -> int:
     return int((kickoff_times(games) > pd.Timestamp.now(tz=tdo.ET)).sum())
 
 
-def run_fetch(fetch, state_key: str, what: str) -> None:
-    """Run a fetch, remember its report across the rerun, then rerun so the tables pick up the new prices."""
+def run_sgo_refresh(games: pd.DataFrame, state_key: str) -> None:
+    """Refresh every market for ``games`` from SportsGameOdds (one call), remember the report, rerun."""
+    from ..data import sgo
     try:
-        st.session_state[state_key] = tdo.fetch_report(fetch(), what)
-    except tdo.OddsAPIError as e:
-        st.session_state[state_key] = ("error", f"The Odds API refused the request. {e}")
+        reports = sgo.refresh_week(games)
+        meta = reports.pop("_meta")
+        first = next(iter(reports.values()))
+        parts = [f"**{label}:** {r['with_props']} of {r['fetched']} games" for label, r in reports.items()]
+        text = " · ".join(parts)
+        if first["skipped_started"]:
+            text += f"  \n{first['skipped_started']} game(s) already kicked off keep their pre-game prices."
+        if first["not_listed"]:
+            text += f"  \n{first['not_listed']} game(s) not listed by SportsGameOdds yet."
+        if any(r["fetched"] and r["with_props"] < r["fetched"] for k, r in reports.items() if k != "Game lines"):
+            text += "  \nMissing props usually appear a few days before kickoff (often by Wednesday or Thursday)."
+        text += f"  \nUsed {meta['entities_used']} of your monthly SportsGameOdds games"
+        text += f" ({meta['remaining']} left)." if meta.get("remaining") else "."
+        level = "success" if reports["Game lines"]["with_props"] else "warning"
+        st.session_state[state_key] = (level, text)
     except Exception as e:
-        st.session_state[state_key] = ("error", f"Fetch failed. {tdo.explain_error(e)}")
+        st.session_state[state_key] = ("error", f"Refresh failed. {tdo.explain_error(e)}")
     st.rerun()
+
+
+def sgo_refresh_button(games: pd.DataFrame, state_key: str, label: str = "🔄 Refresh all odds") -> None:
+    """One button that refreshes game lines, team totals, TD and yardage props for this week's games."""
+    pending = not_started(games)
+    if st.button(f"{label} ({pending} game{'s' if pending != 1 else ''}, from your 2,500/month)",
+                 type="primary", disabled=pending == 0, key=f"{state_key}_btn"):
+        run_sgo_refresh(games, state_key)
+    st.caption("Source: SportsGameOdds (FanDuel, DraftKings, BetMGM, Caesars, ESPN BET, Bovada). One refresh updates "
+               "every market for every game that hasn't kicked off and costs 1 of your monthly games per game."
+               if pending else "Every game this week has kicked off; pick next week in the sidebar to refresh.")
 
 
 def show_fetch_report(state_key: str) -> None:
@@ -200,7 +225,7 @@ def odds_notice(games: pd.DataFrame, n_with_odds: int, fetched: dict, panel: str
     upcoming = not_started(games)
     if n_with_odds:
         got = [v for v in fetched.values() if v]
-        st.caption(f"Book odds on file for {len(got)} of {len(games)} games this week (latest fetch "
+        st.caption(f"Book prices posted for {len(got)} of {len(games)} games this week (latest fetch "
                    f"{max(got)[5:16].replace('T', ' ') if got else '–'}), {n_with_odds} players matched. Games "
                    f"without odds show blank book columns; {upcoming} game(s) can still be refreshed.")
         return
@@ -222,21 +247,7 @@ def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame)
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     with st.expander("📥 Sportsbook odds: fetch or enter", expanded="td_fetch_msg" in st.session_state):
         show_fetch_report("td_fetch_msg")
-        c1, c2 = st.columns([2, 1])
-        key = tdo.get_api_key()
-        with c1:
-            st.markdown("**The Odds API** (500 free credits/month): TD prices from DraftKings, FanDuel, BetMGM, "
-                        "Caesars and other US books. Each market costs 1 credit per game that has it posted. "
-                        "To refresh every market at once, use the **📥 Sportsbook odds** page.")
-        with c2:
-            pending = not_started(games)
-            st.metric("Games not started", pending, help="Each game costs 1 credit per fetch. Games that have "
-                                                         "kicked off are skipped.")
-            mk = st.multiselect("Markets", list(tdo.MARKET_LABELS), default=["anytime"],
-                                format_func=tdo.MARKET_LABELS.get, key="td_fetch_mk")
-            if st.button(f"Fetch odds (~{pending * max(1, len(mk))} credits)", disabled=pending == 0 or not mk,
-                         type="primary"):
-                run_fetch(lambda: tdo.fetch_week(key, games, markets=tuple(mk)), "td_fetch_msg", "TD props")
+        sgo_refresh_button(games, "td_fetch_msg")
         st.divider()
         st.markdown("**Manual odds**: type the prices from your sportsbook (American odds). "
                     "'No' odds are optional; when present the vig is removed exactly.")

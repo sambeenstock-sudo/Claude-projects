@@ -6,7 +6,6 @@ import streamlit as st
 from nfl_elo import ui
 from nfl_elo.snapshots import lock_table
 from nfl_elo.td import data as tdd
-from nfl_elo.td import odds as tdo
 from nfl_elo.td import ui as td_ui
 from nfl_elo.totals import ui as tot_ui
 from nfl_elo.yards import model as ym
@@ -57,17 +56,12 @@ c[3].metric("Weather forecasts", wx, help="Outdoor games with an Open-Meteo kick
                                            "lower passing/receiving")
 
 td_ui.odds_notice(games, int(d["line"].notna().sum()),
-                  {gid: v.get("fetched_at") for gid, v in ys.load_store().items() if gid in set(games["game_id"])},
+                  {gid: v.get("fetched_at") for gid, v in ys.load_store().items()
+                   if gid in set(games["game_id"]) and v.get("rows")},
                   "📥 Sportsbook yardage lines")
 with st.expander("📥 Sportsbook yardage lines: fetch or enter", expanded="yd_fetch_msg" in st.session_state):
     td_ui.show_fetch_report("yd_fetch_msg")
-    key = tdo.get_api_key()
-    pending = td_ui.not_started(games)
-    stats_sel = st.multiselect("Markets", list(ym.STATS), default=[stat], format_func=lambda k: ym.STATS[k]["label"])
-    if st.button(f"Fetch (~{pending * max(1, len(stats_sel))} credits)", disabled=not stats_sel or pending == 0):
-        td_ui.run_fetch(lambda: ys.fetch_week(key, games, tuple(stats_sel)), "yd_fetch_msg", "yardage props")
-    if pending == 0:
-        st.caption("Every game this week has kicked off; pick next week in the sidebar to fetch lines.")
+    td_ui.sgo_refresh_button(games, "yd_fetch_msg")
     allm = ys.load_manual()
     mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
     rest = [m for m in allm if m not in mine]

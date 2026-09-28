@@ -22,8 +22,11 @@ nfl_elo/
                     cached_pickle keeps fitted TD/yardage models on disk keyed by data version + code mtime
     nflverse.py     schedules, QB game EPA, snap counts, injury reports; FRANCHISE + STADIUMS maps
     espn.py         ESPN scoreboard/odds/injuries with defensive parsers (two odds formats)
+    sgo.py          SportsGameOdds (primary odds source): one /events call per refresh (billed per event, 2,500/month
+                    free), converted to The Odds API event shape and fed to the existing parsers; consensus price
+                    ("Consensus" book) when the free plan omits per-book prices; refresh_week writes every store
     oddsapi.py      The Odds API game lines (h2h/spreads/totals, 3 credits per call), median consensus, data/game_odds.json;
-                    vegas_lines priority: fresh Odds API (<24h) > ESPN > stale Odds API > nflverse
+                    vegas_lines priority: fresh stored lines (<24h, SportsGameOdds or Odds API) > ESPN > stale > nflverse
   model/
     elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
     adjustments.py  HFA, travel, rest; home-perspective Elo deltas

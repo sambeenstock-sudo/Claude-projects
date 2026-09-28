@@ -3,7 +3,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from nfl_elo import ui
-from nfl_elo.td import odds as tdo
 from nfl_elo.td import ui as td_ui
 from nfl_elo.totals import service
 from nfl_elo.totals import ui as tui
@@ -103,13 +102,9 @@ st.caption("Vegas implied team total comes from the spread and total. In testing
            "nearly as accurate as that number but showed no betting edge, so treat team-total leans as weak.")
 
 with st.expander("📥 Team-total prices: fetch or enter", expanded="tt_fetch_msg" in st.session_state):
-    key = tdo.get_api_key()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
-    pending = td_ui.not_started(games)
-    st.caption("1 credit per game that has team totals posted; games that have kicked off are skipped.")
     td_ui.show_fetch_report("tt_fetch_msg")
-    if st.button(f"Fetch team totals (up to {pending} credits)", disabled=pending == 0):
-        td_ui.run_fetch(lambda: service.fetch_team_totals(key, games), "tt_fetch_msg", "team totals")
+    td_ui.sgo_refresh_button(games, "tt_fetch_msg")
     allm = service.load_team_manual()
     mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
     rest = [m for m in allm if m not in mine]

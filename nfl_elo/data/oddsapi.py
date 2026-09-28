@@ -26,7 +26,7 @@ STORE = DATA_DIR / "game_odds.json"
 MARKETS = ("h2h", "spreads", "totals")
 FRESH_HOURS = 24  # older than this, live ESPN lines are preferred when available
 COLS = ["home_team", "away_team", "home_ml", "away_ml", "home_spread", "home_spread_odds", "away_spread_odds",
-        "total", "over_odds", "under_odds", "n_books", "fetched_at"]
+        "total", "over_odds", "under_odds", "n_books", "fetched_at", "source"]
 
 
 def _median(xs):

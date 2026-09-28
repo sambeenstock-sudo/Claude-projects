@@ -114,7 +114,8 @@ def vegas_lines(games: pd.DataFrame, espn: pd.DataFrame | None, api: pd.DataFram
                 out.at[i, "line_source"] = label(er)
 
     def api_label(r):
-        return f"The Odds API ({int(r.get('n_books') or 0)} books, {str(r.get('fetched_at'))[5:16].replace('T', ' ')})"
+        src = r.get("source") if isinstance(r.get("source"), str) else "The Odds API"
+        return f"{src} ({int(r.get('n_books') or 0)} books, {str(r.get('fetched_at'))[5:16].replace('T', ' ')})"
 
     have_api = api is not None and not api.empty
     if have_api:
