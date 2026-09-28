@@ -119,6 +119,11 @@ On the free plan (500 credits a month), game lines alone allow about 166 refresh
 rushing/receiving yards (51 credits) allow about 9 (≈ 2 a week), and everything (115 credits) allows about 4. The page
 shows the credits left, the real cost of each refresh, and when each market was last fetched.
 
+The betting pages (Sportsbook odds, TD pages, SGP builder, Yardage props) open on the **next week to bet** once 75% of
+the current week's games have kicked off, and a week you pick in the sidebar carries over to every page. Player names
+from the books are matched to the model by normalized name, with a fallback to a surname that's unique in that game
+(so "Tank Dell" = Nathaniel Dell, "Ken Walker III" = Kenneth Walker III).
+
 Game-line priority: an Odds API fetch from the last 24 hours (median across US books) > ESPN > an older Odds API fetch
 > nflverse. Every page's line source label says which one it used.
 

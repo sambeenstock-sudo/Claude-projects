@@ -10,7 +10,7 @@ import pandas as pd
 
 from ..model.injuries import norm_name
 from ..odds import devig, expected_value
-from ..td.odds import DATA_DIR, fetch_props
+from ..td.odds import DATA_DIR, fetch_props, link_names
 from ..td.service import _roster_filter, apply_game_lines
 from . import model as ym
 
@@ -198,6 +198,7 @@ def attach_lines(p: pd.DataFrame, lines: pd.DataFrame, fit, stat: str) -> pd.Dat
     p["name_key"] = p["player"].map(norm_name)
     ln = lines.copy()
     ln["name_key"] = ln["player"].map(norm_name)
+    ln["name_key"] = link_names(ln, p)
     ln = ln.drop(columns=["player"]).drop_duplicates(["game_id", "name_key"])
     p = p.merge(ln, on=["game_id", "name_key"], how="left")
     mu = p[f"exp_{stat}"].values

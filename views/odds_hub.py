@@ -12,7 +12,7 @@ FREE_CREDITS = 500
 TYPICAL_GAMES = 16
 
 sched = ui.get_schedule()
-season, week = ui.season_week_picker(sched)
+season, week = ui.season_week_picker(sched, upcoming=True)
 games = sched[(sched["season"] == season) & (sched["week"] == week)]
 key = tdo.get_api_key()
 n = td_ui.not_started(games)

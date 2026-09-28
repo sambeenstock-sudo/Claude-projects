@@ -15,7 +15,7 @@ from nfl_elo.yards import ui as yui
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-season, week = ui.season_week_picker(sched)
+season, week = ui.season_week_picker(sched, upcoming=True)
 
 
 fit, frames = yui.get_model()

@@ -13,7 +13,7 @@ from nfl_elo.totals.model import lean_probs
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-season, week = ui.season_week_picker(sched)
+season, week = ui.season_week_picker(sched, upcoming=True)
 s = tui.td_settings()
 
 st.title(f"🧩 Same-game parlay builder · {season} Week {week}")

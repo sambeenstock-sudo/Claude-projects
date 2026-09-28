@@ -322,13 +322,42 @@ def odds_for_week(games: pd.DataFrame, season: int, week: int, default_margin: f
     return consensus(devig_rows(df, default_margin))
 
 
+def _surname(key: str) -> str:
+    parts = key.split()
+    return parts[-1] if parts else ""
+
+
+def link_names(book: pd.DataFrame, model_keys: pd.DataFrame) -> pd.Series:
+    """Model ``name_key`` for each book row (both frames have game_id + name_key).
+
+    Exact normalized name first. Otherwise the surname, when exactly one unmatched book name and exactly one
+    model player in that game share it: books often use nicknames ("Tank Dell", "Cam Ward", "Hollywood Brown").
+    """
+    have = set(zip(model_keys["game_id"], model_keys["name_key"]))
+    out = book["name_key"].copy()
+    miss = [i for i, g, k in zip(book.index, book["game_id"], book["name_key"]) if (g, k) not in have]
+    if not miss:
+        return out
+    m = model_keys.drop_duplicates(["game_id", "name_key"]).assign(sur=lambda d: d["name_key"].map(_surname))
+    m = m[~m.duplicated(["game_id", "sur"], keep=False)].set_index(["game_id", "sur"])["name_key"]
+    b = book.loc[miss].assign(sur=lambda d: d["name_key"].map(_surname))
+    b = b[~b.duplicated(["game_id", "sur"], keep=False)]
+    taken = set(zip(book["game_id"], book["name_key"]))
+    for i, g, sur in zip(b.index, b["game_id"], b["sur"]):
+        k = m.get((g, sur))
+        if k is not None and (g, k) not in taken:  # don't steal a name the book already quotes exactly
+            out.at[i] = k
+    return out
+
+
 def match_players(cons: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
     """Attach consensus odds to model rows by (game, normalized name). D/ST rows use 'TEAM D/ST'."""
     if cons.empty:
         return players.assign(book_fair=np.nan, best_odds=np.nan, best_book=None, n_books=0, method=None)
-    c = cons.copy()
-    c["name_key"] = c["player"].map(norm_name)
-    c = c.drop_duplicates(["game_id", "name_key"])
     p = players.copy()
     p["name_key"] = p["player"].map(norm_name)
+    c = cons.copy()
+    c["name_key"] = c["player"].map(norm_name)
+    c["name_key"] = link_names(c, p)
+    c = c.drop_duplicates(["game_id", "name_key"])
     return p.merge(c.drop(columns=["player"]), on=["game_id", "name_key"], how="left")

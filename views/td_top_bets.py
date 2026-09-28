@@ -7,7 +7,7 @@ from nfl_elo.td import ui as tui
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-season, week = ui.season_week_picker(sched)
+season, week = ui.season_week_picker(sched, upcoming=True)
 s = tui.td_settings()
 
 st.title(f"🏆 Top TD bets · {season} Week {week}")

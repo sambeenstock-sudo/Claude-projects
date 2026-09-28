@@ -176,7 +176,25 @@ def sidebar_config() -> ModelConfig:
     return cfg
 
 
-def season_week_picker(sched: pd.DataFrame) -> tuple[int, int]:
+def betting_week(sched: pd.DataFrame, season: int, share: float = 0.75) -> int:
+    """The week to bet on: the current week until ``share`` of its games have kicked off, then the next one.
+
+    ``current_week`` waits for nflverse to post every final score (often the Tuesday after Monday night),
+    which is too late for props: books post next week's props while that week is still "current".
+    """
+    cw = current_week(sched, season)
+    g = sched[(sched["season"] == season) & (sched["week"] == cw)]
+    weeks = sorted(sched.loc[sched["season"] == season, "week"].unique())
+    started = (snapshots.kickoff_times(g) <= datetime.now(snapshots.ET)).mean() if len(g) else 0
+    later = [w for w in weeks if w > cw]
+    return int(later[0]) if started >= share and later else int(cw)
+
+
+def season_week_picker(sched: pd.DataFrame, upcoming: bool = False) -> tuple[int, int]:
+    """Sidebar season/week pickers. A week you pick is remembered across pages for this session.
+
+    ``upcoming=True`` (betting pages) defaults to ``betting_week`` instead of the current week.
+    """
     seasons = sorted(sched["season"].unique(), reverse=True)
     today = pd.Timestamp(date.today())
     live = sched[sched["gameday"] >= today - pd.Timedelta(days=200)]
@@ -184,8 +202,13 @@ def season_week_picker(sched: pd.DataFrame) -> tuple[int, int]:
     season = st.sidebar.selectbox("Season", seasons, index=seasons.index(default_season))
     weeks = sorted(sched.loc[sched["season"] == season, "week"].unique())
     cw = current_week(sched, season)
-    week = st.sidebar.selectbox("Week", weeks, index=weeks.index(cw) if cw in weeks else len(weeks) - 1,
+    auto = betting_week(sched, season) if upcoming else cw
+    pref = st.session_state.get("_week_pref")
+    default = pref[1] if pref and pref[0] == season and pref[1] in weeks else auto
+    week = st.sidebar.selectbox("Week", weeks, index=weeks.index(default) if default in weeks else len(weeks) - 1,
                                 format_func=lambda w: f"Week {w}" + (" (current)" if w == cw else ""))
+    if week != default:
+        st.session_state["_week_pref"] = (int(season), int(week))
     return int(season), int(week)
 
 

@@ -196,9 +196,13 @@ def show_fetch_report(state_key: str) -> None:
 
 def odds_notice(games: pd.DataFrame, n_with_odds: int, fetched: dict, panel: str) -> None:
     """Explain, at the top of a props page, why no book odds are showing and what to do about it."""
-    if n_with_odds:
-        return
     upcoming = not_started(games)
+    if n_with_odds:
+        got = [v for v in fetched.values() if v]
+        st.caption(f"Book odds on file for {len(got)} of {len(games)} games this week (latest fetch "
+                   f"{max(got)[5:16].replace('T', ' ') if got else '–'}), {n_with_odds} players matched. Games "
+                   f"without odds show blank book columns; {upcoming} game(s) can still be refreshed.")
+        return
     if upcoming == 0:
         st.info("**No sportsbook odds for this week.** Every game has kicked off, and prices are only fetched "
                 "before kickoff. Pick next week in the sidebar to get odds for upcoming games.")

@@ -223,3 +223,17 @@ def test_fetch_report_warns_when_no_props_posted():
     level, msg = tdo.fetch_report({"fetched": 2, "with_props": 0, "skipped_started": 0, "not_listed": 0,
                                    "errors": [], "credits_remaining": "400"}, "TD props")
     assert level == "warning" and "few days before kickoff" in msg
+
+
+def test_match_players_handles_nicknames_by_unique_surname():
+    cons = pd.DataFrame({"game_id": ["g", "g", "g"], "player": ["Tank Dell", "Hollywood Brown", "Cam Ward"],
+                         "book_fair": [0.3, 0.2, 0.1], "best_odds": [200.0, 300.0, 800.0], "best_book": "DK",
+                         "n_books": 1, "method": None})
+    players = pd.DataFrame({"game_id": ["g"] * 5, "player": ["Nathaniel Dell", "Marquise Brown", "A.J. Brown",
+                                                              "Cameron Ward", "Nick Chubb"]})
+    m = tdo.match_players(cons, players).set_index("player")
+    assert m.at["Nathaniel Dell", "best_odds"] == 200
+    assert m.at["Cameron Ward", "best_odds"] == 800
+    # two Browns in the game: ambiguous surname, so no guess
+    assert pd.isna(m.at["Marquise Brown", "best_odds"]) and pd.isna(m.at["A.J. Brown", "best_odds"])
+    assert pd.isna(m.at["Nick Chubb", "best_odds"])
