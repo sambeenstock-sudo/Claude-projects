@@ -1,7 +1,8 @@
-"""Reduce nflverse play-by-play to the per-game tables the TD model needs.
+"""Reduce nflverse play-by-play to the per-game tables the TD model (and the Elo efficiency ratings) need.
 
-Everything here is cached to data/cache/ as small parquet files, so the (large) play-by-play is
-only downloaded once per season (the current season refreshes every few hours).
+Everything here is cached to data/cache/ as small parquet files. Each season's play-by-play (~20 MB) is
+downloaded once: when any table for a season is missing, every table for that season is built from the
+same download (see ``pbp_table``). The current season refreshes every few hours.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from ..data.cache import cached_frame
+from ..data.cache import _fresh, _path, cached_frame
 from ..data.nflverse import FRANCHISE
 
 POSITIONS = ("QB", "RB", "FB", "WR", "TE")
@@ -37,13 +38,63 @@ def _norm(s: pd.Series) -> pd.Series:
     return s.replace(FRANCHISE)
 
 
-def _load_pbp(season: int) -> pd.DataFrame:
-    import nflreadpy as nfl
+EXTRA_COLS = ["weather", "epa", "wp"]  # weather table and Elo efficiency ratings
 
-    df = nfl.load_pbp([season]).select(PBP_COLS).to_pandas()
+
+PBP_URL = "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet"
+
+
+def _load_pbp(season: int) -> pd.DataFrame:
+    """One season of play-by-play, only the columns we use (~30 of ~370: faster and far less memory)."""
+    want = PBP_COLS + EXTRA_COLS
+    try:
+        import io
+
+        import pyarrow.parquet as pq
+        import requests
+
+        r = requests.get(PBP_URL.format(season=season), timeout=120)
+        r.raise_for_status()
+        f = pq.ParquetFile(io.BytesIO(r.content))
+        df = f.read(columns=[c for c in want if c in f.schema_arrow.names]).to_pandas()
+    except Exception:  # fall back to nflreadpy (reads every column)
+        import nflreadpy as nfl
+
+        raw = nfl.load_pbp([season])
+        df = raw.select([c for c in want if c in raw.columns]).to_pandas()
     for c in ("posteam", "defteam", "td_team", "return_team"):
         df[c] = _norm(df[c])
     return df
+
+
+def _builders() -> dict:
+    from ..model.efficiency import efficiency_from_pbp
+    return {"td_usage": _usage_from_pbp, "td_team": _team_from_pbp, "td_first": _first_td_from_pbp,
+            "weather": _weather_from_pbp, "eff": efficiency_from_pbp}
+
+
+def pbp_table(kind: str, season: int) -> pd.DataFrame:
+    """A per-season table derived from play-by-play, cached on disk.
+
+    On a miss, the season's play-by-play is downloaded once and *every* stale table for that season is
+    rebuilt from it, so later requests for the other tables don't download it again.
+    """
+    ttl = _ttl(season)
+
+    def build():
+        p = _load_pbp(season)
+        out = None
+        for k, fn in _builders().items():
+            if k == kind:
+                out = fn(p)
+            elif season >= FIRST_SEASON and not _fresh(_path(f"{k}_{season}", "parquet"), ttl):
+                try:
+                    fn(p).to_parquet(_path(f"{k}_{season}", "parquet"), index=False)
+                except Exception:
+                    pass  # that table will be built on its own request
+        return out
+
+    return cached_frame(f"{kind}_{season}", ttl, build)
 
 
 def _usage_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
@@ -131,14 +182,7 @@ def _first_td_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
 
 
 def first_td_table(season: int) -> pd.DataFrame:
-    cache: dict = {}
-
-    def pbp():
-        if "p" not in cache:
-            cache["p"] = _load_pbp(season)
-        return cache["p"]
-
-    return cached_frame(f"td_first_{season}", _ttl(season), lambda: _first_td_from_pbp(pbp()))
+    return pbp_table("td_first", season)
 
 
 RAIN_WORDS = ("rain", "shower", "drizzle", "thunder", "storm")
@@ -153,31 +197,22 @@ def label_weather(text) -> tuple[bool, bool]:
     return any(w in t for w in RAIN_WORDS), any(w in t for w in SNOW_WORDS)
 
 
+def _weather_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    w = p[["game_id", "weather"]].drop_duplicates("game_id").copy()
+    flags = w["weather"].map(label_weather)
+    w["rain"] = [f[0] for f in flags]
+    w["snow"] = [f[1] for f in flags]
+    return w.reset_index(drop=True)
+
+
 def weather_table(season: int) -> pd.DataFrame:
     """Per-game recorded weather text and rain/snow flags (from play-by-play)."""
-    def _load():
-        import nflreadpy as nfl
-        w = nfl.load_pbp([season]).select(["game_id", "weather"]).to_pandas().drop_duplicates("game_id")
-        flags = w["weather"].map(label_weather)
-        w["rain"] = [f[0] for f in flags]
-        w["snow"] = [f[1] for f in flags]
-        return w
-
-    return cached_frame(f"weather_{season}", _ttl(season), _load)
+    return pbp_table("weather", season)
 
 
 def season_tables(season: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(player usage, team totals) for one season, cached."""
-    cache: dict = {}
-
-    def pbp():
-        if "p" not in cache:
-            cache["p"] = _load_pbp(season)
-        return cache["p"]
-
-    use = cached_frame(f"td_usage_{season}", _ttl(season), lambda: _usage_from_pbp(pbp()))
-    team = cached_frame(f"td_team_{season}", _ttl(season), lambda: _team_from_pbp(pbp()))
-    return use, team
+    return pbp_table("td_usage", season), pbp_table("td_team", season)
 
 
 def load_all(first: int = FIRST_SEASON, last: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:

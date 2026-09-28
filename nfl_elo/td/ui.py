@@ -24,7 +24,8 @@ TD_SNAPSHOTS = tdo.DATA_DIR / "td_snapshots.json"
 @st.cache_resource(show_spinner="Fitting the TD model on every game since 2017 (first run downloads play-by-play, ~1 min)…",
                    max_entries=2)
 def _fit(version: tuple):
-    return service.fit_production(gui.get_schedule())
+    from ..data.cache import cached_pickle
+    return cached_pickle("td_fit", version, lambda: service.fit_production(gui.get_schedule()))
 
 
 def get_td_model():

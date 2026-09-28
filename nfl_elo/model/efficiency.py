@@ -24,32 +24,27 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from ..data.cache import cached_frame
 from ..data.nflverse import FRANCHISE
 
 FIRST = 2006
 
 
-def _ttl(season: int) -> float:
-    from ..td.data import current_season
-    return 3.0 if season >= current_season() else 24 * 365
+def efficiency_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    """Per (game, offense) EPA/play sums and counts split by pass/rush, garbage time excluded."""
+    p = p[p["play_type"].isin(["pass", "run"]) & p["epa"].notna() & (p["two_point_attempt"].fillna(0) == 0)]
+    p = p[p["wp"].between(0.1, 0.9)]
+    g = p.groupby(["game_id", "posteam", "defteam", "play_type"])["epa"].agg(["sum", "count"]).reset_index()
+    w = g.pivot_table(index=["game_id", "posteam", "defteam"], columns="play_type", values=["sum", "count"],
+                      fill_value=0)
+    w.columns = [f"{a}_{b}" for a, b in w.columns]
+    return w.reset_index()
 
 
 def game_efficiency(season: int) -> pd.DataFrame:
-    """Per (game, offense) EPA/play split by pass/rush, garbage time excluded."""
-    def _load():
-        import nflreadpy as nfl
-        p = nfl.load_pbp([season]).select(
-            ["game_id", "posteam", "defteam", "play_type", "epa", "wp", "two_point_attempt"]).to_pandas()
-        p = p[p["play_type"].isin(["pass", "run"]) & p["epa"].notna() & (p["two_point_attempt"].fillna(0) == 0)]
-        p = p[p["wp"].between(0.1, 0.9)]
-        g = p.groupby(["game_id", "posteam", "defteam", "play_type"])["epa"].agg(["sum", "count"]).reset_index()
-        w = g.pivot_table(index=["game_id", "posteam", "defteam"], columns="play_type", values=["sum", "count"],
-                          fill_value=0)
-        w.columns = [f"{a}_{b}" for a, b in w.columns]
-        return w.reset_index()
+    """Per (game, offense) EPA/play split by pass/rush, garbage time excluded (cached per season)."""
+    from ..td.data import pbp_table
 
-    df = cached_frame(f"eff_{season}", _ttl(season), _load).copy()
+    df = pbp_table("eff", season).copy()
     for c in ("posteam", "defteam"):
         df[c] = df[c].replace(FRANCHISE)
     return df

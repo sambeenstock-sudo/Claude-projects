@@ -207,7 +207,10 @@ and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 (`DEFAULT_API_KEY` in `nfl_elo/td/odds.py`; set the `ODDS_API_KEY` environment variable to use a different one).
 You can also type prices in by hand, which is the only way to enter D/ST odds.
 
-The first time you open a TD page, it downloads play-by-play for 2016 onward (about a minute) and caches it.
+The first time you open a TD page, it downloads play-by-play for 2016 onward (~20 MB per season, one download per
+season shared with the Elo efficiency ratings) and fits the model, which takes under a minute on a fast connection.
+The fitted TD and yardage models are saved in `data/cache/`, so later app starts load them in about a second; they
+refit automatically when new results arrive or the code changes.
 
 ```bash
 python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026   # TD model backtest from the command line

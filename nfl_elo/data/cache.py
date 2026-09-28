@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import pickle
 import time
 from pathlib import Path
 from typing import Callable
@@ -52,3 +53,28 @@ def cached_json(name: str, ttl_hours: float, loader: Callable[[], object]) -> ob
         raise
     p.write_text(json.dumps(data))
     return data
+
+
+def _code_stamp() -> str:
+    """Changes whenever any source file in the package changes (e.g. after a git pull)."""
+    pkg = Path(__file__).resolve().parents[1]
+    return str(max(f.stat().st_mtime_ns for f in pkg.rglob("*.py")))
+
+
+def cached_pickle(name: str, key: object, loader: Callable[[], object]) -> object:
+    """Keep ``loader()``'s result on disk while ``key`` and the code are unchanged.
+
+    Used for fitted models, so restarting the app doesn't refit them until new results arrive.
+    """
+    tag = hashlib.sha1(repr((key, _code_stamp())).encode()).hexdigest()[:12]
+    p = _path(f"{name}_{tag}", "pkl")
+    if p.exists():
+        try:
+            return pickle.loads(p.read_bytes())
+        except Exception:
+            pass
+    obj = loader()
+    for old in CACHE_DIR.glob(f"{name}_*.pkl"):  # keep one copy per name
+        old.unlink(missing_ok=True)
+    p.write_bytes(pickle.dumps(obj))
+    return obj

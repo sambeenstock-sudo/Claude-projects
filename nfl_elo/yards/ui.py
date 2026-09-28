@@ -10,9 +10,10 @@ from . import model as ym
 
 @st.cache_resource(show_spinner="Fitting the yardage model (first run downloads player stats)…", max_entries=2)
 def _fit(version):
+    from ..data.cache import cached_pickle
     s = gui.get_schedule()
     last = int(s.loc[s["completed"], "season"].max())
-    return ym.fit_model(s, list(range(2017, last + 1)))
+    return cached_pickle("yards_fit", version, lambda: ym.fit_model(s, list(range(2017, last + 1))))
 
 
 def get_model():

@@ -18,7 +18,8 @@ nfl_elo/
   snapshots.py      locks each game's model + line at kickoff (data/snapshots.json)
   ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling
   data/
-    cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails)
+    cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails);
+                    cached_pickle keeps fitted TD/yardage models on disk keyed by data version + code mtime
     nflverse.py     schedules, QB game EPA, snap counts, injury reports; FRANCHISE + STADIUMS maps
     espn.py         ESPN scoreboard/odds/injuries with defensive parsers (two odds formats)
     oddsapi.py      The Odds API game lines (h2h/spreads/totals, 3 credits per call), median consensus, data/game_odds.json;
@@ -46,7 +47,9 @@ nfl_elo/
   bets.py           fake-money bet tracker: storage (data/bets.json), grading, parlays, Vegas vs model multipliers/payouts,
                     paper_summary, closing lines, CLV
   td/               anytime-TD model (separate from Elo)
-    data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
+    data.py         play-by-play -> per player-game usage + team-game totals (cached per season). pbp_table():
+                    each season's pbp is downloaded once (only needed columns) and builds every derived table
+                    (td_usage, td_team, td_first, weather, Elo eff); add new pbp-derived tables to _builders()
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
     service.py      weekly predictions: roster/injury handling, redistribution, D/ST, explain_row
     odds.py         The Odds API key (DEFAULT_API_KEY, ODDS_API_KEY overrides), shared fetch_props/fetch_report/
