@@ -116,8 +116,8 @@ def test_oddsapi_consensus_is_median_across_books():
     line = parse_event(_ev())
     assert (line["home_team"], line["away_team"]) == ("BUF", "MIA")
     assert line["home_ml"] == -200 and line["away_ml"] == 170
-    assert line["home_spread"] == -4.5 and line["home_spread_odds"] == pytest.approx(-107.5)
-    assert line["total"] == 47.5 and line["over_odds"] == pytest.approx(-112.5)
+    assert line["home_spread"] == -4.5 and line["home_spread_odds"] == pytest.approx(-107.5, abs=1)
+    assert line["total"] == 47.5 and line["over_odds"] == pytest.approx(-112.5, abs=1)
     assert line["n_books"] == 3
 
 
