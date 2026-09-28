@@ -16,11 +16,10 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import pandas as pd
-import requests
 
 from ..odds import american_to_prob, prob_to_american
 from ..snapshots import ET, kickoff_times
-from ..td.odds import API, DATA_DIR, OddsAPIError, api_error, note_usage
+from ..td.odds import API, DATA_DIR, OddsAPIError, api_error, http_get, note_usage
 from .espn import TEAM_NAMES
 
 STORE = DATA_DIR / "game_odds.json"
@@ -97,7 +96,7 @@ def load_store() -> dict:
 def fetch_game_lines(api_key: str, games: pd.DataFrame, now: datetime | None = None) -> dict:
     """Refresh stored lines for every game in ``games`` that hasn't kicked off (3 credits per call)."""
     now = now or datetime.now(ET)
-    r = requests.get(f"{API}/odds", timeout=20, params={
+    r = http_get(f"{API}/odds", timeout=20, params={
         "apiKey": api_key, "regions": "us", "markets": ",".join(MARKETS), "oddsFormat": "american"})
     if r.status_code != 200:
         raise OddsAPIError(api_error(r))

@@ -106,6 +106,68 @@ HINTS = {401: "The key was rejected or this month's credits are used up. Check y
 USAGE = DATA_DIR / "odds_api_usage.json"
 
 
+# ---------------------------------------------------------------------------- HTTP (with a curl fallback)
+class _CurlResponse:
+    """The bits of requests.Response the odds code uses, for responses fetched with curl."""
+
+    def __init__(self, status_code: int, headers: dict, text: str):
+        self.status_code, self.headers, self.text = status_code, headers, text
+
+    def json(self):
+        return json.loads(self.text)
+
+
+_USE_CURL = False  # set after Python's own TLS fails once, so later calls skip the doomed attempt
+
+
+def _curl_get(url: str, params: dict | None, timeout: float) -> _CurlResponse:
+    import shutil
+    import subprocess
+
+    curl = shutil.which("curl")
+    if not curl:
+        raise RuntimeError("curl isn't installed")
+    full = requests.Request("GET", url, params=params).prepare().url
+    out = subprocess.run([curl, "-sS", "--max-time", str(int(timeout)), "-D", "-", full],
+                         capture_output=True, timeout=timeout + 10)
+    if out.returncode != 0:
+        raise RuntimeError(f"curl failed: {out.stderr.decode(errors='replace').strip()}")
+    raw = out.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    status, headers = 0, {}
+    while raw.startswith("HTTP/"):  # skip proxy/100-continue blocks; keep the last header block
+        head, _, raw = raw.partition("\n\n")
+        lines = head.split("\n")
+        status = int(lines[0].split()[1])
+        headers = {k.strip().lower(): v.strip() for k, _, v in (ln.partition(":") for ln in lines[1:]) if k}
+    return _CurlResponse(status, headers, raw)
+
+
+def http_get(url: str, params: dict | None = None, timeout: float = 20):
+    """requests.get, falling back to the system's curl when Python's TLS can't connect.
+
+    Some Python installs (notably the one bundled with macOS) ship an old SSL library that
+    api.the-odds-api.com rejects with a handshake failure, while curl on the same machine works.
+    """
+    global _USE_CURL
+    if not _USE_CURL:
+        try:
+            return requests.get(url, params=params, timeout=timeout)
+        except requests.exceptions.SSLError as e:
+            try:
+                r = _curl_get(url, params, timeout)
+            except Exception as ce:
+                raise requests.exceptions.SSLError(f"{e} (curl fallback also failed: {ce})") from e
+            _USE_CURL = True
+            return r
+    return _curl_get(url, params, timeout)
+
+
+def tls_info() -> str:
+    import ssl
+    import sys
+    return f"Python {sys.version.split()[0]}, {ssl.OPENSSL_VERSION}" + (" (using curl)" if _USE_CURL else "")
+
+
 def note_usage(headers) -> None:
     """Remember the latest credits-remaining figure The Odds API reported (shown on the odds page)."""
     rem = headers.get("x-requests-remaining")
@@ -121,7 +183,11 @@ def explain_error(e: Exception) -> str:
     msg = f"{type(e).__name__}: {e}"
     if isinstance(e, OddsAPIError):
         return str(e)
-    if isinstance(e, requests.exceptions.SSLError):
+    if isinstance(e, requests.exceptions.SSLError) and "HANDSHAKE" in str(e).upper():
+        hint = ("Your Python's SSL library is too old for api.the-odds-api.com (common with the Python that comes "
+                "with macOS). The app retries with curl automatically; if that also failed, install a current Python "
+                "from python.org and reinstall the requirements.")
+    elif isinstance(e, requests.exceptions.SSLError):
         hint = ("Something on this computer or network is intercepting secure connections (often antivirus 'web "
                 "shield'/HTTPS scanning, a work network or a VPN). Try another network or turn that scanning off.")
     elif isinstance(e, requests.exceptions.Timeout):
@@ -139,16 +205,17 @@ def check_connection(api_key: str | None = None) -> dict:
     api_key = api_key or get_api_key()
     base = API.rsplit("/", 1)[0]  # .../v4/sports
     try:
-        r = requests.get(f"{base}/", params={"apiKey": api_key}, timeout=20)
+        r = http_get(f"{base}/", params={"apiKey": api_key}, timeout=20)
     except Exception as e:
-        return {"ok": False, "message": explain_error(e)}
+        return {"ok": False, "message": f"{explain_error(e)} [{tls_info()}]"}
     if r.status_code != 200:
         return {"ok": False, "message": api_error(r)}
     note_usage(r.headers)
     nfl = any(sp.get("key") == "americanfootball_nfl" for sp in r.json())
     return {"ok": True, "message": f"Connected. Key accepted; credits left {r.headers.get('x-requests-remaining')}, "
                                    f"used this month {r.headers.get('x-requests-used')}"
-                                   + ("." if nfl else "; NFL isn't in season on the API right now."),
+                                   + ("." if nfl else "; NFL isn't in season on the API right now.")
+                                   + f" [{tls_info()}]",
             "remaining": r.headers.get("x-requests-remaining"), "used": r.headers.get("x-requests-used")}
 
 
@@ -170,7 +237,7 @@ def api_error(resp) -> str:
 
 def list_events(api_key: str) -> tuple[dict, str | None]:
     """Upcoming NFL events keyed by (home abbr, away abbr). This call costs no credits."""
-    r = requests.get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
+    r = http_get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
     if r.status_code != 200:
         raise OddsAPIError(api_error(r))
     return ({(_abbr(e.get("home_team")), _abbr(e.get("away_team"))): e for e in r.json()},
@@ -195,7 +262,7 @@ def fetch_props(api_key: str, games: pd.DataFrame, market_keys: list[str], parse
         if not ev:
             info["not_listed"] += 1
             continue
-        resp = requests.get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
+        resp = http_get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
             "apiKey": api_key, "regions": "us", "markets": ",".join(market_keys), "oddsFormat": "american"})
         if resp.status_code != 200:
             err = api_error(resp)

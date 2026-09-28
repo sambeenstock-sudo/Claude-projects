@@ -262,3 +262,23 @@ def test_book_defense_names_map_to_team_dst():
         {"name": "Yes", "description": "Philadelphia Eagles Defense", "price": 700},
         {"name": "Yes", "description": "Saquon Barkley", "price": -110}]}]}]}
     assert [r["player"] for r in tdo.parse_event_props(ev)] == ["CHI D/ST", "PHI D/ST", "Saquon Barkley"]
+
+
+def test_http_get_falls_back_to_curl_on_ssl_handshake_failure(monkeypatch):
+    import subprocess
+    import types
+
+    import requests
+
+    def broken(*a, **k):
+        raise requests.exceptions.SSLError("SSLV3_ALERT_HANDSHAKE_FAILURE")
+
+    raw = (b"HTTP/1.1 200 Connection Established\r\n\r\n"
+           b"HTTP/2 200\r\nx-requests-remaining: 490\r\ncontent-type: application/json\r\n\r\n[{\"id\": \"e1\"}]")
+    monkeypatch.setattr(tdo.requests, "get", broken)
+    monkeypatch.setattr(tdo, "_USE_CURL", False)
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/curl")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=raw, stderr=b""))
+    r = tdo.http_get("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events", {"apiKey": "k"})
+    assert r.status_code == 200 and r.headers["x-requests-remaining"] == "490" and r.json() == [{"id": "e1"}]
+    assert tdo._USE_CURL  # later calls go straight to curl
