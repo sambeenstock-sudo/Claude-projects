@@ -88,3 +88,10 @@ def test_fetch_week_saves_yardage_lines(monkeypatch, tmp_path):
                           "gameday": pd.to_datetime(["2026-10-04"]), "gametime": ["13:00"]})
     res = ys.fetch_week("k", games, ("rush",), now=datetime(2026, 9, 30, tzinfo=ET))
     assert res["with_props"] == 1 and len(ys.load_store()["g"]["rows"]) == 2
+
+
+def test_team_share_cap_never_shrinks_own_shares():
+    # No injuries: a starter at 98.5% plus a backup QB's old garbage-time share must not be rescaled.
+    p = pd.DataFrame({"game_id": "g", "team": "KC", "pos_group": "QB", "attempts_sh": [0.985, 0.6], "out": [False, False]})
+    out = ys._redistribute_share(p, "attempts_sh", same_pos_only=True)
+    assert list(out["attempts_sh_adj"]) == pytest.approx([0.985, 0.6])

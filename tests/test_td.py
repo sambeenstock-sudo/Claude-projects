@@ -80,8 +80,10 @@ def test_out_player_gives_expected_tds_to_same_position():
     p = service._availability(p, inj, tdm.TDConfig())
     assert list(p["play_prob"]) == [0.0, 1.0, 1.0]
     p = service._redistribute(p)
-    assert p.loc[1, "lam_boost"] == pytest.approx(0.8)  # all to the other RB
+    assert p.loc[1, "lam_boost"] == pytest.approx(0.8 * service.REDISTRIBUTE_FRESH)  # the other RB's fitted share
     assert p.loc[2, "lam_boost"] == 0
+    ongoing = service._redistribute(p.copy(), fresh=pd.Series([False, True, True]))
+    assert ongoing.loc[1, "lam_boost"] == pytest.approx(0.8 * service.REDISTRIBUTE_ONGOING)
 
 
 def test_questionable_partial_redistribution():
@@ -89,14 +91,16 @@ def test_questionable_partial_redistribution():
                               tdm.TDConfig(questionable_play_prob=0.8))
     p = service._redistribute(p)
     assert p.loc[0, "play_prob"] == 0.8
-    assert p.loc[1, "lam_boost"] == pytest.approx(0.8 * 0.2)
+    assert p.loc[1, "lam_boost"] == pytest.approx(0.8 * 0.2 * service.REDISTRIBUTE_FRESH)
 
 
 def test_cap_team_parts():
     p = _team_rows()
     p.loc[:, "lam_rush"] = 0.45  # players claim 0.9 rushing TDs but the team only expects 0.45
-    out = service._cap_team_parts(p)
-    assert out["lam_rush_part"].sum() == pytest.approx(0.45)
+    out = service._cap_team_parts(p.copy())
+    assert out["lam_rush_part"].sum() == pytest.approx(0.45 * service.CAP_RATIO["lam_rush_part"])
+    p.loc[:, "lam_rush"] = 0.85  # within the normal range: untouched
+    assert service._cap_team_parts(p.copy())["lam_rush_part"].sum() == pytest.approx(0.9)
 
 
 def test_apply_game_lines_fills_missing_line():

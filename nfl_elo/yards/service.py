@@ -33,11 +33,19 @@ def _redistribute_share(p: pd.DataFrame, col: str, same_pos_only: bool) -> pd.Da
             if w.sum() > 0:
                 p.loc[recv.index, col + "_adj"] += r[col] * w / w.sum()
         p.loc[t[t["out"]].index, col + "_adj"] = 0.0
-    # A share can't exceed 100%, and a team's shares can't add up to more than 100% (a backup who
-    # already started last week plus the injured starter's share would otherwise double count).
+    # Cap only what redistribution *added*: a team can't hand out more than the room left under 100% (a backup
+    # who already started last week plus the injured starter's share would otherwise double count).
+    # Players' own shares are never scaled down. They are each player's average over the games he played, so
+    # summing them across everyone who touched the ball lately (e.g. a backup QB's garbage-time series)
+    # routinely tops 100% with no injuries at all; rescaling that cut Mahomes from 98.5% to 62.5% of KC's passes.
+    own = p[col].fillna(0.0).where(~p["out"], 0.0)
+    added = (p[col + "_adj"] - p[col].fillna(0.0)).clip(lower=0.0).where(~p["out"], 0.0)
+    keys = [p["game_id"], p["team"]]
+    room = (1.0 - own.groupby(keys).transform("sum")).clip(lower=0.0)
+    given = added.groupby(keys).transform("sum")
+    scale = np.where(given > room, room / given.replace(0, np.nan), 1.0)
+    p[col + "_adj"] = np.where(p["out"], 0.0, own + added * np.nan_to_num(scale, nan=0.0))
     p[col + "_adj"] = p[col + "_adj"].clip(upper=1.0)
-    tot = p.groupby(["game_id", "team"])[col + "_adj"].transform("sum")
-    p[col + "_adj"] = np.where(tot > 1.0, p[col + "_adj"] / tot, p[col + "_adj"])
     return p
 
 

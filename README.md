@@ -158,8 +158,8 @@ Bets are stored locally in `data/bets.json`, and you can export them to CSV.
 > expected yards = team volume (carries / targets / attempts) × player share × efficiency
 
 - **Team volume:** team tendency + what the opponent faces + game script.
-- **Share:** recent usage, shrunk to the position average. Injured players' shares go to teammates, capped so no
-  team exceeds 100%.
+- **Share:** recent usage, shrunk to the position average. Injured players' shares go to teammates (only the handed-out
+  part is capped at the team's remaining room; players' own shares are never scaled down).
 - **Efficiency:** yards per carry / target / attempt, shrunk hard toward the position average and adjusted for the
   opponent's yards allowed.
 - **Wind:** lowers passing and receiving (about −14% and −11% at 20 mph).
@@ -183,8 +183,8 @@ with sportsbook prices after removing the vig.
 
 **How it works.** A player's expected TDs = his team's expected rushing/receiving TDs × his share of the team's
 opportunities (carry share, target share, red-zone/goal-line/end-zone usage and TD history, weighted toward recent
-games), plus returns and a position baseline. This is adjusted for the injury report (injured players' work goes to
-teammates at the same position). Team TDs come from the Vegas implied team total, or from team form and opponent
+games), plus returns and a position baseline. This is adjusted for the injury report (26% of a newly injured player's expected
+TDs goes to teammates at his position, fitted on 2017–2026 absences). Team TDs come from the Vegas implied team total, or from team form and opponent
 defense when there's no line. All weights are fit by maximum likelihood on 2017–present play-by-play.
 
 **First TD scorer and 2+ TDs** use the same expected-TD numbers (switch markets at the top of the TD pages).

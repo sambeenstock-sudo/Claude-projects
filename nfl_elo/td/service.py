@@ -49,12 +49,20 @@ def _roster_filter(rows, rosters):
     return rows[keep.values]
 
 
+# Players' rush / receiving TD parts summed over a team, relative to the team's expected TDs, among players who
+# played (2024-26 holdout): median 0.83 / 1.02, 99th percentile 1.17 / 1.29. The fitted weights don't sum to 1, so
+# capping at 1.0 (the old rule) cut every team's receiving TDs by ~25% and rushing by ~20% each week, a bias the
+# model was never trained with. Only trim beyond the historical 99th percentile (double-counted returning starters).
+CAP_RATIO = {"lam_rush_part": 1.17, "lam_rec_part": 1.29}
+
+
 def _cap_team_parts(p):
-    """If a team's players claim more than the team's expected rush/receiving TDs, scale down
-    (happens when a returning starter's old shares overlap his replacement's)."""
+    """If a team's players claim far more than the team's expected rush/receiving TDs (a returning starter's old
+    shares overlapping his replacement's), scale down to the historical 99th-percentile ratio."""
     for part, team_col in (("lam_rush_part", "lam_rush"), ("lam_rec_part", "lam_pass")):
         tot = p.groupby(["game_id", "team"])[part].transform("sum")
-        scale = np.where(tot > p[team_col], p[team_col] / tot.replace(0, np.nan), 1.0)
+        limit = p[team_col] * CAP_RATIO[part]
+        scale = np.where(tot > limit, limit / tot.replace(0, np.nan), 1.0)
         p[part] = p[part] * np.nan_to_num(scale, nan=1.0)
     return p
 
@@ -85,12 +93,38 @@ def _availability(p, injuries, cfg: tdm.TDConfig):
     return p
 
 
-def _redistribute(p):
-    """Give an unavailable player's expected TDs to teammates at his position."""
+# Share of an unavailable player's expected TDs that his same-position teammates pick up beyond what their own
+# recent usage already shows. Fitted on 2017-2026 absences (Poisson MLE on actual TDs): a *new* absence (he played
+# the team's previous game) moves ~26%; an ongoing one ~0%, because backups' recent shares already reflect it.
+# Giving 100% (the old rule) predicted 33% TD rates for boosted players who actually scored 24%.
+REDISTRIBUTE_FRESH = 0.26
+REDISTRIBUTE_ONGOING = 0.0
+
+
+def _played_last_game(p: pd.DataFrame, schedule: pd.DataFrame) -> pd.Series:
+    """True when the player played in his team's most recent completed game (so an absence now is new)."""
+    done = schedule[schedule["completed"]].sort_values(["gameday", "game_id"])
+    last = {}
+    for g in done.itertuples():
+        last[g.home_team] = g.game_id
+        last[g.away_team] = g.game_id
+    try:
+        played = set(map(tuple, tdd.load_played()[["game_id", "player_id"]].values))
+    except Exception:
+        return pd.Series(True, index=p.index)
+    return pd.Series([(last.get(t), pid) in played for t, pid in zip(p["team"], p["player_id"])], index=p.index)
+
+
+def _redistribute(p, fresh: pd.Series | None = None):
+    """Give part of an unavailable player's expected TDs to teammates at his position (see REDISTRIBUTE_*)."""
     p["lam_boost"] = 0.0
+    fresh = fresh if fresh is not None else pd.Series(True, index=p.index)
     for (gid, team), t in p.groupby(["game_id", "team"]):
         for i, r in t[t["play_prob"] < 1].iterrows():
-            vac = r["lam"] * (1 - r["play_prob"])  # his TDs in the games he misses
+            share = REDISTRIBUTE_FRESH if fresh.get(i, True) else REDISTRIBUTE_ONGOING
+            vac = r["lam"] * (1 - r["play_prob"]) * share  # his TDs in the games he misses
+            if vac <= 0:
+                continue
             recv = t[(t.index != i) & (t["pos_group"] == r["pos_group"]) & (t["play_prob"] > 0)]
             if recv.empty:
                 recv = t[(t.index != i) & (t["play_prob"] > 0)]
@@ -150,7 +184,7 @@ def week_predictions(fit, frames, schedule, season, week, injuries=None, rosters
     p = _cap_team_parts(p.reset_index(drop=True))
     p["lam"] = p[list(tdm.PARTS)].sum(axis=1)
     p = _availability(p, injuries, cfg)
-    p = _redistribute(p)
+    p = _redistribute(p, _played_last_game(p, schedule))
     lam_play = p["lam"] + p["lam_boost"]
     p["lam_final"] = lam_play
     p["p_if_plays"] = tdm.calibrate(1 - np.exp(-lam_play.values), fit)

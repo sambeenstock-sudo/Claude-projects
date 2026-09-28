@@ -110,12 +110,14 @@ st.markdown(f"""
 - **Injury report** (ESPN, or the official NFL report, plus your manual overrides on the Injuries page):
   Out / IR = 0% chance to play; **Doubtful = {fit.cfg.doubtful_play_prob:.0%}**; **Questionable = {fit.cfg.questionable_play_prob:.0%}**
   (change these in the sidebar). Model % = chance he plays × chance he scores if he plays.
-- **Redistribution:** when a player is out, his expected TDs go to **teammates at the same position**, in proportion to
-  their own usage. If the RB1 is out, the RB2 inherits most of his goal-line work.
+- **Redistribution:** when a player is newly out (he played last game), **26%** of his expected TDs go to teammates at
+  the same position, in proportion to their usage. For an absence that's already ongoing, nothing extra moves, because
+  the backups' recent usage already shows their bigger role. Both numbers were fitted on 2017–2026 absences; the old
+  "give them everything" rule predicted 33% TD rates for boosted backups who actually scored 24%.
 - **Roster checks:** players on IR, released or traded (per the weekly nflverse rosters) are removed. Active players
   returning from injury, or new to a team, are added back using their most recent usage.
-- **Overlap cap:** if returning players push a team's claimed rushing or receiving TDs above the team total, everyone
-  is scaled down proportionally.
+- **Overlap cap:** if returning players push a team's claimed rushing or receiving TDs far above the team total
+  (beyond the historical 99th percentile: 1.17× rushing, 1.29× receiving), everyone is scaled down to that level.
 """)
 
 st.header("4 · Probability and calibration")
