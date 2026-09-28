@@ -173,7 +173,68 @@ def sidebar_config() -> ModelConfig:
                          "(otherwise they refresh automatically every 1–3 hours)."):
         refresh_data()
         st.rerun()
+    slip_sidebar()
     return cfg
+
+
+# ------------------------------------------------------------------ parlay slip (shared by every page)
+def slip() -> list:
+    if "slip" not in st.session_state:
+        st.session_state.slip = []
+    return st.session_state.slip
+
+
+def add_to_slip(leg: dict) -> None:
+    s = slip()
+    if any(l.get("label") == leg.get("label") and l.get("game_id") == leg.get("game_id") for l in s):
+        st.session_state["slip_msg"] = f"Already on your parlay slip: {leg['label']}"
+        return
+    s.append(leg)
+    st.session_state["slip_msg"] = f"Added to parlay slip: {leg['label']}"
+
+
+def slip_prices(legs: list) -> dict:
+    """Vegas (legs multiplied, the way books price parlays) and model (with same-game correlation) prices."""
+    from . import parlay
+    from .odds import prob_to_american
+
+    res = parlay.price(legs)
+    book = parlay.book_parlay_odds(legs)
+    j = res.get("joint")
+    return {"book_odds": book, "model_prob": j, "model_odds": prob_to_american(j) if j and 0 < j < 1 else None,
+            "independent": res.get("independent"), "games": res.get("games", []), "note": res.get("note")}
+
+
+def slip_sidebar() -> None:
+    if msg := st.session_state.pop("slip_msg", None):
+        st.toast(msg, icon="🧾")
+    legs = slip()
+    if not legs:
+        return
+    with st.sidebar.container(border=True):
+        st.markdown(f"**🧾 Parlay slip · {len(legs)} leg{'s' if len(legs) != 1 else ''}**")
+        for i, l in enumerate(list(legs)):
+            c1, c2 = st.columns([5, 1])
+            odds = l.get("vegas_odds")
+            c1.caption(f"{l['label']}" + (f" ({odds:+.0f})" if odds else ""))
+            if c2.button("", icon=":material/close:", key=f"slip_rm_{i}_{l['label']}", help="Remove this leg"):
+                legs.pop(i)
+                st.rerun()
+        if len(legs) >= 2:
+            pr = slip_prices(legs)
+            v = f"{pr['book_odds']:+.0f}" if pr["book_odds"] else "–"
+            m = f"{pr['model_odds']:+.0f}" if pr["model_odds"] else "–"
+            st.markdown(f"Vegas **{v}** · Model fair **{m}**")
+            corr = [g for g in pr["games"] if g["legs"] > 1 and not g["impossible"]]
+            if any(g["impossible"] for g in pr["games"]):
+                st.caption("⚠️ " + next(g["impossible"] for g in pr["games"] if g["impossible"]))
+            elif corr:
+                st.caption("Same-game legs priced with correlation (×" +
+                           ", ×".join(f"{g['lift']:.2f}" for g in corr) + ").")
+        st.page_link("views/bet_tracker.py", label="Place it in the Bet tracker →", icon="📒")
+        if st.button("Clear slip", key="slip_clear"):
+            legs.clear()
+            st.rerun()
 
 
 def betting_week(sched: pd.DataFrame, season: int, share: float = 0.75) -> int:
@@ -326,3 +387,35 @@ def odds_board_html(r) -> str:
         html.append(f'<div class="sp"><span class="m">{_spread(m_sp)}</span> / <span class="v">{_spread(v_sp)}</span></div>')
     html.append("</div>")
     return "".join(html)
+
+
+def week_game_legs(cfg: ModelConfig, season: int, week: int, df: pd.DataFrame) -> dict:
+    """game_id -> {name: leg} for moneyline, spread and total bets on every game in ``df`` (a week_table)."""
+    from . import bets, parlay
+    from .totals import ui as tot_ui
+
+    try:
+        tdf, _, _ = tot_ui.totals_week(cfg, season, week, tot_ui.TotalsConfig())
+        tmap = tdf.set_index("game_id")
+    except Exception:
+        tmap = None
+    out = {}
+    for _, w in df.iterrows():
+        t = tmap.loc[w["game_id"]] if tmap is not None and w["game_id"] in tmap.index else None
+        w = w.copy()
+        w["season"], w["week"] = season, week
+        out[w["game_id"]] = parlay.game_legs(w, t, bets.spread_model_prob)
+    return out
+
+
+def parlay_popover(container, legs: dict, key: str, label: str = "➕ Add to parlay") -> None:
+    """A popover listing bets (name -> leg); clicking one adds it to the shared parlay slip."""
+    if not legs:
+        return
+    with container.popover(label, use_container_width=True):
+        for name, leg in legs.items():
+            p, o = leg.get("model_prob"), leg.get("vegas_odds")
+            text = name + (f"  ·  {o:+.0f}" if o else "") + (f"  ·  model {p:.0%}" if p else "")
+            if st.button(text, key=f"{key}_{name}", use_container_width=True):
+                add_to_slip(leg)
+                st.rerun()

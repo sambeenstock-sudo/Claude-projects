@@ -58,7 +58,7 @@ with nflverse's closing line.
 
 | Page | What it shows |
 |---|---|
-| **This Week** | Pick, win %, model spread, and Vegas no-vig %, with a per-game "why" breakdown |
+| **This Week** | Per-game cards with both teams' win % and moneylines (model fair vs Vegas) and spreads, plus a "why" breakdown |
 | **Model vs Vegas** | Dumbbell chart and table of model vs. Vegas, with edge, EV/$100, Kelly, and value flags |
 | **Power Ratings** | All 32 teams: rating, preseason prior, in-season form, prior weight, QB, and rating history |
 | **Injuries** | Auto-pulled report, Elo cost per team/player, and an editable manual-override table |
@@ -126,6 +126,19 @@ from the books are matched to the model by normalized name, with a fallback to a
 
 Game-line priority: an Odds API fetch from the last 24 hours (median across US books) > ESPN > an older Odds API fetch
 > nflverse. Every page's line source label says which one it used.
+
+## 🎟️ Parlays (cross-game and same-game)
+
+Press **➕ Add to parlay** on any game card (This Week, Model vs Vegas) or in the player breakdown on TD Scorers and
+Yardage props. The slip follows you in the sidebar with the Vegas price (legs multiplied) and the model's fair price;
+place it from the **Bet tracker**, where you can also type your book's own parlay/SGP price.
+
+- **Different games** are independent, so their probabilities multiply.
+- **Same game (SGP)** legs are priced with their correlation: simulated final scores for moneylines, spreads, totals and
+  team totals (so "win and cover" is priced exactly), the TD game simulation for TD legs, and yardage links measured on
+  2017–2025 games (e.g. a QB over his passing median goes with the game over ×1.24 and with a teammate's receiving
+  over ×1.17; an RB's rushing over goes with his team winning ×1.16). Impossible combos (both teams to win, over and
+  under) are flagged.
 
 ## 📒 Bet tracker
 

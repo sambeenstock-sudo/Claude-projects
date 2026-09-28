@@ -98,6 +98,7 @@ def build_leg() -> dict | None:
         w = wk[wk["game_id"] == g["game_id"]].iloc[0]
         team = c1.selectbox("Team", [g["away_team"], g["home_team"]], key="bt_team")
         home = team == g["home_team"]
+        leg["ctx"] = {"home_team": g["home_team"], "away_team": g["away_team"], "mu_margin": float(w["model_margin"])}
         if market == "Moneyline":
             model_p = w["p_home"] if home else 1 - w["p_home"]
             vegas = w["home_ml"] if home else w["away_ml"]
@@ -125,7 +126,8 @@ def build_leg() -> dict | None:
             vo = r["over_odds"] if side == "Over" else r["under_odds"]
             vegas = vo if pd.notna(vo) else -110.0
             leg.update(selection=side, side=side, line=float(line), teams=[g["away_team"], g["home_team"]],
-                       label=f"{g['away_team']}/{g['home_team']} {side} {line:g}")
+                       label=f"{g['away_team']}/{g['home_team']} {side} {line:g}",
+                       ctx={"home_team": g["home_team"], "away_team": g["away_team"], "mu_total": float(r["total"])})
         else:
             team = c3.selectbox("Team", [g["away_team"], g["home_team"]], key="bt_tteam")
             r = tteams[(tteams["game_id"] == g["game_id"]) & (tteams["team"] == team)].iloc[0]
@@ -136,7 +138,8 @@ def build_leg() -> dict | None:
             vo = r.get("tt_over_odds") if side == "Over" else r.get("tt_under_odds")
             vegas = vo if vo is not None and pd.notna(vo) and pd.notna(r.get("tt_line")) and r["tt_line"] == line else np.nan
             leg.update(selection=f"{team} {side}", team=team, side=side, line=float(line),
-                       label=f"{team} team total {side} {line:g}")
+                       label=f"{team} team total {side} {line:g}",
+                       ctx={"home_team": g["home_team"], "away_team": g["away_team"]})
         model_p = (po if side == "Over" else pu) / max(po + pu, 1e-9)
     elif market in ("Anytime TD", "First TD", "2+ TDs"):
         from nfl_elo.td import ui as td_ui
@@ -152,7 +155,9 @@ def build_leg() -> dict | None:
         pp = max(r["play_prob"], 1e-9)
         model_p = {"Anytime TD": r["p_if_plays"], "First TD": r["p_first_td"] / pp, "2+ TDs": r["p_2plus"] / pp}[market]
         vegas = r.get({"Anytime TD": "best_odds", "First TD": "best_odds_first", "2+ TDs": "best_odds_2plus"}[market])
-        leg.update(selection=r["player"], player_id=r["player_id"], team=r["team"], label=f"{r['player']} {market}")
+        leg.update(selection=r["player"], player_id=r["player_id"], team=r["team"], label=f"{r['player']} {market}",
+                   ctx={"lam": float(-np.log(1 - min(float(r["p_if_plays"]), 0.999))), "lam_off": float(r["lam_off"]),
+                        "pos": r["pos_group"], "home_team": g["home_team"], "away_team": g["away_team"]})
     elif market in bk.YARD_MARKETS:
         from nfl_elo.yards import model as ym
         from nfl_elo.yards import service as ys
@@ -177,7 +182,8 @@ def build_leg() -> dict | None:
         vo = r["best_over"] if side == "Over" else r["best_under"]
         vegas = vo if pd.notna(vo) and pd.notna(r["line"]) and r["line"] == line else np.nan
         leg.update(selection=r["player"], player_id=r["player_id"], team=r["team"], side=side, line=float(line),
-                   label=f"{r['player']} {side} {line:g} {market.lower()}")
+                   label=f"{r['player']} {side} {line:g} {market.lower()}",
+                   ctx={"pos": r["pos_group"], "home_team": g["home_team"], "away_team": g["away_team"]})
     else:  # Other
         desc = c1.text_input("Describe the bet", key="bt_desc")
         team = c2.selectbox("Team (optional)", ["—", g["away_team"], g["home_team"]], key="bt_oteam")
@@ -201,7 +207,7 @@ def mult_text(leg):
     return v, m
 
 
-with st.expander("➕ Place a bet", expanded=not raw):
+with st.expander("➕ Place a bet", expanded=not raw or bool(st.session_state.get("slip"))):
     leg = build_leg()
     if leg:
         v, m = mult_text(leg)
@@ -217,39 +223,55 @@ with st.expander("➕ Place a bet", expanded=not raw):
             st.success(f"Placed {mmoney(stake)} on {leg['label']}.")
             st.rerun()
         if b2.button("Add to parlay slip", disabled=not leg.get("selection")):
-            st.session_state.slip.append(leg)
+            ui.add_to_slip(leg)
             st.rerun()
 
     if st.session_state.slip:
         st.markdown("#### 🧾 Parlay slip")
+        st.caption("Add legs here or with **➕ Add to parlay** on This Week, Model vs Vegas, TD Scorers and Yardage props. "
+                   "Legs from different games multiply; legs from the same game (an SGP) are priced with their "
+                   "correlation: the score simulation for sides/totals, the TD game simulation, and yardage links "
+                   "measured on 2017-2025 games.")
         slip = st.session_state.slip
-        vm = np.prod([bk.multipliers(l)[0] for l in slip])
-        mm = np.prod([bk.multipliers(l)[1] for l in slip])
+        pr = ui.slip_prices(slip)
         st.dataframe(pd.DataFrame({
             "Leg": [l["label"] for l in slip],
+            "Game": [l.get("game_id") or "" for l in slip],
             "Vegas": [f"{bk.vegas_odds_of(l):+.0f}" if pd.notna(bk.vegas_odds_of(l)) else "n/a" for l in slip],
             "Model %": [l.get("model_prob") for l in slip],
         }), hide_index=True, width="stretch", column_config={"Model %": st.column_config.NumberColumn(format="percent")})
-        same_game = len({l["game_id"] for l in slip}) == 1 and len(slip) > 1
-        if same_game:
-            st.caption("All legs are from one game. The model multiplier here treats them as independent; the "
-                       "**SGP builder** prices correlated same-game TD/total/winner parlays and can log them here.")
+        for gsum in pr["games"]:
+            if gsum["impossible"]:
+                st.error(f"{gsum['game_id']}: {gsum['impossible']}")
+            elif gsum["legs"] > 1:
+                st.caption(f"Same-game ({gsum['game_id']}, {gsum['legs']} legs): model "
+                           f"{gsum['joint']:.1%} together vs {gsum['independent']:.1%} if independent "
+                           f"(×{gsum['lift']:.2f} correlation).")
+        if pr["note"]:
+            st.caption(pr["note"])
+        vm = bk.decimal(pr["book_odds"]) if pr["book_odds"] else np.nan
+        mm = 1 / pr["model_prob"] if pr["model_prob"] else np.nan
         c1, c2, c3, c4 = st.columns([1.2, 1.4, 2, 2])
         pstake = c1.number_input("Parlay amount ($)", min_value=0.0, value=10.0, step=5.0, key="bt_pstake")
         book = c2.number_input("Book's parlay price (optional)", value=0, step=10, key="bt_pbook",
-                               help="If your book quotes a different price than the legs multiplied together")
+                               help="Books price same-game parlays their own way; type your book's SGP price to use it")
         if abs(book) >= 100:
             vm = bk.decimal(book)
-        c3.markdown(f"**Vegas:** {vm:.2f}× → pays **{mmoney(pstake * vm) if pd.notna(vm) else '–'}**")
-        c4.markdown(f"**Model:** {mm:.2f}× → pays **{mmoney(pstake * mm) if pd.notna(mm) else '–'}**")
+        c3.markdown(f"**Vegas:** {vm:.2f}× → pays **{mmoney(pstake * vm)}**" if pd.notna(vm) else
+                    "**Vegas:** n/a (a leg has no book price yet; type your book's parlay price)")
+        c4.markdown((f"**Model:** {mm:.2f}× → pays **{mmoney(pstake * mm)}**" if pd.notna(mm) else "**Model:** n/a")
+                    + (f"  \nfair price {pr['model_odds']:+.0f} ({pr['model_prob']:.1%})" if pr["model_odds"] else ""))
         b1, b2, _ = st.columns([1, 1, 3])
-        if b1.button(f"Place {len(slip)}-leg parlay", type="primary", disabled=pstake <= 0 or len(slip) < 2):
+        impossible = any(gs["impossible"] for gs in pr["games"])
+        if b1.button(f"Place {len(slip)}-leg parlay", type="primary", disabled=pstake <= 0 or len(slip) < 2 or impossible):
             first = slip[0]
+            vegas_price = float(book) if abs(book) >= 100 else (float(pr["book_odds"]) if pr["book_odds"] else None)
+            one_game = len({l["game_id"] for l in slip}) == 1
             bk.add_bet({"season": first["season"], "week": max(l["week"] for l in slip),
-                        "game_id": first["game_id"] if len({l["game_id"] for l in slip}) == 1 else None,
+                        "game_id": first["game_id"] if one_game else None,
                         "market": "Parlay", "selection": " + ".join(l["label"] for l in slip),
-                        "label": f"{len(slip)}-leg parlay", "legs": slip, "stake": float(pstake),
-                        "vegas_odds": float(book) if abs(book) >= 100 else None, "model_prob": None})
+                        "label": f"{len(slip)}-leg {'SGP' if one_game else 'parlay'}", "legs": list(slip),
+                        "stake": float(pstake), "vegas_odds": vegas_price, "model_prob": pr["model_prob"]})
             st.session_state.slip = []
             st.success("Parlay placed.")
             st.rerun()

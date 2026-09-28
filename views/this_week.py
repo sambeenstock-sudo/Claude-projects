@@ -24,6 +24,8 @@ st.markdown(ui.ODDS_BOARD_CSS, unsafe_allow_html=True)
 st.caption("Each card: both teams' win chances and moneylines from the **model** (fair price, no vig) and from **Vegas** "
            "(no-vig win % and the book's actual moneyline), plus each side's spread (model / Vegas).")
 
+legs_by_game = ui.week_game_legs(cfg, season, week, df)
+
 for r in df.sort_values(["gameday", "gametime"]).itertuples():
     fav, fav_p = (r.home_team, r.p_home) if r.p_home >= 0.5 else (r.away_team, 1 - r.p_home)
     with st.container(border=True):
@@ -38,6 +40,8 @@ for r in df.sort_values(["gameday", "gametime"]).itertuples():
             side = r.home_team if d > 0 else r.away_team
             c1.markdown(f"Model is **{abs(d):.1f} pts** higher on **{side}** than Vegas" if abs(d) >= 0.5
                         else "Model and Vegas agree")
+        if not r.locked:
+            ui.parlay_popover(c1, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
         c2.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
 
         lock = ("🔒 pre-game numbers locked" + (f" (saved {pd.Timestamp(r.locked_at):%a %I:%M %p} ET)"

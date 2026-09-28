@@ -16,6 +16,7 @@ st.title(f"🎯 TD scorers · {season} Week {week}")
 players, dst, info = tui.td_week(season, week, cfg, s)
 MARKET_NAMES = {"anytime": "Anytime TD", "first": "First TD scorer", "2plus": "2+ TDs"}
 market = st.radio("Market", list(MARKET_NAMES), format_func=MARKET_NAMES.get, horizontal=True, key="td_market")
+raw_players = players.copy()  # before market_view overwrites the generic odds columns
 if not players.empty:
     players = tui.market_view(players, market)
     dst = tui.market_view(dst, market) if market != "2plus" else dst.iloc[0:0]
@@ -102,6 +103,13 @@ labels = (view["player"] + " (" + view["team"] + ", " + view["position"] + ")").
 if labels:
     pick = st.selectbox("Player", labels)
     r = view.iloc[labels.index(pick)]
+    if not bool(r.get("locked", False)):
+        from nfl_elo import parlay
+        raw = raw_players[(raw_players["player_id"] == r["player_id"]) & (raw_players["game_id"] == r["game_id"])]
+        if not raw.empty:
+            rr = raw.iloc[0]
+            ui.parlay_popover(st, {m: parlay.td_leg(rr, m) for m in ("Anytime TD", "First TD", "2+ TDs")},
+                              key=f"td_{rr['player_id']}", label=f"➕ Add {rr['player']} to parlay")
     ex = service.explain_row(r, fit)
     ex = ex[ex["Expected TDs"].abs() > 1e-4].sort_values("Expected TDs")
     left, right = st.columns([3, 2])

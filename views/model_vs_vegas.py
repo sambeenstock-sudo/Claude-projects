@@ -52,6 +52,7 @@ st.subheader("Both sides, model vs Vegas")
 st.markdown(ui.ODDS_BOARD_CSS, unsafe_allow_html=True)
 st.caption("Win chance and moneyline for each team: **model** fair price (no vig) vs **Vegas** no-vig % and the book's "
            "moneyline, with each side's spread. Sorted by the size of the disagreement.")
+legs_by_game = ui.week_game_legs(cfg, season, week, df)
 cards = list(df.itertuples())
 for i in range(0, len(cards), 2):
     cols = st.columns(2)
@@ -61,6 +62,8 @@ for i in range(0, len(cards), 2):
             edge = "" if pd.isna(r.edge) else f" · edge **{r.edge:.1%}** on **{r.value_side}**"
             st.markdown(f"**{r.matchup}** · {status}{edge}")
             st.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
+            if not r.locked:
+                ui.parlay_popover(st, legs_by_game.get(r.game_id, {}), key=f"mv_{r.game_id}")
 
 # --- table --------------------------------------------------------------------------------
 table = pd.DataFrame({

@@ -16,7 +16,8 @@ nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
   snapshots.py      locks each game's model + line at kickoff (data/snapshots.json)
-  ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling
+  ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling,
+                    odds_board_html (both-team model vs Vegas cards), shared parlay slip (slip_sidebar, parlay_popover)
   data/
     cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails);
                     cached_pickle keeps fitted TD/yardage models on disk keyed by data version + code mtime
@@ -47,6 +48,8 @@ nfl_elo/
   yards/            yardage props: model.py (volume × share × efficiency, empirical outcome ratios),
                     service.py (weekly projections, injury share redistribution, Odds API / manual lines),
                     backtest.py (calibration by percentile; CLI: python -m nfl_elo.yards.backtest), ui.py (cached fit)
+  parlay.py         parlay leg builders (game_legs / td_leg / yard_leg) + price(): cross-game legs multiply; same-game
+                    legs use a score simulation (sides/totals), td/sgp.py (TD legs) and measured yardage lifts
   bets.py           fake-money bet tracker: storage (data/bets.json), grading, parlays, Vegas vs model multipliers/payouts,
                     paper_summary, closing lines, CLV
   td/               anytime-TD model (separate from Elo)

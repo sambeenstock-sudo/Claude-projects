@@ -117,6 +117,13 @@ with rgt:
     custom = st.number_input("Try a line", value=default_line, step=0.5, key=f"yd_line_{pick}_{stat}")
     po = float(ym.prob_over([custom], [r[f"exp_{stat}"]], fit, stat)[0])
     st.markdown(f"**P(over {custom:g}) = {po:.1%}** · P(under) = {1 - po:.1%}")
+    if not bool(r.get("locked", False)):
+        from nfl_elo import parlay
+        at_book = pd.notna(r["line"]) and float(r["line"]) == float(custom)
+        mkt = ym.STATS[stat]["label"]
+        ui.parlay_popover(st, {f"{side} {custom:g}": parlay.yard_leg(
+            r, mkt, side, custom, po, (r["best_over"] if side == "Over" else r["best_under"]) if at_book else None)
+            for side in ("Over", "Under")}, key=f"yd_{r['player_id']}_{stat}_{custom}", label=f"➕ Add {r['player']} to parlay")
 with l:
     ratios = fit.resid[stat]["ratios"][int(ym._bucket([r[f"exp_{stat}"]], fit, stat)[0])]
     sample = np.clip(ratios * r[f"exp_{stat}"], -10, None)
