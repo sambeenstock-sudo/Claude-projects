@@ -2,17 +2,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-data/cache/
-data/overrides.json
-data/snapshots.json
-data/odds_api_key.txt
-data/td_odds.json
-data/td_manual_odds.json
-data/td_snapshots.json
-data/totals_snapshots.json
-data/team_totals_odds.json
-data/team_totals_manual.json
-data/bets.json
-data/yardage_odds.json
-data/yardage_manual.json
-data/yardage_snapshots.json
+# everything the app writes under data/ is local (cache, odds, bets, snapshots, API usage)
+data/*
+!data/.gitkeep
