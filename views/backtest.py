@@ -8,10 +8,10 @@ cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 model = ui.get_model(cfg)
 
-st.title("🧪 Backtest vs Vegas closing lines")
-st.caption("Every game is predicted with only information available before kickoff: ratings, rest, the actual "
-           "starting QB, play-by-play efficiency, and that week's official injury report (since 2016). Move the "
-           "sliders under *Model settings* to see how each assumption changes accuracy.")
+ui.page_header("Backtest vs Vegas closing lines", "How the game model would have done in past seasons.",
+               how="Every game is predicted with only information available before kickoff: ratings, rest, the actual "
+                   "starting QB, play-by-play efficiency, and that week's official injury report (since 2016). Change "
+                   "**Model settings** in the sidebar to see how each assumption changes accuracy.")
 
 all_df = scored_games(model.history_frame(), sched)
 lo, hi = int(all_df["season"].min()), int(all_df["season"].max())

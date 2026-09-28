@@ -44,8 +44,8 @@ data is cached in `data/cache/`.
 
 There's nothing to load by hand. Scores come from nflverse, which usually posts results a few hours
 after games finish. The app re-checks every 1–3 hours, rebuilds the ratings whenever new results
-arrive, and opens on the current week. The sidebar shows **Results through …** so you can see how
-current it is. To pull the latest scores, lines and injuries right now, click **🔄 Refresh data**.
+arrive, and opens on the current week. The **Sportsbook odds** page shows **Results through …** so you can see how
+current it is. To pull the latest scores, lines and injuries right now, click **Refresh all data now** there.
 
 **Pre-game numbers lock at kickoff.** Every time you open a week, the model's prediction and the
 Vegas line for games that haven't started are saved to `data/snapshots.json`, and each save
@@ -56,17 +56,35 @@ with nflverse's closing line.
 
 ## Pages
 
-| Page | What it shows |
-|---|---|
-| **This Week** | Per-game cards with both teams' win % and moneylines (model fair vs Vegas) and spreads, plus a "why" breakdown |
-| **Model vs Vegas** | Dumbbell chart and table of model vs. Vegas, with edge, EV/$100, Kelly, and value flags |
-| **Power Ratings** | All 32 teams: rating, preseason prior, in-season form, prior weight, QB, and rating history |
-| **Injuries** | Auto-pulled report, Elo cost per team/player, and an editable manual-override table |
-| **Backtest** | Log loss, Brier score, accuracy, ATS record and calibration vs. Vegas closing lines, for any range of seasons |
-| **How the model works** | The formulas, using the current settings |
+The app opens on **Best bets**. Pages are grouped in the sidebar:
 
-Every model constant can be changed live under **Model settings** in the sidebar. The backtest
-re-runs with your settings, so you can check whether a change actually helps.
+| Group | Page | What it shows |
+|---|---|---|
+| | **Best bets** | Every priced bet this week (sides, totals, team totals, TD and stat props) ranked by EV at the best price, as cards or a table, with one-click "add to parlay" and an alert for new +EV bets since the last odds refresh |
+| Games | **This week** | Game cards (logos, team colors) with badges for rest, travel, weather, QB/injury news, line movement and a model-confidence grade; compact one-line view or full odds boards, plus the "why" breakdown |
+| | **Model vs Vegas** | Dumbbell chart, then cards or a table: edge, EV, Kelly, line move (open → now), best moneyline at any book |
+| | **Over / under** | Game and team totals vs Vegas, weather, calibrated leans |
+| | **Alt lines & halves** | Model and market-implied fair prices for every alternate spread/total; 1st-half and 1st-quarter lines |
+| | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, win-total calculator |
+| Players | **TD scorers**, **Top TD bets** | Anytime / first / 2+ TD model vs book prices, with a last-6-games touches sparkline |
+| | **Stat props** | Yards, receptions, rush/pass attempts, completions, passing TDs, INTs, rush+rec yards, longest reception/rush |
+| | **Fantasy (PPR)** | Projections vs ESPN with matchup grades, start/sit comparisons and rest-of-season rankings |
+| Betting | **SGP builder**, **Bet tracker**, **Sportsbook odds** | Same-game parlays; fake-money tracker with tabs, bankroll and Kelly stake suggestions; odds refresh, API budget, arbitrage & middles finder |
+| Model & research | **Model scorecard** | This season's record: straight up, ATS, O/U, log loss vs Vegas, how often lines moved toward the model, TD and stat-prop grading |
+| | **Power ratings**, **Team stats** | Elo ratings and history; EPA/play, success rate, pace, 3rd down, red zone, ATS and O/U records |
+| | **Injuries** | Impact summary (Elo cost and who picks up the slack), full list and manual overrides |
+| | **Backtest**, **How the models work** | Historical accuracy; every model explained on one page |
+
+**Layout conventions:** every page has the same header (title, one-line summary, a **Settings** popover for that
+page's options and a **How it works** popover), a row of summary cards, then the main content. The sidebar holds only
+the season/week picker, **Model settings** and the parlay slip. Tables show their key columns; switch on **All
+columns** for the rest, and click a row for the player breakdown. Missing values show as "—".
+
+**Colors:** blue = model, orange = Vegas; green = good for you (positive edge/EV, wins), red = bad, amber = caution
+(questionable, short week, wind). The theme (light and dark) is in `.streamlit/config.toml`.
+
+Every Elo constant can be changed live under **Model settings** in the sidebar. The backtest re-runs with your
+settings, so you can check whether a change actually helps.
 
 ## 🔢 Over / under (game totals and team totals)
 
@@ -183,7 +201,7 @@ Consistently positive CLV shows your edges are real within a few dozen bets. Win
 plots actual profit against CLV-expected profit, so you can see luck vs. skill, and breaks everything down by market.
 Bets are stored locally in `data/bets.json`, and you can export them to CSV.
 
-## 📏 Stat props (yards, receptions, interceptions)
+## 📏 Stat props
 
 > expected yards = team volume (carries / targets / attempts) × player share × efficiency
 
@@ -201,6 +219,36 @@ happen at their true rates. **Holdout 2024–26:** lines at the model's 20/35/50
 82/67/52/36/19% (rushing), 77/66/51/35/20% (receiving) and 83/67/52/35/18% (passing). Book lines come from The Odds API
 (player_rush_yds / player_reception_yds / player_pass_yds) or manual entry, with exact two-way de-vig. The tracker grades
 yardage bets from box scores.
+
+**Newer props** use the same frame: rush attempts and pass attempts (volume × share), completions (attempts ×
+completion %), passing TDs (attempts × TD rate, negative binomial), rush + rec yards (sum, with its own measured
+spread), and longest reception / rush (the best of N gains drawn from the position's real gain distribution, stretched
+by the player's yards per touch, N = expected catches or carries). Holdout 2024–26:
+
+| Prop | Avg actual | Avg projected | At or above the median (want ~50%) | Below 10th / above 90th pct (want 10% / 10%) |
+|---|---|---|---|---|
+| Rush attempts | 11.66 | 11.65 | 50.7% | 8.5% / 9.0% |
+| Pass attempts | 30.28 | 30.41 | 49.6% | 7.1% / 6.8% |
+| Completions | 19.52 | 19.73 | 50.3% | 6.8% / 6.9% |
+| Passing TDs | 1.44 | 1.40 | (counts: 0/1/2 lumps) | — / 5.4% |
+| Rush + rec yards | 50.3 | 50.0 | 51.0% | 7.2% / 8.9% |
+| Longest reception | 16.3 | 16.7 | 50.4% | 2.9% / 10.0% |
+| Longest rush | 13.0 | 13.0 | 49.0% | 6.9% / 9.9% |
+
+## 1st half / 1st quarter and alternate lines
+
+Quarter scores from play-by-play since 2016, fitted against the closing full-game line: 1H margin = 0.52 + 0.54 ×
+full-game margin, 1H total = −0.64 + 0.52 × total; 1Q 0.21 / 0.20. Outcomes use the empirical residuals, so 0-0 first
+quarters and 3/7-point halves come up at their real rates. Holdout 2024–26 (617 games): 1H margin MAE 7.6, 1H total
+7.0; results over the model's median 47–51%, outside its 10–90% range 16–20%. Book 1H/1Q lines come from the same
+SportsGameOdds refresh. Alternate spreads use the key-number margin model; the "market" price centers the same
+distribution on the main Vegas line with the vig removed.
+
+## Season odds
+
+The rest of the regular season is simulated 10,000 times (about half a second): Elo game probabilities, a random
+per-season strength offset per team (σ 35 Elo, adjustable) and in-season rating updates after every simulated game.
+Four division winners and three wild cards per conference; the 1 seed has a bye and the better seed hosts.
 
 ## 🎯 TD scorers (anytime touchdown props)
 
@@ -264,6 +312,8 @@ automatically.
 ```bash
 pytest                                              # unit tests
 python -m nfl_elo.model.backtest --seasons 2015-2025   # season-by-season backtest vs Vegas
+python -m nfl_elo.yards.backtest                        # every stat prop, holdout calibration
+python -m nfl_elo.halves                                # 1st half / 1st quarter holdout
 ```
 
 ## Backtest (default settings)
@@ -288,12 +338,19 @@ automatic bets.
 ## Layout
 
 ```
-app.py                  Streamlit entrypoint (st.navigation)
-views/                  one file per page
+app.py                  Streamlit entrypoint (st.navigation, global CSS, sidebar slots)
+.streamlit/config.toml  theme (light + dark)
+views/                  one file per page; views/explain/ holds the explainer sections
 nfl_elo/config.py       ModelConfig: every tunable constant
 nfl_elo/odds.py         odds / probability / EV math
-nfl_elo/ui.py           cached loaders + sidebar controls shared by pages
-nfl_elo/data/           nflverse + ESPN clients, disk cache
+nfl_elo/ui.py           cached loaders, sidebar, design system (page_header, metric_cards, chips, table), badges
+nfl_elo/best_bets.py    every priced bet of the week + new-bet alerts
+nfl_elo/arbs.py         arbitrage and middles across books
+nfl_elo/halves.py       1st-half / 1st-quarter model
+nfl_elo/futures.py      season simulation
+nfl_elo/scorecard.py    this season's grading
+nfl_elo/team_stats.py   season team stats from play-by-play
+nfl_elo/data/           nflverse, ESPN, SportsGameOdds and Odds API clients, disk cache
 nfl_elo/model/          elo engine, adjustments, injuries (+ history), efficiency, margins, predict, backtest
 tests/                  pytest suite
 ```

@@ -11,16 +11,21 @@ from nfl_elo.yards import service as ys
 FREE_CREDITS = 500
 TYPICAL_GAMES = 16
 
+ui.sidebar_config()
 sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched, upcoming=True)
 games = sched[(sched["season"] == season) & (sched["week"] == week)]
 key = tdo.get_api_key()
 n = td_ui.not_started(games)
 
-st.title(f"📥 Sportsbook odds · {season} Week {week}")
-st.caption("Every price in the app comes from here: game lines feed This Week, Model vs Vegas, Over / Under and the bet "
-           "tracker; props feed the TD, SGP and yardage pages. Only games that haven't kicked off are fetched, and "
-           "started games keep the prices they had at kickoff.")
+ui.page_header(f"Sportsbook odds · Week {week}", "Refresh prices, check your API budget, and find arbitrage and "
+               "middles between books.", how="""
+Every price in the app comes from here: game lines feed This week, Model vs Vegas, Over / under, Alt lines and the bet
+tracker; props feed the TD, SGP, stat-prop and Best bets pages. Only games that haven't kicked off are fetched, and
+started games keep the prices they had at kickoff.
+
+**Line history:** every refresh also saves the consensus line, so the app can show line movement (opening → now).
+""")
 
 # market -> (label, cost per refresh for this week's games, cost with a full 16-game slate)
 MARKETS = {
@@ -38,22 +43,24 @@ MARKETS = {
 DEFAULT = ["lines", "anytime", "rush", "rec"]
 
 
-st.subheader("Refresh (SportsGameOdds)")
 su = sgo.last_usage()
-c = st.columns(3)
-c[0].metric("Games not started", n, help="Only these are fetched; started games keep their pre-kickoff prices")
-c[1].metric("Monthly games left", f"{su['remaining']:,}" if su else "–",
-            help=f"SportsGameOdds bills per game returned: {sgo.FREE_MONTHLY_ENTITIES:,} per month on the free plan. "
-                 f"Last checked {su.get('at', 'never')}.")
-c[2].metric("One refresh costs", f"{n} game{'s' if n != 1 else ''}", help="Every market is included in that cost")
+ui.metric_cards([
+    ("Games not started", n, "only these are fetched"),
+    ("Monthly games left", f"{su['remaining']:,}" if su else "—",
+     f"of {sgo.FREE_MONTHLY_ENTITIES:,} · checked {su.get('at', 'never')[5:16].replace('T', ' ') if su else 'never'}"),
+    ("One refresh costs", f"{n} game{'s' if n != 1 else ''}", "every market included"),
+])
 td_ui.show_fetch_report("oh_sgo")
 td_ui.sgo_refresh_button(games, "oh_sgo", "🔄 Refresh all odds")
-st.caption(f"Each refresh updates game lines, team totals, anytime / first / 2+ TD and rushing / receiving / passing yards, "
-           f"receptions and QB interceptions at once. A full 16-game week costs 16, so the free {sgo.FREE_MONTHLY_ENTITIES:,} allows about "
+st.caption(f"Each refresh updates game lines (full game, 1st half, 1st quarter), team totals, anytime / first / 2+ TD and "
+           f"every stat prop at once. A full 16-game week costs 16, so the free {sgo.FREE_MONTHLY_ENTITIES:,} allows about "
            f"{sgo.FREE_MONTHLY_ENTITIES // 16} full refreshes a month (roughly {sgo.FREE_MONTHLY_ENTITIES // 16 // 4} a "
            f"week).")
 
-with st.expander("🩺 Connection check (free)", expanded="oh_check" in st.session_state):
+if "oh_sgo" in st.session_state and st.session_state["oh_sgo"][0] != "error":
+    st.page_link("views/best_bets.py", label="See what's new on Best bets", icon=":material/star:")
+
+with st.expander("Connection check (free)", icon=":material/stethoscope:", expanded="oh_check" in st.session_state):
     if st.button("Test connections"):
         try:
             u = sgo.usage()
@@ -124,6 +131,25 @@ with st.expander("The Odds API monthly budget (500 credits)"):
                                 "Refreshes per month": FREE_CREDITS // sum(MARKETS[m][2] for m in ms)}
                                for name, ms in plans]), hide_index=True, width="stretch")
 
+# --------------------------------------------------------------------------------- arbs & middles
+st.subheader("Arbitrage & middles")
+from nfl_elo import arbs  # noqa: E402
+
+upcoming = games[(ui.snapshots.kickoff_times(games) > pd.Timestamp.now(tz=ui.snapshots.ET)).values]
+labels = {g: f"{a} @ {h}" for g, a, h in zip(upcoming["game_id"], upcoming["away_team"], upcoming["home_team"])}
+opp = pd.concat([arbs.game_opportunities(oddsapi.load_store(), labels),
+                 arbs.prop_opportunities(ys.load_store(), labels)], ignore_index=True)
+if opp.empty:
+    st.info("No arbitrage or middles among the prices on file. They need at least two books quoting the same market "
+            "(per-book prices are saved from the next refresh on); SportsGameOdds' free plan returns only a consensus "
+            "price for some markets.")
+else:
+    opp = opp.sort_values(["Type", "Return", "EV / $100 each"], ascending=[True, False, False])
+    ui.table(opp, fmt={"Chance both win": "pct1", "Return": "pct1", "EV / $100 each": "smoney"},
+             shade={"Return": 0.03, "EV / $100 each": 10}, key="oh_arbs", height=min(600, 36 * len(opp) + 40))
+    st.caption("Arbitrage: stake each side so both payouts match (stake ∝ 1 ÷ decimal odds). Middles: both bets win if "
+               "the result lands in the window; otherwise one wins and one loses. Prices move fast; confirm at the book.")
+
 # --------------------------------------------------------------------------------- status
 st.subheader("Prices on file this week")
 gids = set(games["game_id"])
@@ -149,3 +175,6 @@ st.dataframe(pd.DataFrame({
                   + [last_market(tds, "market", m) for m in ("anytime", "first", "2plus")]
                   + [last_market(yds, "stat", m) for m in ("rush", "rec", "pass", "recs", "ints")],
 }), hide_index=True, width="stretch")
+
+st.subheader("Data")
+ui.data_status()

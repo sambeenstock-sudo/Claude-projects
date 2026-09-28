@@ -10,9 +10,17 @@ from nfl_elo.td import ui as tui
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched, upcoming=True)
-s = tui.td_settings()
+HOW = """
+**Model %** = chance he scores (rushing, receiving or other), including the chance he doesn't play.
+**Book fair %** = the sportsbooks' price with the vig removed (median across books). **Edge** = model − book.
+**EV / $100** and **Kelly** use the best price at any book.
 
-st.title(f"🎯 TD scorers · {season} Week {week}")
+Click a row to see why the model likes him. Turn on **All columns** for Kelly, status, season TDs and more.
+🔒 = kicked off; numbers frozen at their last pre-kickoff values. See *How the models work → TD scorers*.
+"""
+pop = ui.page_header(f"TD scorers · Week {week}", "Every player's chance to score, next to the sportsbook price.",
+                     how=HOW, settings=True)
+s = tui.td_settings(pop)
 players, dst, info = tui.td_week(season, week, cfg, s)
 MARKET_NAMES = {"anytime": "Anytime TD", "first": "First TD scorer", "2plus": "2+ TDs"}
 market = st.radio("Market", list(MARKET_NAMES), format_func=MARKET_NAMES.get, horizontal=True, key="td_market")
@@ -25,14 +33,17 @@ if players.empty:
     st.stop()
 fit, _ = tui.get_td_model()
 
-c = st.columns(4)
-c[0].metric("Players modeled", len(players))
-c[1].metric("With sportsbook odds", info.get("odds_players", 0))
-c[2].metric("Most likely", f"{players.iloc[0]['player']}", f"{players.iloc[0]['p_td']:.0%}", delta_color="off")
-c[3].metric("Games", players["game_id"].nunique())
-src = info["lines"]["source"].value_counts().to_dict()
-st.caption(f"Injuries: {info['injury_source']}. Team scoring environment from: " + ", ".join(f"{k} ({v} games)" for k, v in src.items())
-           + ". 🔒 = game has kicked off; numbers are frozen at their last pre-kickoff values.")
+pos_edge = players[(players["edge"].fillna(-1) > 0.02) & ~players["locked"]]
+ui.metric_cards([
+    ("Players modeled", len(players), f"{players['game_id'].nunique()} games"),
+    ("With sportsbook odds", info.get("odds_players", 0), "players matched to a book price"),
+    ("Most likely", players.iloc[0]["player"], f"{players.iloc[0]['p_td']:.0%} · {players.iloc[0]['team']}"),
+    ("Edges over 2%", len(pos_edge), ", ".join(pos_edge.sort_values("edge", ascending=False)["player"].head(3)) or "none",
+     "pos" if len(pos_edge) else ""),
+])
+src = info["lines"]["source"].str.split(" (", regex=False).str[0].value_counts().to_dict()
+st.caption(f"Injuries: {info['injury_source']}. Team scoring environment from "
+           + ", ".join(f"{k} ({v} games)" for k, v in src.items()) + ".")
 
 tui.odds_notice(info["games"], info.get("odds_players", 0), info.get("fetched", {}), "📥 Sportsbook odds")
 tui.odds_panel(season, week, players, dst)
@@ -50,21 +61,32 @@ if game != "All games":
 if search:
     view = view[view["player"].str.contains(search, case=False)]
 
+view = view.reset_index(drop=True)
 table = pd.DataFrame({
     "": ["🔒" if x else "" for x in view["locked"]],
     "headshot": view["headshot"],
     "Player": view["player"], "Pos": view["position"], "Team": view["team"], "Opp": view["opp"],
     "p_td": view["p_td"],
-    "Model odds": view["fair_odds"].map(tui.american),
+    "Model odds": view["fair_odds"],
     "book_fair": view["book_fair"],
-    "Best price": view["best_odds"].map(tui.american), "Book": view["best_book"].fillna(""),
-    "edge": view["edge"], "ev_per_100": view["ev_per_100"],
-    "Status": view["status"].fillna(""),
+    "Best price": view["best_odds"], "Book": view["best_book"],
+    "edge": view["edge"], "ev_per_100": view["ev_per_100"], "kelly": view["kelly"],
+    "Touches (last 6)": tui.recent_touches(view["player_id"]),
+    "Status": view["status"],
     "season_tds": view["season_tds"],
     "Game": view["matchup_str"],
 })
-st.dataframe(table, hide_index=True, width="stretch", height=min(700, 36 * len(table) + 40),
-             column_config={**tui.pct_cols(), "headshot": st.column_config.ImageColumn("", width="small")})
+st.caption("Click a row for the player's breakdown.")
+picked = ui.table(table, fmt={"Model odds": "odds", "Best price": "odds", "book_fair": "pct1", "edge": "spct",
+                              "ev_per_100": "smoney", "kelly": "pct1", "season_tds": "int"},
+                  shade={"edge": 0.08, "ev_per_100": 25},
+                  core=["", "headshot", "Player", "Pos", "Team", "Opp", "p_td", "Model odds", "Best price", "edge",
+                        "ev_per_100", "Touches (last 6)"],
+                  key=f"td_tbl_{market}", select=True, height=min(700, 36 * len(table) + 40),
+                  column_config={**tui.pct_cols(), "headshot": st.column_config.ImageColumn("", width="small"),
+                                 "Touches (last 6)": st.column_config.BarChartColumn(
+                                     "Touches (last 6)", help="Carries + targets in each of his last 6 games",
+                                     y_min=0)})
 
 # ---------------------------------------------------------------- D/ST
 if market == "first":
@@ -81,7 +103,7 @@ if market == "2plus":
     st.caption("2+ TDs: from the player's expected TDs (Poisson), with a fitted correction because multi-TD games are "
                "slightly more common than Poisson predicts.")
 if not dst.empty:
-    st.subheader("🛡️ Defense / special teams TD")
+    st.subheader("Defense / special teams TD")
     dv = dst if game == "All games" else dst[dst["matchup_str"] == game]
     dtable = pd.DataFrame({
         "": ["🔒" if x else "" for x in dv["locked"]],
@@ -98,10 +120,14 @@ if not dst.empty:
                                 "Own takeaways/g": st.column_config.NumberColumn(format="%.2f")})
 
 # ---------------------------------------------------------------- drill-down
-st.subheader("🔍 Why? Player breakdown")
+st.subheader("Why? Player breakdown")
 labels = (view["player"] + " (" + view["team"] + ", " + view["position"] + ")").tolist()
 if labels:
-    pick = st.selectbox("Player", labels)
+    if picked is not None and picked < len(labels):
+        st.session_state["td_pick"] = labels[picked]
+    if st.session_state.get("td_pick") not in labels:
+        st.session_state.pop("td_pick", None)
+    pick = st.selectbox("Player", labels, key="td_pick")
     r = view.iloc[labels.index(pick)]
     if not bool(r.get("locked", False)):
         from nfl_elo import parlay

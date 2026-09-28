@@ -26,16 +26,27 @@ FREE_MONTHLY_ENTITIES = 2500
 ODD_IDS = [
     "points-home-game-ml-home", "points-home-game-sp-home", "points-all-game-ou-over",
     "points-home-game-ou-over", "points-away-game-ou-over",
+    # first half / first quarter sides and totals (same event, so no extra cost)
+    "points-home-1h-sp-home", "points-all-1h-ou-over", "points-home-1h-ml-home",
+    "points-home-1q-sp-home", "points-all-1q-ou-over", "points-home-1q-ml-home",
     "touchdowns-PLAYER_ID-game-yn-yes", "touchdowns-PLAYER_ID-game-ou-over",
     "firstTouchdown-PLAYER_ID-game-yn-yes",
     "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over",
     "passing_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over",
     "passing_interceptions-PLAYER_ID-game-ou-over",
+    "rushing_attempts-PLAYER_ID-game-ou-over", "passing_completions-PLAYER_ID-game-ou-over",
+    "passing_attempts-PLAYER_ID-game-ou-over", "passing_touchdowns-PLAYER_ID-game-ou-over",
+    "rushing+receiving_yards-PLAYER_ID-game-ou-over", "receiving_longestReception-PLAYER_ID-game-ou-over",
+    "rushing_longestRush-PLAYER_ID-game-ou-over",
 ]
+PERIOD_SUFFIX = {"game": "", "1h": "_h1", "1q": "_q1"}  # The Odds API's market-key suffixes
 YARD_STATS = {"rushing_yards": "player_rush_yds", "receiving_yards": "player_reception_yds",
               "passing_yards": "player_pass_yds", "receiving_receptions": "player_receptions",
-              "passing_interceptions": "player_pass_interceptions"}
-BOOK_TITLES = {"consensus": "Consensus", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "caesars": "Caesars",
+              "passing_interceptions": "player_pass_interceptions", "rushing_attempts": "player_rush_attempts",
+              "passing_completions": "player_pass_completions", "passing_attempts": "player_pass_attempts",
+              "passing_touchdowns": "player_pass_tds", "rushing+receiving_yards": "player_rush_reception_yds",
+              "receiving_longestReception": "player_reception_longest", "rushing_longestRush": "player_rush_longest"}
+BOOK_TITLES = {"consensus": "Consensus", "consensus_est": "Consensus line (−110 assumed)", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "caesars": "Caesars",
                "espnbet": "ESPN BET", "bovada": "Bovada", "pointsbet": "PointsBet", "williamhill": "William Hill",
                "unibet": "Unibet", "betrivers": "BetRivers", "fanatics": "Fanatics", "hardrockbet": "Hard Rock"}
 ABBR_TO_NAME = {v: k for k, v in TEAM_NAMES.items()}
@@ -63,25 +74,44 @@ def to_oddsapi_event(ev: dict) -> dict:
     def add(book, market, outcome):
         books.setdefault(book, {}).setdefault(market, []).append(outcome)
 
+    opening = {}
     for odd in (ev.get("odds") or {}).values():
         stat, ent, bet, side = odd.get("statID"), odd.get("statEntityID"), odd.get("betTypeID"), odd.get("sideID")
-        if odd.get("periodID") != "game":
+        period = odd.get("periodID")
+        if period not in PERIOD_SUFFIX:
+            continue
+        sfx = PERIOD_SUFFIX[period]
+        if stat == "points" and period == "game":  # opening consensus line, for line movement
+            if bet == "ml" and ent in team_long:
+                opening[f"{ent}_ml"] = _num(odd.get("openBookOdds"))
+            elif bet == "sp" and ent == "home":
+                opening["home_spread"] = _num(odd.get("openBookSpread"))
+            elif bet == "ou" and ent == "all" and side == "over":
+                opening["total"] = _num(odd.get("openBookOverUnder"))
+        if period != "game" and stat != "points":
             continue
         entries = [(bk, b) for bk, b in (odd.get("byBookmaker") or {}).items() if b.get("available") is not False]
         if not entries and odd.get("bookOdds") is not None:
-            # Free plan: many markets come without per-book prices, only SportsGameOdds' consensus price
-            entries = [("consensus", {"odds": odd["bookOdds"], "spread": odd.get("bookSpread"),
-                                      "overUnder": odd.get("bookOverUnder")})]
+            # Free plan: many markets come without per-book prices, only SportsGameOdds' consensus price. Over/unders
+            # then often come back as a placeholder +100 on both sides (no vig at all): keep the line, price it at a
+            # standard −110 and label it as assumed.
+            odds, book = odd["bookOdds"], "consensus"
+            if bet == "ou" and _num(odds) == 100:
+                odds, book = "-110", "consensus_est"
+            entries = [(book, {"odds": odds, "spread": odd.get("bookSpread"), "overUnder": odd.get("bookOverUnder")})]
         for book, b in entries:
             price = _num(b.get("odds"))
             if price is None:
                 continue
+            link = {"link": b["deeplink"]} if b.get("deeplink") else {}
             if stat == "points" and bet == "ml" and ent in team_long:
-                add(book, "h2h", {"name": team_long[ent], "price": price})
+                add(book, "h2h" + sfx, {"name": team_long[ent], "price": price, **link})
             elif stat == "points" and bet == "sp" and ent in team_long and _num(b.get("spread")) is not None:
-                add(book, "spreads", {"name": team_long[ent], "price": price, "point": _num(b["spread"])})
+                add(book, "spreads" + sfx, {"name": team_long[ent], "price": price, "point": _num(b["spread"]), **link})
             elif stat == "points" and bet == "ou" and ent == "all" and _num(b.get("overUnder")) is not None:
-                add(book, "totals", {"name": side.title(), "price": price, "point": _num(b["overUnder"])})
+                add(book, "totals" + sfx, {"name": side.title(), "price": price, "point": _num(b["overUnder"]), **link})
+            elif period != "game":
+                continue
             elif stat == "points" and bet == "ou" and ent in team_long and _num(b.get("overUnder")) is not None:
                 add(book, "team_totals", {"name": side.title(), "description": team_long[ent], "price": price,
                                           "point": _num(b["overUnder"])})
@@ -104,6 +134,7 @@ def to_oddsapi_event(ev: dict) -> dict:
                                                  "point": _num(b["overUnder"])})
     return {"id": ev.get("eventID"), "home_team": home_long, "away_team": away_long,
             "commence_time": (ev.get("status") or {}).get("startsAt"),
+            "opening": {k: v for k, v in opening.items() if v is not None},
             "bookmakers": [{"key": bk, "title": BOOK_TITLES.get(bk, bk.title()),
                             "markets": [{"key": mk, "outcomes": outs} for mk, outs in mks.items()]}
                            for bk, mks in books.items()]}
@@ -212,6 +243,8 @@ def refresh_week(games: pd.DataFrame, api_key: str | None = None, now: datetime 
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     oddsapi.STORE.write_text(json.dumps(lines))
+    oddsapi.record_history({g: lines[g] for g in games["game_id"] if g in lines and lines[g].get("fetched_at") == stamp},
+                           stamp)
     tdo.save_store(tds)
     ys.ODDS_STORE.write_text(json.dumps(yds))
     tot.TEAM_TOTALS_STORE.write_text(json.dumps(tts))

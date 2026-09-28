@@ -1,30 +1,42 @@
 """NFL Elo predictions — Streamlit entrypoint.  Run:  streamlit run app.py"""
 import streamlit as st
 
+from nfl_elo import ui
+
 st.set_page_config(page_title="NFL Elo Model", page_icon="🏈", layout="wide")
+ui.inject_css()
+ui.use_dash_for_blanks()
+ui.init_sidebar()
 
 pages = {
+    "": [
+        st.Page("views/best_bets.py", title="Best bets", icon=":material/star:", default=True),
+    ],
     "Games": [
-        st.Page("views/this_week.py", title="This Week", icon="🏈", default=True),
-        st.Page("views/model_vs_vegas.py", title="Model vs Vegas", icon="💰"),
-        st.Page("views/totals.py", title="Over / Under", icon="🔢"),
-        st.Page("views/power_ratings.py", title="Power Ratings", icon="📈"),
-        st.Page("views/injuries.py", title="Injuries", icon="🩹"),
-        st.Page("views/backtest.py", title="Backtest", icon="🧪"),
-        st.Page("views/about.py", title="How the model works", icon="📖"),
-        st.Page("views/totals_explainer.py", title="Over/under explained", icon="📐"),
+        st.Page("views/this_week.py", title="This week", icon=":material/sports_football:"),
+        st.Page("views/model_vs_vegas.py", title="Model vs Vegas", icon=":material/compare_arrows:"),
+        st.Page("views/totals.py", title="Over / under", icon=":material/swap_vert:"),
+        st.Page("views/alt_lines.py", title="Alt lines & halves", icon=":material/tune:"),
+        st.Page("views/futures.py", title="Season odds", icon=":material/emoji_events:"),
     ],
-    "My bets": [
-        st.Page("views/bet_tracker.py", title="Bet tracker", icon="📒"),
-        st.Page("views/odds_hub.py", title="Sportsbook odds", icon="📥"),
+    "Players": [
+        st.Page("views/td_scorers.py", title="TD scorers", icon=":material/target:"),
+        st.Page("views/td_top_bets.py", title="Top TD bets", icon=":material/military_tech:"),
+        st.Page("views/yardage.py", title="Stat props", icon=":material/straighten:"),
+        st.Page("views/fantasy.py", title="Fantasy (PPR)", icon=":material/groups:"),
     ],
-    "Player props": [
-        st.Page("views/td_scorers.py", title="TD Scorers", icon="🎯"),
-        st.Page("views/td_top_bets.py", title="Top TD Bets", icon="🏆"),
-        st.Page("views/td_sgp.py", title="SGP builder", icon="🧩"),
-        st.Page("views/yardage.py", title="Stat props (yds, catches, INTs)", icon="📏"),
-        st.Page("views/fantasy.py", title="Fantasy points (PPR)", icon="📊"),
-        st.Page("views/td_explainer.py", title="TD model explained", icon="📘"),
+    "Betting": [
+        st.Page("views/td_sgp.py", title="SGP builder", icon=":material/extension:"),
+        st.Page("views/bet_tracker.py", title="Bet tracker", icon=":material/receipt_long:"),
+        st.Page("views/odds_hub.py", title="Sportsbook odds", icon=":material/download:"),
+    ],
+    "Model & research": [
+        st.Page("views/scorecard.py", title="Model scorecard", icon=":material/fact_check:"),
+        st.Page("views/power_ratings.py", title="Power ratings", icon=":material/leaderboard:"),
+        st.Page("views/team_stats.py", title="Team stats", icon=":material/query_stats:"),
+        st.Page("views/injuries.py", title="Injuries", icon=":material/personal_injury:"),
+        st.Page("views/backtest.py", title="Backtest", icon=":material/science:"),
+        st.Page("views/how_it_works.py", title="How the models work", icon=":material/menu_book:"),
     ],
 }
-st.navigation(pages).run()
+st.navigation(pages, expanded=True).run()

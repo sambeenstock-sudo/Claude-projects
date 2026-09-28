@@ -38,7 +38,11 @@ def _norm(s: pd.Series) -> pd.Series:
     return s.replace(FRANCHISE)
 
 
-EXTRA_COLS = ["weather", "epa", "wp"]  # weather table and Elo efficiency ratings
+EXTRA_COLS = ["weather", "epa", "wp",  # weather table and Elo efficiency ratings
+              # longest-play props, quarter scores (1st half / 1st quarter lines) and team stats
+              "yards_gained", "complete_pass", "qtr", "total_home_score", "total_away_score", "home_team", "away_team",
+              "down", "third_down_converted", "third_down_failed", "fourth_down_converted", "fourth_down_failed",
+              "success", "drive", "fixed_drive_result", "game_seconds_remaining", "shotgun", "no_huddle"]
 
 
 PBP_URL = "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet"
@@ -62,15 +66,17 @@ def _load_pbp(season: int) -> pd.DataFrame:
 
         raw = nfl.load_pbp([season])
         df = raw.select([c for c in want if c in raw.columns]).to_pandas()
-    for c in ("posteam", "defteam", "td_team", "return_team"):
-        df[c] = _norm(df[c])
+    for c in ("posteam", "defteam", "td_team", "return_team", "home_team", "away_team"):
+        if c in df:
+            df[c] = _norm(df[c])
     return df
 
 
 def _builders() -> dict:
     from ..model.efficiency import efficiency_from_pbp
     return {"td_usage": _usage_from_pbp, "td_team": _team_from_pbp, "td_first": _first_td_from_pbp,
-            "weather": _weather_from_pbp, "eff": efficiency_from_pbp}
+            "weather": _weather_from_pbp, "eff": efficiency_from_pbp, "gains": _gains_from_pbp,
+            "quarters": _quarters_from_pbp, "teamstats": _teamstats_from_pbp}
 
 
 def pbp_table(kind: str, season: int) -> pd.DataFrame:
@@ -286,3 +292,73 @@ def add_shares(use: pd.DataFrame, team: pd.DataFrame) -> pd.DataFrame:
     df["rush_td_sh"] = np.where(df["team_rush_td"] > 0, df["rush_td"] / df["team_rush_td"].replace(0, np.nan), np.nan)
     df["rec_td_sh"] = np.where(df["team_pass_td"] > 0, df["rec_td"] / df["team_pass_td"].replace(0, np.nan), np.nan)
     return df
+
+
+# --------------------------------------------------------------------------- longest plays, quarters, team stats
+def _gains_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    """Every rush and completed catch: (game_id, player_id, kind 'rush'/'rec', yards)."""
+    ok = p["play_type"].isin(["run", "pass"]) & (p["two_point_attempt"].fillna(0) == 0) & p["yards_gained"].notna()
+    r = p[ok & (p["rush_attempt"] == 1) & p["rusher_player_id"].notna()]
+    c = p[ok & (p["complete_pass"] == 1) & p["receiver_player_id"].notna()]
+    out = pd.concat([
+        pd.DataFrame({"game_id": r["game_id"], "player_id": r["rusher_player_id"], "kind": "rush",
+                      "yards": r["yards_gained"]}),
+        pd.DataFrame({"game_id": c["game_id"], "player_id": c["receiver_player_id"], "kind": "rec",
+                      "yards": c["yards_gained"]}),
+    ], ignore_index=True)
+    out["yards"] = out["yards"].astype(float)
+    return out
+
+
+def gains_table(season: int) -> pd.DataFrame:
+    return pbp_table("gains", season)
+
+
+def _quarters_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    """Score at the end of the 1st quarter and at halftime for every game (home and away)."""
+    s = p[p["qtr"].notna() & p["total_home_score"].notna()]
+    rows = []
+    for gid, g in s.groupby("game_id", sort=False):
+        q1, h1 = g[g["qtr"] <= 1], g[g["qtr"] <= 2]
+        rows.append({"game_id": gid,
+                     "home_q1": float(q1["total_home_score"].max()) if len(q1) else np.nan,
+                     "away_q1": float(q1["total_away_score"].max()) if len(q1) else np.nan,
+                     "home_h1": float(h1["total_home_score"].max()) if len(h1) else np.nan,
+                     "away_h1": float(h1["total_away_score"].max()) if len(h1) else np.nan})
+    return pd.DataFrame(rows, columns=["game_id", "home_q1", "away_q1", "home_h1", "away_h1"])
+
+
+def quarters_table(season: int) -> pd.DataFrame:
+    return pbp_table("quarters", season)
+
+
+def _teamstats_from_pbp(p: pd.DataFrame) -> pd.DataFrame:
+    """Per team-game offense: plays, EPA, success, pass rate, 3rd/4th downs, red-zone trips and TDs, pace."""
+    pl = p[p["play_type"].isin(["run", "pass"]) & (p["two_point_attempt"].fillna(0) == 0) & p["posteam"].notna()].copy()
+    pl["is_pass"] = (pl["play_type"] == "pass").astype(float)
+    pl["neutral"] = pl["wp"].between(0.2, 0.8) if "wp" in pl else True
+    g = pl.groupby(["game_id", "season", "week", "posteam", "defteam"])
+    out = g.agg(plays=("play_type", "size"), epa=("epa", "sum"), success=("success", "sum"),
+                pass_plays=("is_pass", "sum"), yards=("yards_gained", "sum"),
+                third_conv=("third_down_converted", "sum"), third_fail=("third_down_failed", "sum"),
+                fourth_conv=("fourth_down_converted", "sum"), fourth_fail=("fourth_down_failed", "sum")).reset_index()
+    # pass rate and seconds per play in neutral game states (win probability 20-80%)
+    nt = pl[pl["neutral"]].sort_values(["game_id", "game_seconds_remaining"], ascending=[True, False])
+    nt["gap"] = -nt.groupby(["game_id", "drive"])["game_seconds_remaining"].diff()
+    ng = nt.groupby(["game_id", "posteam"]).agg(neutral_plays=("is_pass", "size"), neutral_pass=("is_pass", "sum"),
+                                                sec_sum=("gap", lambda x: x[(x > 0) & (x < 60)].sum()),
+                                                sec_n=("gap", lambda x: ((x > 0) & (x < 60)).sum())).reset_index()
+    out = out.merge(ng, on=["game_id", "posteam"], how="left")
+    # red zone: drives that reached the opponent's 20, and how many ended in a touchdown
+    d = pl.groupby(["game_id", "posteam", "drive"]).agg(min_yl=("yardline_100", "min"),
+                                                         result=("fixed_drive_result", "last")).reset_index()
+    d["rz"] = d["min_yl"] <= 20
+    d["rz_td"] = d["rz"] & (d["result"] == "Touchdown")
+    rz = d.groupby(["game_id", "posteam"]).agg(rz_trips=("rz", "sum"), rz_tds=("rz_td", "sum"),
+                                               drives=("drive", "size")).reset_index()
+    out = out.merge(rz, on=["game_id", "posteam"], how="left")
+    return out.rename(columns={"posteam": "team", "defteam": "opp"})
+
+
+def teamstats_table(season: int) -> pd.DataFrame:
+    return pbp_table("teamstats", season)

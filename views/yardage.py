@@ -17,9 +17,22 @@ sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched, upcoming=True)
 
 
+HOW = """
+**Projection** = team volume × player share × efficiency (the mean). **Median** = half the time he goes over this;
+books set lines near the median, so compare the line with the median, not the mean.
+
+**Model P(over)** comes from how actual results compared with similar past projections. **Edge** = model − book
+no-vig probability on the lean side; **EV** uses the best price.
+
+Click a row for the breakdown, a custom line and the outcome chart. **Last 6** shows his last six games.
+🔒 = kicked off, numbers frozen.
+"""
+pop = ui.page_header(f"Stat props · Week {week}", "Yards, receptions, attempts, completions, TDs and more, next to "
+                     "the sportsbook lines.", how=HOW, settings=True)
 fit, frames = yui.get_model()
 games = sched[(sched["season"] == season) & (sched["week"] == week)]
-use_inj = st.sidebar.toggle("Apply injury report", value=True, key="yd_inj")
+with pop:
+    use_inj = st.toggle("Apply injury report", value=True, key="yd_inj")
 injuries = ui.get_injuries(season)[0] if use_inj else None
 rosters = None
 if season == tdd.current_season():
@@ -31,11 +44,11 @@ lines = td_ui.game_lines_for_week(cfg, season, week)
 fc = tot_ui.get_forecasts(tuple(games["game_id"]), games)
 p = ys.week_yards(fit, frames, sched, season, week, injuries, rosters, lines, fc)
 
-st.title(f"📏 Player stat props · {season} Week {week}")
 if p.empty:
     st.warning("No players to project this week.")
     st.stop()
-stat = st.radio("Stat", list(ym.STATS), format_func=lambda k: ym.STATS[k]["label"], horizontal=True, key="yd_stat")
+stat = st.pills("Stat", list(ym.STATS), format_func=lambda k: ym.STATS[k]["label"], default="rush", key="yd_stat",
+                label_visibility="collapsed") or "rush"
 v = ym.STATS[stat]
 d = p[p[f"exp_{stat}"] >= ym.MIN_LINE_EXP[stat] * 0.6].copy()
 d = ys.attach_lines(d, ys.consensus_lines(games, season, week, stat), fit, stat)
@@ -46,22 +59,27 @@ num = ["line", "p_over", "book_p_over", "lean_p", "edge", "ev_per_100", "lean_pr
 d[num] = d[num].apply(pd.to_numeric, errors="coerce")  # snapshot round-trips can leave object dtype
 d = d.sort_values(f"exp_{stat}", ascending=False)
 
-c = st.columns(4)
-c[0].metric("Players", len(d))
-c[1].metric("With book lines", int(d["line"].notna().sum()))
+if d.empty:
+    st.info("No players project high enough for this stat this week.")
+    st.stop()
 top = d.iloc[0]
 unit = v.get("unit", "yds")
 fmt = ".0f" if unit == "yds" else ".1f"
-c[2].metric("Top projection", top["player"], f"{top[f'exp_{stat}']:{fmt}} {unit}", delta_color="off")
 wx = sum(1 for g in fc.values() if g.get("wind") is not None)
-c[3].metric("Weather forecasts", wx, help="Outdoor games with an Open-Meteo kickoff forecast; wind, rain and snow "
-                                           "lower passing/receiving")
+good = d[(d["edge"].fillna(-1) > 0.03) & ~d["locked"]]
+ui.metric_cards([
+    ("Players", len(d), f"{int(d['line'].notna().sum())} with book lines"),
+    ("Top projection", top["player"], f"{top[f'exp_{stat}']:{fmt}} {unit} · {top['team']}"),
+    ("Leans with edge > 3%", len(good), ", ".join(good.sort_values("edge", ascending=False)["player"].head(3)) or "none",
+     "pos" if len(good) else ""),
+    ("Weather forecasts", wx, "outdoor games; wind, rain and snow lower passing"),
+])
 
 td_ui.odds_notice(games, int(d["line"].notna().sum()),
                   {gid: v.get("fetched_at") for gid, v in ys.load_store().items()
                    if gid in set(games["game_id"]) and v.get("rows")},
                   "📥 Sportsbook yardage lines")
-with st.expander("📥 Sportsbook yardage lines: fetch or enter", expanded="yd_fetch_msg" in st.session_state):
+with st.expander("Sportsbook lines: fetch or enter", icon=":material/download:", expanded="yd_fetch_msg" in st.session_state):
     td_ui.show_fetch_report("yd_fetch_msg")
     td_ui.sgo_refresh_button(games, "yd_fetch_msg")
     allm = ys.load_manual()
@@ -87,29 +105,37 @@ with st.expander("📥 Sportsbook yardage lines: fetch or enter", expanded="yd_f
         st.success(f"Saved {len(rows)} line(s).")
         st.rerun()
 
+d = d.reset_index(drop=True)
+hist_col = ym.hist_col(stat)
 table = pd.DataFrame({
     "": ["🔒" if x else "" for x in d["locked"]],
     "Player": d["player"], "Pos": d["position"], "Team": d["team"], "Opp": d["opp"],
     "Projection": d[f"exp_{stat}"], "Median": d[f"med_{stat}"],
     "80% range": [f"{a:.0f}–{b:.0f}" for a, b in zip(d[f"p10_{stat}"], d[f"p90_{stat}"])],
+    "Last 6": ui.recent_values(frames["px"], d["player_id"], hist_col) if hist_col in frames["px"] else [[]] * len(d),
     "Book line": d["line"], "Model P(over)": d["p_over"], "Book P(over)": d["book_p_over"],
-    "Lean": d["lean"].fillna(""), "Edge": d["edge"], "Price": d["lean_price"].map(td_ui.american),
-    "EV / $100": d["ev_per_100"], "Status": d["status"].fillna(""), "Game": d["matchup_str"],
+    "Lean": d["lean"], "Edge": d["edge"], "Price": d["lean_price"],
+    "EV / $100": d["ev_per_100"], "Status": d["status"], "Game": d["matchup_str"],
 })
-st.dataframe(table, hide_index=True, width="stretch", height=min(720, 36 * len(table) + 40), column_config={
-    "Projection": st.column_config.NumberColumn(format="%.1f" if unit == "yds" else "%.2f", help="Expected (mean) value"),
-    "Median": st.column_config.NumberColumn(format="%.0f", help="Half the time he goes over this"),
-    "Book line": st.column_config.NumberColumn(format="%.1f"),
-    "Model P(over)": st.column_config.NumberColumn(format="percent"),
-    "Book P(over)": st.column_config.NumberColumn(format="percent", help="No-vig, median across books"),
-    "Edge": st.column_config.NumberColumn(format="percent"),
-    "EV / $100": st.column_config.NumberColumn(format="$%.2f")})
-st.caption("Yardage is skewed: the mean projection sits above the median, because big games pull the average up. "
-           "Books set lines near the median, so compare the line with **Median**. 🔒 = kicked off, numbers frozen.")
+st.caption("Click a row for the player's breakdown.")
+picked = ui.table(table, fmt={"Projection": "f1" if unit == "yds" else "f2", "Median": "f0" if unit == "yds" else "f1",
+                              "Book line": "f1", "Model P(over)": "pct1", "Book P(over)": "pct1", "Edge": "spct",
+                              "Price": "odds", "EV / $100": "smoney"},
+                  shade={"Edge": 0.10, "EV / $100": 20},
+                  core=["", "Player", "Pos", "Team", "Opp", "Median", "Last 6", "Book line", "Lean", "Edge", "Price",
+                        "EV / $100"],
+                  key=f"yd_tbl_{stat}", select=True, height=min(720, 36 * len(table) + 40),
+                  column_config={"Last 6": st.column_config.BarChartColumn("Last 6", y_min=0,
+                                                                           help=f"{v['label']} in his last 6 games"),
+                                 "Book P(over)": st.column_config.Column(help="No-vig, median across books")})
 
 # ---------------------------------------------------------------- drill-down
-st.subheader("🔍 Player breakdown")
+st.subheader("Player breakdown")
 labels = (d["player"] + " (" + d["team"] + ")").tolist()
+if picked is not None and picked < len(labels):
+    st.session_state["yd_pick"] = labels[picked]
+if st.session_state.get("yd_pick") not in labels:
+    st.session_state.pop("yd_pick", None)
 pick = st.selectbox("Player", labels, key="yd_pick")
 r = d.iloc[labels.index(pick)]
 l, rgt = st.columns([3, 2])
@@ -141,7 +167,7 @@ with l:
     fig.update_yaxes(title="Frequency", showticklabels=False)
     st.plotly_chart(ui.style_fig(fig, 320), width="stretch")
 
-with st.expander("📖 How the yardage model works and how well it's held up"):
+with st.expander("How the stat model works and how well it's held up", icon=":material/menu_book:"):
     st.markdown(f"""
 **Expected yards = team volume × player share × efficiency**
 

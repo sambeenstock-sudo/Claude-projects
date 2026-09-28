@@ -44,8 +44,8 @@ def get_backtest(cfg_key: tuple, version: tuple, _cfg: TotalsConfig) -> dict:
     return {"test": test, "metrics": tb.metrics(df), "bets": bets, "calibration": tb.calibration(df), "df": df}
 
 
-def totals_settings() -> TotalsConfig:
-    with st.sidebar.expander("Totals settings", expanded=False):
+def totals_settings(container=None) -> TotalsConfig:
+    with (container or st.sidebar.expander("Totals settings", expanded=False)):
         wx = st.toggle("Use weather forecasts", value=True, key="tot_wx",
                        help="Wind, rain and snow lower scoring in outdoor games (measured on past games).")
     return dataclasses.replace(TotalsConfig(), use_weather=wx)

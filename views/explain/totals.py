@@ -10,8 +10,6 @@ from nfl_elo.totals import backtest as tb
 from nfl_elo.totals import ui as tui
 from nfl_elo.totals.model import TotalsConfig
 
-ui.sidebar_config()
-st.title("📖 How the over/under model works")
 c = TotalsConfig()
 model = tui.get_totals_model(c)
 

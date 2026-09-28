@@ -23,12 +23,48 @@ from .odds import american_payout, american_to_prob, devig, normal_cdf
 
 BETS_PATH = Path(__file__).resolve().parents[1] / "data" / "bets.json"
 MARKETS = ["Moneyline", "Spread", "Total", "Team total", "Anytime TD", "First TD", "2+ TDs",
-           "Rushing yards", "Receiving yards", "Passing yards", "Receptions", "Interceptions", "Parlay", "Other"]
+           "Rushing yards", "Receiving yards", "Passing yards", "Receptions", "Interceptions", "Rush attempts",
+           "Pass attempts", "Completions", "Passing TDs", "Rush + rec yards", "Longest reception", "Longest rush",
+           "Parlay", "Other"]
 SD = {"Spread": 13.5, "Total": 13.4, "Team total": 9.6, "Rushing yards": 30.0, "Receiving yards": 30.0,
-      "Passing yards": 65.0, "Receptions": 2.2, "Interceptions": 0.8}
+      "Passing yards": 65.0, "Receptions": 2.2, "Interceptions": 0.8, "Rush attempts": 5.0, "Pass attempts": 7.0,
+      "Completions": 5.0, "Passing TDs": 1.0, "Rush + rec yards": 35.0, "Longest reception": 11.0,
+      "Longest rush": 8.0}
 YARD_MARKETS = {"Rushing yards": ("rush", "rushing_yards"), "Receiving yards": ("rec", "receiving_yards"),
                 "Passing yards": ("pass", "passing_yards"), "Receptions": ("recs", "receptions"),
-                "Interceptions": ("ints", "passing_interceptions")}
+                "Interceptions": ("ints", "passing_interceptions"), "Rush attempts": ("ratt", "carries"),
+                "Pass attempts": ("patt", "attempts"), "Completions": ("comp", "completions"),
+                "Passing TDs": ("ptd", "passing_tds"), "Rush + rec yards": ("rr", "rush_rec_yards"),
+                "Longest reception": ("lrec", "long_rec"), "Longest rush": ("lrush", "long_rush")}
+
+
+BANKROLL_PATH = BETS_PATH.parent / "bankroll.json"
+
+
+def load_bankroll(path: Path = BANKROLL_PATH) -> dict:
+    """Starting bankroll, unit size and Kelly fraction for stake suggestions."""
+    d = {"start": 1000.0, "unit": 10.0, "kelly": 0.25}
+    try:
+        d.update(json.loads(path.read_text()))
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    return d
+
+
+def save_bankroll(d: dict, path: Path = BANKROLL_PATH) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(d))
+
+
+def kelly_stake(p, odds, bankroll: float, fraction: float, cap: float = 0.05):
+    """Suggested stake: ``fraction`` × full Kelly × bankroll, at most ``cap`` of the bankroll (None if unpriced)."""
+    from .odds import kelly_fraction
+    if p is None or odds is None or pd.isna(p) or pd.isna(odds) or bankroll <= 0:
+        return None
+    k = kelly_fraction(p, odds)
+    if k is None:
+        return None
+    return round(max(0.0, min(k * fraction, cap)) * bankroll, 2)
 
 
 # ----------------------------------------------------------------------------- storage
@@ -528,7 +564,17 @@ def make_yard_lookup():
         st = stats(season)
         if not st.empty and gid in set(st["game_id"]):
             row = st[(st["game_id"] == gid) & (st["player_id"] == pid)]
-            yards = float(row[col].sum()) if not row.empty else 0.0
+            if col == "rush_rec_yards":
+                yards = float(row["rushing_yards"].sum() + row["receiving_yards"].sum()) if not row.empty else 0.0
+            elif col in ("long_rec", "long_rush"):
+                try:
+                    gn = tdd.gains_table(season)
+                    gn = gn[(gn["game_id"] == gid) & (gn["player_id"] == pid) & (gn["kind"] == col[5:])]
+                    yards = float(gn["yards"].clip(lower=0).max()) if len(gn) else 0.0
+                except Exception:
+                    yards = None
+            else:
+                yards = float(row[col].sum()) if not row.empty else 0.0
             try:
                 pl = tdd.load_played(season, season)
                 if gid in set(pl["game_id"]):

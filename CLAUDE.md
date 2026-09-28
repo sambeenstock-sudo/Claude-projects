@@ -10,14 +10,28 @@ probabilities to Vegas implied odds. See README.md for the feature list and mode
 ## Repository structure
 
 ```
-app.py              Streamlit entrypoint; registers pages with st.navigation
-views/              one module per page (this_week, model_vs_vegas, ..., odds_hub = refresh all sportsbook odds + credit budget)
+app.py              Streamlit entrypoint; st.navigation groups (Best bets home, Games, Players, Betting, Model & research),
+                    injects GLOBAL_CSS, makes blank table cells show "—", creates the ordered sidebar slots
+.streamlit/config.toml  theme: model blue primary, light + dark palettes
+views/              one module per page (best_bets = home, this_week, model_vs_vegas, totals, alt_lines, futures, td_*,
+                    yardage, fantasy, bet_tracker, odds_hub = odds refresh + budget + arbs/middles + data status,
+                    scorecard, power_ratings, team_stats, injuries, backtest, how_it_works); views/explain/*.py are the
+                    explainer sections run by how_it_works (runpy, only the chosen one)
 nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
   snapshots.py      locks each game's model + line at kickoff (data/snapshots.json)
-  ui.py             Streamlit-only helpers: cached loaders, sidebar config, week_table(), chart styling,
-                    odds_board_html (both-team model vs Vegas cards), shared parlay slip (slip_sidebar, parlay_popover)
+  ui.py             Streamlit-only helpers: cached loaders, sidebar (init_sidebar slots: week / settings / slip),
+                    week_table(), chart styling, odds_board_html, parlay slip; design system: page_header (title +
+                    Settings/How-it-works popovers), metric_cards, chip/edge_chip/status_chip, table() (Styler formats,
+                    green/red shading, core columns + "All columns" toggle, row selection), game_header_html + game_badges
+                    + confidence, line_moves/line_move_chip, team colors/logos, recent_values (sparklines)
+  best_bets.py      every priced bet of the week (games, team totals, TD, stat props) + alerts for new +EV bets
+  arbs.py           arbitrage and middles from per-book prices (oddsapi store "books", yardage store rows)
+  halves.py         1H / 1Q model: linear in full-game margin/total + empirical residuals; CLI: python -m nfl_elo.halves
+  futures.py        season Monte Carlo (hot Elo updates, strength noise, 7-team playoffs)
+  scorecard.py      this season's grading (SU / ATS / O/U, log loss, line moved toward model, TD + stat-prop leans)
+  team_stats.py     season team stats from the pbp "teamstats" table
   data/
     cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails);
                     cached_pickle keeps fitted TD/yardage models on disk keyed by data version + code mtime
@@ -26,8 +40,9 @@ nfl_elo/
     sgo.py          SportsGameOdds (primary odds source): one /events call per refresh (billed per event, 2,500/month
                     free), converted to The Odds API event shape and fed to the existing parsers; consensus price
                     ("Consensus" book) when the free plan omits per-book prices; refresh_week writes every store
-    oddsapi.py      The Odds API game lines (h2h/spreads/totals, 3 credits per call), median consensus, data/game_odds.json;
-                    vegas_lines priority: fresh stored lines (<24h, SportsGameOdds or Odds API) > ESPN > stale > nflverse
+    oddsapi.py      The Odds API game lines (h2h/spreads/totals, 3 credits per call), median consensus, data/game_odds.json
+                    (also per-book "books", best_*_ml, open_* opening line, h1_/q1_ period lines); line_history.json keeps
+                    every refresh's consensus line; vegas_lines priority: fresh stored lines (<24h) > ESPN > stale > nflverse
   model/
     elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
     adjustments.py  HFA, travel, rest; home-perspective Elo deltas
@@ -45,8 +60,9 @@ nfl_elo/
     service.py      weekly game + team totals, EV with pushes, team-total odds (Odds API / manual)
     backtest.py     RMSE vs closing totals, bet simulation at real O/U prices; CLI: python -m nfl_elo.totals.backtest
     ui.py           Streamlit helpers (cached model/backtest, kickoff lock, TD-model link)
-  yards/            stat props (rush/rec/pass yds, receptions "recs", QB interceptions "ints"): model.py (volume × share ×
-                    rate, empirical outcome ratios; negative binomial for NB_STATS=ints; QB_ONLY stats),
+  yards/            stat props: model.py STATS (BASE = volume × share × rate: rush, rec, pass, recs, ints, ratt, patt, comp,
+                    ptd; derived: rr = rush+rec "parts", lrec/lrush = "longest" via longest_expected and fit.gain_cdf);
+                    empirical outcome ratios; negative binomial for NB_STATS; QB_ONLY stats; hist_col() for sparklines,
                     service.py (weekly projections, injury share redistribution, Odds API / manual lines),
                     backtest.py (calibration by percentile; CLI: python -m nfl_elo.yards.backtest), ui.py (cached fit)
   fantasy.py        PPR projections = sum of stat/TD model expectations (+ passing TDs, fumbles, 2-pt), per-position
@@ -59,7 +75,8 @@ nfl_elo/
   td/               anytime-TD model (separate from Elo)
     data.py         play-by-play -> per player-game usage + team-game totals (cached per season). pbp_table():
                     each season's pbp is downloaded once (only needed columns) and builds every derived table
-                    (td_usage, td_team, td_first, weather, Elo eff); add new pbp-derived tables to _builders()
+                    (td_usage, td_team, td_first, weather, Elo eff, gains, quarters, teamstats); add new pbp-derived
+                    tables to _builders() and any new columns to EXTRA_COLS
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
     service.py      weekly predictions: roster/injury handling, redistribution, D/ST, explain_row
     odds.py         The Odds API key (DEFAULT_API_KEY, ODDS_API_KEY overrides), shared fetch_props/fetch_report/
@@ -84,6 +101,7 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 - Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
 - Totals backtest: `python -m nfl_elo.totals.backtest --seasons 2020-2025` (RMSE ~13.21 vs Vegas 13.08)
 - TD backtest: `python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026` (log loss ~0.435)
+- Stat props backtest: `python -m nfl_elo.yards.backtest`; halves: `python -m nfl_elo.halves`
 
 ## Conventions
 
@@ -99,7 +117,14 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 - After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
   0.6265; Vegas is about 0.607).
 - Charts use the reference palette in `ui.py` (blue = model, orange = Vegas) with thin lines and
-  hover tooltips.
+  hover tooltips. Semantic colors: GOOD_COLOR green = good for the bettor, BAD_COLOR red, WARN_COLOR amber.
+- Pages follow one template: `ui.sidebar_config()`, `ui.season_week_picker()`, `ui.page_header(title, sub, how=...,
+  settings=True)` (page options go in the returned popover, not the sidebar), `ui.metric_cards([...])`, then content.
+  Tables go through `ui.table()` (pass `core=` to hide secondary columns, `select=True` for clickable rows). No emoji in
+  titles; nav icons are `:material/...:`.
+- New stat props: add to `yards.model.STATS` (+ MIN_LINE_EXP, RAIN/SNOW_EFFECT for BASE stats), `yards.service.API_MARKETS`,
+  `data.sgo.ODD_IDS`/`YARD_STATS`, `bets.YARD_MARKETS`/`SD`, `parlay.YARD_MARKETS`, `arbs.PROP_SD`; then run
+  `python -m nfl_elo.yards.backtest` and check the median / 10-90% calibration.
 - TD model: all player-layer weights must stay non-negative (identity-link Poisson), so each one can be shown
   as "expected TDs contributed". Check any new factor with `td.backtest.factor_importance`, and drop it if it
   doesn't improve the holdout.

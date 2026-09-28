@@ -10,9 +10,16 @@ from nfl_elo.totals import ui as tui
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched)
-tcfg = tui.totals_settings()
+pop = ui.page_header(f"Over / under · Week {week}", "Projected points for every game and team, next to the Vegas totals.",
+                     how="""
+Projected points come from each team's offense and defense ratings (not the Vegas line), plus QB changes, domes, wind,
+rain and snow. Over/under probabilities are **calibrated against past closing lines**, so they stay close to 50%
+unless the model strongly disagrees with the market.
 
-st.title(f"🔢 Over / Under · {season} Week {week}")
+**History at this gap** = how the model did in past seasons when it disagreed with the closing total by this much.
+🔒 = kicked off, numbers frozen.
+""", settings=True)
+tcfg = tui.totals_settings(pop)
 df, teams, info = tui.totals_week(cfg, season, week, tcfg)
 if df.empty:
     st.warning("No games this week.")
@@ -20,9 +27,13 @@ if df.empty:
 bt = tui.get_backtest(tcfg.key(), ui.data_version(sched), tcfg)
 bets = bt["bets"]
 
-st.caption("Projected points come from each team's offense and defense ratings (not the Vegas line). "
-           "Over/under probabilities are calibrated against past closing lines, so they stay close to 50% unless "
-           "the model strongly disagrees with the market. 🔒 = kicked off, numbers frozen.")
+big = df[(df["diff"].abs() >= 3) & ~df["locked"]]
+ui.metric_cards([
+    ("Games", len(df), f"{int(df['total_line'].notna().sum())} with Vegas totals"),
+    ("Model ≥ 3 pts off Vegas", len(big), ", ".join(big["matchup"]) or "none"),
+    ("Highest projected", f"{df['total'].max():.1f}", df.loc[df["total"].idxmax(), "matchup"]),
+    ("Lowest projected", f"{df['total'].min():.1f}", df.loc[df["total"].idxmin(), "matchup"]),
+])
 if info.get("espn_error"):
     st.caption("ESPN unavailable, using nflverse lines.")
 if tcfg.use_weather:
@@ -63,14 +74,13 @@ table = pd.DataFrame({
     "Final": [f"{int(a + h)}" if c else "" for a, h, c in
               zip(view["away_score"].fillna(0), view["home_score"].fillna(0), view["completed"])],
 })
-st.dataframe(table, hide_index=True, width="stretch", column_config={
-    "Model total": st.column_config.NumberColumn(format="%.1f"),
-    "Vegas total": st.column_config.NumberColumn(format="%.1f"),
-    "Diff": st.column_config.NumberColumn(format="%+.1f", help="Model − Vegas"),
-    "Model %": st.column_config.NumberColumn(format="percent", help="Calibrated chance the lean wins (pushes excluded)"),
-    "Edge": st.column_config.NumberColumn(format="percent", help="Model % − Vegas no-vig %"),
-    "EV / $100": st.column_config.NumberColumn(format="$%.2f"),
-})
+ui.table(table, fmt={"Model total": "f1", "Vegas total": "f1", "Diff": "sf1", "Model %": "pct1", "Edge": "spct",
+                     "EV / $100": "smoney"}, shade={"Edge": 0.08, "EV / $100": 15},
+         core=["", "Game", "Kickoff", "Model total", "Vegas total", "Diff", "Lean", "Model %", "Edge", "EV / $100",
+               "Weather", "Final"], key="tot_tbl",
+         column_config={"Diff": st.column_config.Column(help="Model − Vegas"),
+                        "Model %": st.column_config.Column(help="Calibrated chance the lean wins (pushes excluded)"),
+                        "Edge": st.column_config.Column(help="Model % − Vegas no-vig %")})
 b = bets.set_index("min_diff")
 st.caption(f"Past record ({bt['test'][0]}–{bt['test'][-1]}, bets at the real closing prices): when the model disagreed by "
            f"≥3 pts it went {b.loc[3, 'win_rate']:.1%} ({int(b.loc[3, 'bets'])} bets, ROI {b.loc[3, 'roi']:+.1%}); by ≥4 pts, "
@@ -89,19 +99,16 @@ tt = pd.DataFrame({
     "Lean": tv["tt_pick"].fillna(""), "Edge": tv["tt_edge"], "EV / $100": tv["tt_ev"],
     "Actual": [int(a) if c and pd.notna(a) else None for a, c in zip(tv["actual"], tv["completed"])],
 })
-st.dataframe(tt, hide_index=True, width="stretch", column_config={
-    "Model pts": st.column_config.NumberColumn(format="%.1f"),
-    "Vegas implied": st.column_config.NumberColumn(format="%.1f", help="(total ± spread) / 2"),
-    "Diff": st.column_config.NumberColumn(format="%+.1f"),
-    "Model % over implied": st.column_config.NumberColumn(format="percent"),
-    "Book line": st.column_config.NumberColumn(format="%.1f"),
-    "Edge": st.column_config.NumberColumn(format="percent"),
-    "EV / $100": st.column_config.NumberColumn(format="$%.2f"),
-})
+ui.table(tt, fmt={"Model pts": "f1", "Vegas implied": "f1", "Diff": "sf1", "Model % over implied": "pct1",
+                  "Book line": "f1", "Edge": "spct", "EV / $100": "smoney", "Actual": "int"},
+         shade={"Edge": 0.08, "EV / $100": 15},
+         core=["", "Team", "Opp", "Model pts", "Vegas implied", "Diff", "Book line", "Lean", "Edge", "EV / $100", "Actual"],
+         key="tt_tbl", column_config={"Vegas implied": st.column_config.Column(help="(total ± spread) / 2")})
 st.caption("Vegas implied team total comes from the spread and total. In testing the model's team projections were "
            "nearly as accurate as that number but showed no betting edge, so treat team-total leans as weak.")
 
-with st.expander("📥 Team-total prices: fetch or enter", expanded="tt_fetch_msg" in st.session_state):
+with st.expander("Team-total prices: fetch or enter", icon=":material/download:",
+                 expanded="tt_fetch_msg" in st.session_state):
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     td_ui.show_fetch_report("tt_fetch_msg")
     td_ui.sgo_refresh_button(games, "tt_fetch_msg")
@@ -134,7 +141,7 @@ with st.expander("📥 Team-total prices: fetch or enter", expanded="tt_fetch_ms
         st.rerun()
 
 # ---------------------------------------------------------------- breakdown
-st.subheader("🔍 Why? Game breakdown")
+st.subheader("Why? Game breakdown")
 pick = st.selectbox("Game", view["matchup"].tolist())
 r = view[view["matchup"] == pick].iloc[0]
 rows = [

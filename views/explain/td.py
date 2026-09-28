@@ -9,8 +9,6 @@ from nfl_elo.td import backtest as tdb
 from nfl_elo.td import model as tdm
 from nfl_elo.td import ui as tui
 
-ui.sidebar_config()
-st.title("📖 How the TD model works")
 fit, frames = tui.get_td_model()
 L = fit.league
 w_r = dict(zip(tdm.RUSH_FEATS, fit.w_rush))

@@ -8,7 +8,10 @@ from nfl_elo.config import ELO_PER_POINT
 cfg = ui.sidebar_config()
 model = ui.get_model(cfg)
 
-st.title("📈 Power ratings")
+ui.page_header("Power ratings", "Every team's Elo rating entering its next game, with offense/defense in points.",
+               how="Rating = prior weight × preseason prior + (1 − prior weight) × in-season form. **vs avg** is the point "
+                   "spread against a league-average team on a neutral field. Offense/defense (points above average) come "
+                   "from the over/under model; pass EPA from play-by-play.")
 r = model.ratings_frame()
 from nfl_elo.totals import ui as tot_ui  # noqa: E402
 
@@ -22,9 +25,6 @@ if not _eff.empty:
 r.index = range(1, len(r) + 1)
 m = cfg.mean_elo
 r["vs_avg_pts"] = (r["elo"] - m) / ELO_PER_POINT
-st.caption(f"Ratings entering the next game, season {model.season}. "
-           "Rating = prior weight × preseason prior + (1 − prior weight) × in-season form. "
-           "'vs avg' is the point spread against a league-average team on a neutral field.")
 st.dataframe(
     r[["team", "elo", "vs_avg_pts", "off_pts", "def_pts"] + [c for c in ("off_pass", "def_pass") if c in r] + ["record", "point_diff", "prior", "form", "prior_weight",
        "qb", "qb_value"]],

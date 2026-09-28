@@ -210,3 +210,73 @@ def week_projections(yd: pd.DataFrame, td_players: pd.DataFrame, fit: FantasyFit
         out[c] = x[c].values * (pp if c in COMPONENTS or c == "proj" else 1.0)
     out["proj_if_plays"] = x["proj"].values
     return out.sort_values("proj", ascending=False).reset_index(drop=True)
+
+
+# ----------------------------------------------------------------------------- matchups, start/sit, rest of season
+GRADES = [(1.15, "A"), (1.05, "B"), (0.95, "C"), (0.85, "D"), (0.0, "F")]
+
+
+def points_allowed(px: pd.DataFrame, season: int, prior_games: float = 4.0) -> pd.DataFrame:
+    """PPR points each defense allows per game to each position, relative to the league (1.0 = average).
+
+    This season's games, shrunk toward last season's rate with ``prior_games`` games of weight (early-season samples
+    are tiny)."""
+    d = px[px["completed"].astype(bool) & px["season"].isin([season - 1, season]) & px["pos_group"].isin(POSITIONS)]
+    g = d.groupby(["season", "game_id", "opp", "pos_group"])["act_fantasy_points_ppr"].sum().reset_index()
+    per = g.groupby(["season", "opp", "pos_group"])["act_fantasy_points_ppr"].agg(["mean", "size"]).reset_index()
+    lg = g.groupby(["season", "pos_group"])["act_fantasy_points_ppr"].mean().rename("lg").reset_index()
+    per = per.merge(lg, on=["season", "pos_group"])
+    per["ratio"] = per["mean"] / per["lg"]
+    cur = per[per["season"] == season].set_index(["opp", "pos_group"])
+    prev = per[per["season"] == season - 1].set_index(["opp", "pos_group"])
+    idx = cur.index.union(prev.index)
+    out = []
+    for key in idx:
+        pr = prev["ratio"].get(key, 1.0)
+        pr = 1.0 + 0.5 * (pr - 1.0)  # last season carries over only partly
+        if key in cur.index:
+            n, r = cur.at[key, "size"], cur.at[key, "ratio"]
+            val = (n * r + prior_games * pr) / (n + prior_games)
+            games = int(n)
+        else:
+            val, games = pr, 0
+        out.append({"opp": key[0], "pos_group": key[1], "ratio": float(val), "games": games})
+    return pd.DataFrame(out)
+
+
+def grade(ratio: float) -> str:
+    if ratio is None or pd.isna(ratio):
+        return "—"
+    return next(g for cut, g in GRADES if ratio >= cut)
+
+
+def beat_prob(a: pd.Series, b: pd.Series) -> float:
+    """P(player a outscores player b), treating each as normal with sd from his 10th-90th percentile range."""
+    from .odds import normal_cdf
+    sa = max((a["ceiling"] - a["floor"]) / 2.563, 1.0)
+    sb = max((b["ceiling"] - b["floor"]) / 2.563, 1.0)
+    return normal_cdf((a["proj"] - b["proj"]) / float(np.hypot(sa, sb)))
+
+
+def rest_of_season(proj: pd.DataFrame, sched: pd.DataFrame, season: int, week: int, allowed: pd.DataFrame) -> pd.DataFrame:
+    """Projected PPR points for the rest of the regular season (this week included): this week's projection per game
+    if he plays, scaled by each remaining opponent's points allowed to his position vs this week's opponent."""
+    rest = sched[(sched["season"] == season) & (sched["game_type"] == "REG") & (sched["week"] >= week)]
+    opp_games = {}
+    for r in rest.itertuples():
+        opp_games.setdefault(r.home_team, []).append(r.away_team)
+        opp_games.setdefault(r.away_team, []).append(r.home_team)
+    ratio = allowed.set_index(["opp", "pos_group"])["ratio"].to_dict()
+    rows = []
+    for r in proj.itertuples():
+        base = r.proj_if_plays / max(ratio.get((r.opp, r.pos_group), 1.0), 0.5)  # neutral-opponent projection
+        opps = opp_games.get(r.team, [])
+        pts = sum(base * ratio.get((o, r.pos_group), 1.0) for o in opps)
+        # this week's availability counts for this week only
+        pts -= r.proj_if_plays - r.proj
+        rows.append({"player": r.player, "team": r.team, "pos_group": r.pos_group, "games_left": len(opps),
+                     "ros_pts": pts, "per_game": pts / max(len(opps), 1),
+                     "sos": np.mean([ratio.get((o, r.pos_group), 1.0) for o in opps]) if opps else np.nan})
+    out = pd.DataFrame(rows)
+    out["rank"] = out.groupby("pos_group")["ros_pts"].rank(ascending=False, method="first").astype(int)
+    return out.sort_values("ros_pts", ascending=False)

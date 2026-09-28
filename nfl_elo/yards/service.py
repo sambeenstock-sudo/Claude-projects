@@ -17,7 +17,9 @@ from . import model as ym
 ODDS_STORE = DATA_DIR / "yardage_odds.json"
 MANUAL = DATA_DIR / "yardage_manual.json"
 API_MARKETS = {"rush": "player_rush_yds", "rec": "player_reception_yds", "pass": "player_pass_yds",
-               "recs": "player_receptions", "ints": "player_pass_interceptions"}
+               "recs": "player_receptions", "ints": "player_pass_interceptions", "ratt": "player_rush_attempts",
+               "patt": "player_pass_attempts", "comp": "player_pass_completions", "ptd": "player_pass_tds",
+               "rr": "player_rush_reception_yds", "lrec": "player_reception_longest", "lrush": "player_rush_longest"}
 KEY_TO_STAT = {v: k for k, v in API_MARKETS.items()}
 OUT_WORDS = ("out", "ir", "injured", "pup", "suspend", "nfi", "reserve")
 
@@ -70,7 +72,7 @@ def week_yards(fit, frames, schedule, season, week, injuries=None, rosters=None,
         return rows
     p = rows.merge(tv[["game_id", "team", "vol_carries", "vol_targets", "vol_attempts", "implied_margin", "roof", "wind",
                        "rain_p", "snow_p"]
-                      + [f"opp_eff_{k}" for k in ym.STATS]], on=["game_id", "team"], how="left").reset_index(drop=True)
+                      + [f"opp_eff_{k}" for k in ym.BASE]], on=["game_id", "team"], how="left").reset_index(drop=True)
 
     # availability
     p["status"] = None
@@ -100,6 +102,25 @@ def week_yards(fit, frames, schedule, season, week, injuries=None, rosters=None,
 
 def explain(r: pd.Series, fit, stat: str) -> pd.DataFrame:
     v = ym.STATS[stat]
+    if "parts" in v:
+        a, b = v["parts"]
+        return pd.DataFrame([
+            (ym.STATS[a]["label"], f"{r[f'exp_{a}']:.1f}", "expected, from its own model"),
+            (ym.STATS[b]["label"], f"{r[f'exp_{b}']:.1f}", "expected, from its own model"),
+            ("Expected total", f"{r[f'exp_{stat}']:.1f}", f"median {r[f'med_{stat}']:.0f}, 80% range "
+                                                        f"{r[f'p10_{stat}']:.0f}–{r[f'p90_{stat}']:.0f}; spread measured "
+                                                        "on past games"),
+        ], columns=["Factor", "Value", "Notes"])
+    if "longest" in v:
+        count, yds = ym.LONG_BASE[v["longest"]]
+        n, y = r[f"exp_{count}"], r[f"exp_{yds}"]
+        return pd.DataFrame([
+            (f"Expected {ym.STATS[count]['label'].lower()}", f"{n:.1f}", "more chances = a longer best play"),
+            ("Yards per " + ("catch" if v["longest"] == "rec" else "carry"), f"{y / max(n, 1e-6):.1f}",
+             "stretches his position's distribution of gains"),
+            ("Expected longest", f"{r[f'exp_{stat}']:.1f}", f"median {r[f'med_{stat}']:.0f}, 80% range "
+                                                           f"{r[f'p10_{stat}']:.0f}–{r[f'p90_{stat}']:.0f}"),
+        ], columns=["Factor", "Value", "Notes"])
     vol = v["vol"]
     c, a, b, wcoef = fit.eff_coef[stat]
     pp = fit.pos_prior.get(r["pos_group"], {}).get(stat, {})
@@ -183,6 +204,10 @@ def consensus_lines(games: pd.DataFrame, season: int, week: int, stat: str) -> p
     if not rows:
         return pd.DataFrame(columns=cols)
     df = pd.DataFrame(rows)
+    # older refreshes stored SportsGameOdds' placeholder +100/+100 consensus price; treat it as a standard −110
+    est = (df["book"] == "Consensus") & (df["price"] == 100)
+    df.loc[est, "price"] = -110.0
+    df.loc[est, "book"] = "Consensus line (−110 assumed)"
     out = []
     for (gid, player), d in df.groupby(["game_id", "player"]):
         line = statistics.median(d["point"])

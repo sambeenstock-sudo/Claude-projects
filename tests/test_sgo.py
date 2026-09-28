@@ -40,7 +40,7 @@ def test_refresh_week_writes_every_store(monkeypatch, tmp_path):
 
     usage = {"data": {"tier": "amateur", "rateLimits": {"per-month": {"max-entities": 2500, "current-entities": 20}}}}
     monkeypatch.setattr(sgo, "http_get", lambda url, **k: R(usage if url.endswith("/usage") else FIX))
-    for mod, attr in ((oddsapi, "STORE"), (tdo, "ODDS_STORE"), (ys, "ODDS_STORE"), (tot, "TEAM_TOTALS_STORE")):
+    for mod, attr in ((oddsapi, "STORE"), (oddsapi, "HISTORY"), (tdo, "ODDS_STORE"), (ys, "ODDS_STORE"), (tot, "TEAM_TOTALS_STORE")):
         monkeypatch.setattr(mod, attr, tmp_path / f"{attr}.json")
     monkeypatch.setattr(sgo, "DATA_DIR", tmp_path)
     games = pd.DataFrame({"game_id": ["2026_03_PHI_CHI", "2026_03_LA_DEN"], "home_team": ["CHI", "DEN"],

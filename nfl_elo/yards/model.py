@@ -38,17 +38,38 @@ STATS = {
     "recs": {"vol": "targets", "yds": "receptions", "label": "Receptions", "prior_vol": 40.0, "unit": "rec"},
     "ints": {"vol": "attempts", "yds": "passing_interceptions", "label": "Interceptions", "prior_vol": 400.0,
              "unit": "INT"},
+    # Volume props: the rate is 1 per carry / attempt, so these are team volume × player share.
+    "ratt": {"vol": "carries", "yds": "carries", "label": "Rush attempts", "prior_vol": 1.0, "unit": "att"},
+    "patt": {"vol": "attempts", "yds": "attempts", "label": "Pass attempts", "prior_vol": 1.0, "unit": "att"},
+    "comp": {"vol": "attempts", "yds": "completions", "label": "Completions", "prior_vol": 150.0, "unit": "cmp"},
+    "ptd": {"vol": "attempts", "yds": "passing_tds", "label": "Passing TDs", "prior_vol": 300.0, "unit": "TD"},
+    # Derived props (no volume/rate of their own):
+    "rr": {"parts": ("rush", "rec"), "yds": "rush_rec_yards", "label": "Rush + rec yards"},
+    # longest play: E[max of N gains], N ~ Poisson(expected catches / carries), gains from the position's real
+    # distribution stretched by the player's yards per touch (see longest_expected)
+    "lrec": {"longest": "rec", "yds": "long_rec", "label": "Longest reception"},
+    "lrush": {"longest": "rush", "yds": "long_rush", "label": "Longest rush"},
 }
-QB_ONLY = ("pass", "ints")
-NB_STATS = ("ints",)  # priced with a negative binomial instead of the empirical ratio distribution
-STAT_COLS = sorted({v["yds"] for v in STATS.values()})
+BASE = {k: v for k, v in STATS.items() if "vol" in v}  # stats with their own volume × share × rate model
+QB_ONLY = ("pass", "ints", "patt", "comp", "ptd")
+NB_STATS = ("ints", "ptd")  # priced with a negative binomial instead of the empirical ratio distribution
+STAT_COLS = sorted({v["yds"] for v in BASE.values()} - {"carries", "targets", "attempts"})  # volumes kept separately
 POS_GROUP = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"}
-MIN_LINE_EXP = {"rush": 15.0, "rec": 15.0, "pass": 120.0, "recs": 1.5, "ints": 0.3}  # roughly who books list
+MIN_LINE_EXP = {"rush": 15.0, "rec": 15.0, "pass": 120.0, "recs": 1.5, "ints": 0.3, "ratt": 6.0, "patt": 20.0,
+                "comp": 12.0, "ptd": 0.8, "rr": 25.0, "lrec": 9.0, "lrush": 7.0}  # roughly who books list
 # Efficiency lost in games that turned out rainy / snowy (outdoor games 2017-2025, relative to this
 # model incl. wind): passing −16%, receiving −15% in rain; −7% / −8% in snow; rushing unaffected.
 # Applied × the forecast chance of rain / snow at kickoff.
-RAIN_EFFECT = {"rush": 0.0, "rec": 0.15, "pass": 0.16, "recs": 0.0, "ints": 0.0}
-SNOW_EFFECT = {"rush": 0.0, "rec": 0.08, "pass": 0.07, "recs": 0.0, "ints": 0.0}
+RAIN_EFFECT = {"rush": 0.0, "rec": 0.15, "pass": 0.16, "recs": 0.0, "ints": 0.0, "ratt": 0.0, "patt": 0.0,
+               "comp": 0.0, "ptd": 0.0}
+SNOW_EFFECT = {"rush": 0.0, "rec": 0.08, "pass": 0.07, "recs": 0.0, "ints": 0.0, "ratt": 0.0, "patt": 0.0,
+               "comp": 0.0, "ptd": 0.0}
+LONG_BASE = {"rec": ("recs", "rec"), "rush": ("ratt", "rush")}  # longest kind -> (count stat, yards stat)
+
+
+def hist_col(stat: str) -> str:
+    """Column of past actual values for ``stat`` in the frames (for trend sparklines)."""
+    return f"act_{STATS[stat]['yds']}"
 
 
 @dataclass
@@ -69,13 +90,15 @@ class YardsFit:
     eff_coef: dict = field(default_factory=dict)   # stat -> (c, a_player, b_opp, wind)
     resid: dict = field(default_factory=dict)      # stat -> empirical actual/expected ratios by bucket
     train_seasons: tuple = ()
+    gain_cdf: dict = field(default_factory=dict)   # (kind, pos group) -> P(gain <= L) for L = 0..99
 
 
 # ----------------------------------------------------------------------------- data
 def load_stats(first: int = tdd.FIRST_SEASON, last: int | None = None) -> pd.DataFrame:
     last = last or tdd.current_season()
     cols = ["player_id", "player_display_name", "position", "season", "week", "game_id", "team", "opponent_team",
-            "attempts", "passing_yards", "carries", "rushing_yards", "targets", "receptions", "receiving_yards",
+            "attempts", "completions", "passing_yards", "carries", "rushing_yards", "targets", "receptions",
+            "receiving_yards",
             "passing_tds", "passing_interceptions", "rushing_tds", "receiving_tds", "fumbles_lost_total",
             "passing_2pt_conversions", "rushing_2pt_conversions", "receiving_2pt_conversions", "fantasy_points_ppr"]
     frames = []
@@ -84,7 +107,7 @@ def load_stats(first: int = tdd.FIRST_SEASON, last: int | None = None) -> pd.Dat
             import nflreadpy as nfl
             return nfl.load_player_stats([s]).to_pandas()[cols]
         try:
-            frames.append(cached_frame(f"pstats2_{s}", tdd._ttl(s), _load))
+            frames.append(cached_frame(f"pstats3_{s}", tdd._ttl(s), _load))
         except Exception:
             if s != last:
                 raise
@@ -116,8 +139,8 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
 
     team = ps.groupby(["game_id", "team", "order", "opp"], as_index=False)[
         ["carries", "targets", "attempts"] + STAT_COLS].sum()
-    league = {f"team_{v['vol']}": float(team[v["vol"]].mean()) for v in STATS.values()}
-    for k, v in STATS.items():
+    league = {f"team_{v['vol']}": float(team[v["vol"]].mean()) for v in BASE.values()}
+    for k, v in BASE.items():
         league[f"eff_{k}"] = float(team[v["yds"]].sum() / team[v["vol"]].sum())
 
     # team offense volume + defense (what opponents do against it)
@@ -126,23 +149,23 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
     d = team.rename(columns={"team": "_t", "opp": "team"})
     dstate = [_ewm_state(d, "team", ["carries", "targets", "attempts"], cfg.team_halflife)
               .rename(columns={"carries": "faced_carries", "targets": "faced_targets", "attempts": "faced_attempts"})]
-    for k, v in STATS.items():
+    for k, v in BASE.items():
         dstate.append(_ratio_state(d, "team", v["yds"], v["vol"], cfg.team_halflife, f"allow_{k}")
                       [["team", "order", f"allow_{k}", f"allow_{k}_vol"]])
 
     x = _asof(tg, off, "team")
-    for v in STATS.values():
+    for v in BASE.values():
         x[f"team_{v['vol']}"] = _shrink(x[v["vol"]].values, x["n_games"].values, league[f"team_{v['vol']}"], kt)
     x = x.drop(columns=["carries", "targets", "attempts", "n_games", "state_order"])
     o = tg[["game_id", "team", "opp", "order"]].rename(columns={"team": "_team", "opp": "team"})
     o = _asof(o, dstate[0], "team")
-    for v in STATS.values():
+    for v in BASE.values():
         o[f"opp_faced_{v['vol']}"] = _shrink(o[f"faced_{v['vol']}"].values, o["n_games"].values,
                                              league[f"team_{v['vol']}"], kt)
     o = o.drop(columns=["n_games", "state_order"])
-    for k, st in zip(STATS, dstate[1:]):
+    for k, st in zip(BASE, dstate[1:]):
         o = _asof(o, st, "team")
-        kv = STATS[k]["prior_vol"] * 5
+        kv = BASE[k]["prior_vol"] * 5
         o[f"opp_eff_{k}"] = (_shrink(o[f"allow_{k}"].values, o[f"allow_{k}_vol"].values, league[f"eff_{k}"], kv)
                              / league[f"eff_{k}"])
         o = o.drop(columns=["state_order"])
@@ -155,10 +178,10 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
     # player shares + efficiency
     ps = ps.merge(team[["game_id", "team", "carries", "targets", "attempts"]].rename(
         columns={"carries": "t_carries", "targets": "t_targets", "attempts": "t_attempts"}), on=["game_id", "team"])
-    for v in STATS.values():
+    for v in BASE.values():
         ps[f"{v['vol']}_sh"] = ps[v["vol"]] / ps[f"t_{v['vol']}"].replace(0, np.nan)
-    pst = _ewm_state(ps, "player_id", [f"{v['vol']}_sh" for v in STATS.values()], cfg.player_halflife)
-    for k, v in STATS.items():
+    pst = _ewm_state(ps, "player_id", [f"{v['vol']}_sh" for v in BASE.values()], cfg.player_halflife)
+    for k, v in BASE.items():
         r = _ratio_state(ps, "player_id", v["yds"], v["vol"], cfg.player_halflife, f"eff_{k}")
         pst = pst.merge(r[["player_id", "order", f"eff_{k}", f"eff_{k}_vol"]], on=["player_id", "order"])
 
@@ -180,10 +203,40 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
     px = px[px["pos_group"].notna()]
     extra = ["passing_tds", "rushing_tds", "receiving_tds", "fumbles_lost_total", "passing_2pt_conversions",
              "rushing_2pt_conversions", "receiving_2pt_conversions", "fantasy_points_ppr"]
-    out = ps[["game_id", "player_id", "carries", "targets", "attempts"] + STAT_COLS + [c for c in extra if c in ps]].rename(
+    out = ps[["game_id", "player_id", "carries", "targets", "attempts"] + STAT_COLS
+             + [c for c in extra if c in ps and c not in STAT_COLS]].rename(
         columns=lambda c: c if c in ("game_id", "player_id") else f"act_{c}")
     px = px.merge(out, on=["game_id", "player_id"], how="left")
-    return {"tx": x, "px": px, "league": league}
+    px["act_rush_rec_yards"] = px["act_rushing_yards"] + px["act_receiving_yards"]
+    gains = load_gains()
+    if not gains.empty:
+        lg = gains.assign(yards=gains["yards"].clip(lower=0)).pivot_table(
+            index=["game_id", "player_id"], columns="kind", values="yards", aggfunc="max").reset_index()
+        lg = lg.rename(columns={"rec": "act_long_rec", "rush": "act_long_rush"})
+        px = px.merge(lg, on=["game_id", "player_id"], how="left")
+        played = px["act_carries"].notna()
+        for c in ("act_long_rec", "act_long_rush"):
+            if c not in px:
+                px[c] = np.nan
+            px.loc[played & px[c].isna(), c] = 0.0  # played but no catch / carry: longest = 0
+    else:
+        px["act_long_rec"], px["act_long_rush"] = np.nan, np.nan
+    return {"tx": x, "px": px, "league": league, "gains": gains}
+
+
+def load_gains(first: int = tdd.FIRST_SEASON, last: int | None = None) -> pd.DataFrame:
+    last = last or tdd.current_season()
+    out = []
+    for s_ in range(first, last + 1):
+        try:
+            out.append(tdd.gains_table(s_))
+        except Exception:
+            if s_ != last:
+                raise
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["game_id", "player_id", "kind", "yards"])
+
+
+
 
 
 # ----------------------------------------------------------------------------- fitting
@@ -204,8 +257,36 @@ def _wind_excess(w):
     return np.maximum(0.0, w - 10.0)
 
 
+GRID = np.arange(100)  # longest-play support, yards 0..99
+
+
+def longest_expected(lam, scale, cdf: np.ndarray) -> np.ndarray:
+    """E[max of N gains] with N ~ Poisson(lam) and gains ~ the position's distribution stretched by ``scale``:
+    P(max <= L) = exp(−lam·(1 − F(L / scale))), so E[max] = Σ_L P(max > L)."""
+    lam = np.clip(np.asarray(lam, float), 0, None)[:, None]
+    scale = np.clip(np.asarray(scale, float), 0.6, 1.6)[:, None]
+    F = np.interp(GRID[None, :] / scale, GRID, cdf)
+    return (1 - np.exp(-lam * (1 - F))).sum(axis=1)
+
+
 def expected_yards(px_t: pd.DataFrame, fit: YardsFit, stat: str) -> np.ndarray:
     v = STATS[stat]
+    if "parts" in v:
+        return sum(expected_yards(px_t, fit, k) for k in v["parts"])
+    if "longest" in v:
+        count, yds = LONG_BASE[v["longest"]]
+        n = expected_yards(px_t, fit, count)
+        per = expected_yards(px_t, fit, yds) / np.maximum(n, 1e-6)  # yards per catch / carry
+        out = np.zeros(len(px_t))
+        for g in pd.unique(px_t["pos_group"].dropna()):
+            key = f"{v['longest']}_{g}"
+            if key not in fit.gain_cdf:
+                continue
+            m = (px_t["pos_group"] == g).values
+            cdf = np.asarray(fit.gain_cdf[key]["cdf"])
+            scale = per[m] / fit.gain_cdf[key]["mean"]
+            out[m] = longest_expected(n[m], np.where(n[m] > 0.05, scale, 1.0), cdf)
+        return out
     vol = v["vol"]
     c, a, b, wcoef = fit.eff_coef[stat]
     pp = px_t["pos_group"].map(lambda g: fit.pos_prior.get(g, {}).get(stat, {}))
@@ -236,26 +317,41 @@ def fit_model(schedule, train_seasons, cfg: YardsConfig | None = None, frames: d
         fit.vol_coef[v] = np.linalg.lstsq(X, tr[v].values, rcond=None)[0]
     tv = team_volume(tx, fit)
     pxt = px.merge(tv[["game_id", "team", "vol_carries", "vol_targets", "vol_attempts", "implied_margin", "roof", "wind"]
-                      + [f"opp_eff_{k}" for k in STATS]], on=["game_id", "team"], how="left")
+                      + [f"opp_eff_{k}" for k in BASE]], on=["game_id", "team"], how="left")
     played = tdd.load_played()[["game_id", "player_id"]].drop_duplicates()
     ptr = pxt[pxt["season"].isin(train_seasons) & pxt["completed"]].merge(played, on=["game_id", "player_id"])
     for g, d in ptr.groupby("pos_group"):
         fit.pos_prior[g] = {}
-        for k, v in STATS.items():
+        for k, v in BASE.items():
             vol = d[f"act_{v['vol']}"].fillna(0).sum()
             fit.pos_prior[g][k] = {"share": float(d[f"{v['vol']}_sh"].mean()),
                                    "eff": float(d[f"act_{v['yds']}"].fillna(0).sum() / vol) if vol > 0 else league[f"eff_{k}"]}
+    # longest play: each position's distribution of gains per catch / carry (training seasons only)
+    gains = frames.get("gains")
+    if gains is not None and not gains.empty:
+        pos = px.drop_duplicates("player_id")[["player_id", "pos_group"]]
+        gt = gains.merge(pos, on="player_id").merge(px[["game_id", "season"]].drop_duplicates(), on="game_id")
+        gt = gt[gt["season"].isin(train_seasons)]
+        for (kind, g), d in gt.groupby(["kind", "pos_group"]):
+            yd = d["yards"].clip(lower=0).values
+            if len(yd) >= 200:
+                fit.gain_cdf[f"{kind}_{g}"] = {"cdf": [float(np.mean(yd <= L)) for L in GRID], "mean": float(yd.mean())}
     for k, v in STATS.items():
         d = ptr if k not in QB_ONLY else ptr[ptr["pos_group"] == "QB"]
-        y = d[f"act_{v['yds']}"].fillna(0).values
+        y = d[f"act_{v['yds']}"].fillna(0).values if f"act_{v['yds']}" in d else np.zeros(len(d))
+        if k in BASE:
+            def mse(theta, d=d, y=y, k=k):
+                fit.eff_coef[k] = tuple(theta)
+                return float(np.mean((expected_yards(d, fit, k) - y) ** 2))
 
-        def mse(theta, d=d, y=y, k=k):
-            fit.eff_coef[k] = tuple(theta)
-            return float(np.mean((expected_yards(d, fit, k) - y) ** 2))
-
-        res = minimize(mse, [1.0, 0.5, 0.5, 0.01], method="L-BFGS-B",
-                       bounds=[(0.5, 3.0), (0, 1.5), (0, 1.5), (0, 0.05)])
-        fit.eff_coef[k] = tuple(res.x)
+            res = minimize(mse, [1.0, 0.5, 0.5, 0.01], method="L-BFGS-B",
+                           bounds=[(0.5, 3.0), (0, 1.5), (0, 1.5), (0, 0.05)])
+            fit.eff_coef[k] = tuple(res.x)
+        elif "longest" in v:
+            if not any(key.startswith(v["longest"]) for key in fit.gain_cdf):
+                continue
+            has = d[f"act_{v['yds']}"].notna().values
+            d, y = d[has], y[has]
         # Spread of outcomes: the empirical distribution of actual / expected yards on past games,
         # in buckets of expected yards (low projections are relatively more volatile). This keeps
         # zero-catch games, blowouts and early exits exactly as often as they really happen.
@@ -312,7 +408,7 @@ def quantile(q, mu, fit: YardsFit, stat: str) -> np.ndarray:
 def score(fit: YardsFit, frames: dict) -> pd.DataFrame:
     tv = team_volume(frames["tx"], fit)
     pxt = frames["px"].merge(tv[["game_id", "team", "vol_carries", "vol_targets", "vol_attempts", "implied_margin",
-                                 "roof", "wind"] + [f"opp_eff_{k}" for k in STATS]], on=["game_id", "team"], how="left")
+                                 "roof", "wind"] + [f"opp_eff_{k}" for k in BASE]], on=["game_id", "team"], how="left")
     for k in STATS:
         pxt[f"exp_{k}"] = expected_yards(pxt, fit, k)
     pxt.loc[pxt["pos_group"] != "QB", [f"exp_{k}" for k in QB_ONLY]] = 0.0

@@ -2,9 +2,8 @@ import streamlit as st
 
 from nfl_elo import ui
 
-cfg = ui.sidebar_config()
+cfg = globals().get("cfg") or ui.sidebar_config()
 
-st.title("📖 How the model works")
 st.markdown(f"""
 **Elo scale:** 25 Elo points ≈ 1 point of spread. Win probability = 1 / (1 + 10^(−diff/400)).
 

@@ -23,6 +23,7 @@ from ..td.odds import API, DATA_DIR, OddsAPIError, api_error, http_get, note_usa
 from .espn import TEAM_NAMES
 
 STORE = DATA_DIR / "game_odds.json"
+HISTORY = DATA_DIR / "line_history.json"  # every fetched consensus line, for line-movement charts
 MARKETS = ("h2h", "spreads", "totals")
 FRESH_HOURS = 24  # older than this, live ESPN lines are preferred when available
 COLS = ["home_team", "away_team", "home_ml", "away_ml", "home_spread", "home_spread_odds", "away_spread_odds",
@@ -52,26 +53,26 @@ def _at_point(rows: list[tuple], point: float):
     return _median_price([pr for pt, pr in rows if pt == point])
 
 
-def parse_event(ev: dict) -> dict | None:
-    """One Odds API event -> consensus line (home perspective, betting convention for the spread)."""
-    home, away = TEAM_NAMES.get(ev.get("home_team")), TEAM_NAMES.get(ev.get("away_team"))
-    if not home or not away:
-        return None
+def _consensus(ev: dict, sfx: str = "") -> dict:
+    """Median line for one period's h2h / spreads / totals markets (``sfx`` '' = full game, '_h1', '_q1')."""
     hml, aml, hsp, asp, ov, un = [], [], [], [], [], []
     books = set()
     for bk in ev.get("bookmakers", []):
         for mk in bk.get("markets", []):
+            key = mk.get("key")
+            if key not in ("h2h" + sfx, "spreads" + sfx, "totals" + sfx):
+                continue
             for o in mk.get("outcomes", []):
                 name, price, pt = o.get("name"), o.get("price"), o.get("point")
                 if price is None:
                     continue
                 books.add(bk.get("key") or bk.get("title"))
                 is_home = name == ev.get("home_team")
-                if mk.get("key") == "h2h":
+                if key == "h2h" + sfx:
                     (hml if is_home else aml).append(float(price))
-                elif mk.get("key") == "spreads" and pt is not None:
+                elif key == "spreads" + sfx and pt is not None:
                     (hsp if is_home else asp).append((float(pt), float(price)))
-                elif mk.get("key") == "totals" and pt is not None:
+                elif key == "totals" + sfx and pt is not None:
                     (ov if name == "Over" else un).append((float(pt), float(price)))
     spread = _median([pt for pt, _ in hsp])
     if hsp and spread not in {pt for pt, _ in hsp}:  # median fell between two lines: use the most common one
@@ -79,11 +80,87 @@ def parse_event(ev: dict) -> dict | None:
     total = _median([pt for pt, _ in ov])
     if ov and total not in {pt for pt, _ in ov}:
         total = statistics.mode([pt for pt, _ in ov])
-    return {"home_team": home, "away_team": away, "home_ml": _median_price(hml), "away_ml": _median_price(aml),
+    return {"home_ml": _median_price(hml), "away_ml": _median_price(aml),
             "home_spread": spread, "home_spread_odds": _at_point(hsp, spread) if hsp else np.nan,
             "away_spread_odds": _at_point(asp, -spread) if asp else np.nan,
             "total": total, "over_odds": _at_point(ov, total) if ov else np.nan,
             "under_odds": _at_point(un, total) if un else np.nan, "n_books": len(books)}
+
+
+def book_lines(ev: dict) -> list[dict]:
+    """Full-game line at every book: [{book, home_ml, away_ml, home_spread, home_spread_odds, away_spread,
+    away_spread_odds, total, over_odds, under_odds, links}] (used for best price, middles and arbitrage)."""
+    out = []
+    for bk in ev.get("bookmakers", []):
+        r = {"book": bk.get("title") or bk.get("key"), "links": {}}
+        for mk in bk.get("markets", []):
+            for o in mk.get("outcomes", []):
+                name, price, pt = o.get("name"), o.get("price"), o.get("point")
+                if price is None:
+                    continue
+                is_home = name == ev.get("home_team")
+                side = None
+                if mk.get("key") == "h2h":
+                    side = "home_ml" if is_home else "away_ml"
+                    r[side] = float(price)
+                elif mk.get("key") == "spreads" and pt is not None:
+                    side = "home_spread" if is_home else "away_spread"
+                    r[side], r[side + "_odds"] = float(pt), float(price)
+                elif mk.get("key") == "totals" and pt is not None:
+                    side = "over" if name == "Over" else "under"
+                    r["total_" + side], r[side + "_odds"] = float(pt), float(price)
+                if side and o.get("link"):
+                    r["links"][side] = o["link"]
+        if len(r) > 2:
+            out.append(r)
+    return out
+
+
+def parse_event(ev: dict) -> dict | None:
+    """One Odds API event -> consensus line (home perspective, betting convention for the spread), plus the
+    best moneyline at any book, first-half / first-quarter consensus lines and the opening line when known."""
+    home, away = TEAM_NAMES.get(ev.get("home_team")), TEAM_NAMES.get(ev.get("away_team"))
+    if not home or not away:
+        return None
+    out = {"home_team": home, "away_team": away, **_consensus(ev)}
+    for sfx, tag in (("_h1", "h1"), ("_q1", "q1")):
+        c = _consensus(ev, sfx)
+        if c["n_books"]:
+            out.update({f"{tag}_{k}": v for k, v in c.items() if k != "n_books"})
+    books = book_lines(ev)
+    out["books"] = books
+    for side in ("home_ml", "away_ml"):
+        quotes = [(b[side], b["book"]) for b in books if b.get(side) is not None]
+        if quotes:
+            best = max(quotes, key=lambda q: q[0] / 100 if q[0] > 0 else 100 / -q[0])
+            out[f"best_{side}"], out[f"best_{side}_book"] = best
+    op = ev.get("opening") or {}
+    for k in ("home_ml", "away_ml", "home_spread", "total"):
+        if op.get(k) is not None:
+            out[f"open_{k}"] = op[k]
+    return out
+
+
+def load_history() -> dict:
+    try:
+        return json.loads(HISTORY.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def record_history(entries: dict, stamp: str) -> None:
+    """Append {game_id: line} consensus snapshots (spread, total, moneylines) taken at ``stamp``."""
+    hist = load_history()
+    for gid, line in entries.items():
+        snap = {k: line.get(k) for k in ("home_spread", "total", "home_ml", "away_ml")}
+        if all(v is None or (isinstance(v, float) and np.isnan(v)) for v in snap.values()):
+            continue
+        rows = hist.setdefault(gid, [])
+        if rows and all(rows[-1].get(k) == v for k, v in snap.items()):
+            continue  # unchanged since the last fetch
+        rows.append({"t": stamp, **{k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in snap.items()}})
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    HISTORY.write_text(json.dumps(hist))
 
 
 def load_store() -> dict:
@@ -125,6 +202,8 @@ def fetch_game_lines(api_key: str, games: pd.DataFrame, now: datetime | None = N
         info["with_props"] += bool(line["n_books"])
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     STORE.write_text(json.dumps(store))
+    record_history({g: store[g] for g in games["game_id"] if g in store and store[g].get("fetched_at") == info["fetched_at"]},
+                   info["fetched_at"])
     return info
 
 

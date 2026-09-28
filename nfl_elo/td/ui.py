@@ -46,8 +46,10 @@ def get_td_backtest():
     return _backtest(gui.data_version(gui.get_schedule()))
 
 
-def td_settings() -> dict:
-    with st.sidebar.expander("TD model settings", expanded=False):
+def td_settings(container=None) -> dict:
+    """TD model options, shown in the page's Settings popover (``container``)."""
+    with (container or st.sidebar.expander("TD model settings", expanded=False)):
+        st.markdown("**TD model**")
         s = {
             "use_injuries": st.toggle("Apply injury report", value=True, key="td_inj"),
             "questionable": st.slider("Questionable → chance he plays", 0.0, 1.0, 0.85, 0.05, key="td_q"),
@@ -290,3 +292,14 @@ def pct_cols():
         "kelly": st.column_config.NumberColumn("Kelly", format="percent", help="Full-Kelly stake; most bettors use ¼"),
         "season_tds": st.column_config.NumberColumn("TDs this yr", format="%d"),
     }
+
+
+def recent_touches(player_ids, n: int = 6) -> list:
+    """Carries + targets in each of the player's last ``n`` games (for the sparkline column)."""
+    try:
+        from ..yards import ui as yui
+        px = yui.get_model()[1]["px"]
+    except Exception:
+        return [[] for _ in player_ids]
+    px = px.assign(touches=px["act_carries"].fillna(0) + px["act_targets"].fillna(0))
+    return gui.recent_values(px, list(player_ids), "touches", n)

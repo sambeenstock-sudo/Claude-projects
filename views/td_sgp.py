@@ -14,12 +14,15 @@ from nfl_elo.totals.model import lean_probs
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched, upcoming=True)
-s = tui.td_settings()
+pop = ui.page_header(f"SGP builder · Week {week}", "Build a same-game parlay from TD scorers, the game total and the "
+                     "winner, priced with the links between legs.", how="""
+The model simulates the game 20,000 times, so correlations come out naturally: teammates compete for the same TDs,
+shootouts lift everyone, the winner usually scores more. Compare the model's fair price with your book's SGP offer.
 
-st.title(f"🧩 Same-game parlay builder · {season} Week {week}")
-st.caption("Build a same-game parlay from TD scorers, the game total and the winner. The model prices it with the links "
-           "between legs (teammates compete for TDs, shootouts lift everyone), and you can compare that fair price "
-           "with your book's SGP offer.")
+For parlays that mix game lines, stat props and TDs across games, use **Add to parlay** on any page; the slip in the
+sidebar prices same-game legs with their correlation.
+""", settings=True)
+s = tui.td_settings(pop)
 
 players, dst, info = tui.td_week(season, week, cfg, s)
 if players.empty:
@@ -143,7 +146,7 @@ else:
         st.caption("Player legs are priced *if the player plays* (books void a leg whose player is inactive).")
 
 # ---------------------------------------------------------------- ideas
-st.subheader("💡 Correlation ideas in this game")
+st.subheader("Correlation ideas in this game")
 top = gp[gp["pp"] > 0.2].head(8)
 ideas = []
 for i in range(len(top)):
