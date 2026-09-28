@@ -20,23 +20,25 @@ ADJ_LABELS = {
     "adj_efficiency": "Play-by-play passing efficiency", "adj_injuries": "Injuries",
 }
 
+st.markdown(ui.ODDS_BOARD_CSS, unsafe_allow_html=True)
+st.caption("Each card: both teams' win chances and moneylines from the **model** (fair price, no vig) and from **Vegas** "
+           "(no-vig win % and the book's actual moneyline), plus each side's spread (model / Vegas).")
+
 for r in df.sort_values(["gameday", "gametime"]).itertuples():
     fav, fav_p = (r.home_team, r.p_home) if r.p_home >= 0.5 else (r.away_team, 1 - r.p_home)
     with st.container(border=True):
-        c1, c2, c3, c4 = st.columns([2.2, 1.4, 1.4, 1.4])
+        c1, c2 = st.columns([1.35, 4])
         at = "vs" if r.neutral else "@"
         c1.markdown(f"### {r.away_team} {at} {r.home_team}")
         c1.caption(f"{pd.Timestamp(r.gameday):%a %b %d} · {r.gametime} ET"
                    + (" · neutral site" if r.neutral else "")
                    + f"  \n{r.away_qb or '?'} vs {r.home_qb or '?'}")
-        c2.metric(f"Model: {fav}", ui.pct(fav_p), help="Model win probability for its favourite")
-        c3.metric("Model spread", f"{fav} {-abs(r.model_margin):.1f}")
         if pd.notna(r.vegas_p_home):
-            vfav_p = r.vegas_p_home if fav == r.home_team else 1 - r.vegas_p_home
-            c4.metric("Vegas (no-vig)", ui.pct(vfav_p), delta=f"{(fav_p - vfav_p) * 100:+.1f} pts edge",
-                      delta_color="normal")
-        else:
-            c4.metric("Vegas (no-vig)", "–")
+            d = (r.p_home - r.vegas_p_home) * 100
+            side = r.home_team if d > 0 else r.away_team
+            c1.markdown(f"Model is **{abs(d):.1f} pts** higher on **{side}** than Vegas" if abs(d) >= 0.5
+                        else "Model and Vegas agree")
+        c2.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
 
         lock = ("🔒 pre-game numbers locked" + (f" (saved {pd.Timestamp(r.locked_at):%a %I:%M %p} ET)"
                                                  if r.locked_at else "")) if r.locked else ""

@@ -258,3 +258,71 @@ def style_fig(fig, height: int = 380):
     fig.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(128,128,128,0.4)")
     fig.update_yaxes(gridcolor="rgba(128,128,128,0.15)", zeroline=False)
     return fig
+
+
+# ------------------------------------------------------------------ game odds board
+ODDS_BOARD_CSS = f"""
+<style>
+.ob {{display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; gap:6px 12px;
+      align-items:center; font-size:.92rem; margin:2px 0 4px 0;}}
+.ob .hd {{font-size:.7rem; letter-spacing:.05em; text-transform:uppercase; opacity:.6; white-space:nowrap;}}
+.ob .hd.m {{color:{MODEL_COLOR}; opacity:.95;}} .ob .hd.v {{color:{VEGAS_COLOR}; opacity:.95;}}
+.ob .tm {{font-weight:700; font-size:1rem; white-space:nowrap;}}
+.ob .tm small {{font-weight:500; opacity:.55; font-size:.7rem; margin-left:4px;}}
+.ob .cell {{display:flex; align-items:center; gap:8px;}}
+.ob .bar {{position:relative; flex:1; min-width:44px; height:24px; border-radius:6px; background:rgba(128,128,128,.13); overflow:hidden;}}
+.ob .fill {{position:absolute; inset:0 auto 0 0; border-radius:6px;}}
+.ob .fill.m {{background:{MODEL_COLOR}33; border-right:3px solid {MODEL_COLOR};}}
+.ob .fill.v {{background:{VEGAS_COLOR}33; border-right:3px solid {VEGAS_COLOR};}}
+.ob .pct {{position:relative; padding-left:8px; line-height:24px; font-weight:600;}}
+.ob .ml {{min-width:48px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}}
+.ob .fav {{font-weight:800;}}
+.ob .sp {{font-variant-numeric:tabular-nums; white-space:nowrap;}}
+.ob .sp .m {{color:{MODEL_COLOR}; font-weight:700;}} .ob .sp .v {{color:{VEGAS_COLOR}; font-weight:700;}}
+.ob .na {{opacity:.45;}}
+</style>
+"""
+
+
+def _ml(p) -> str:
+    from .odds import prob_to_american
+    if p is None or pd.isna(p) or not 0 < p < 1:
+        return "–"
+    return f"{prob_to_american(p):+.0f}"
+
+
+def _odds(x) -> str:
+    return "–" if x is None or pd.isna(x) else f"{x:+.0f}"
+
+
+def _spread(x) -> str:
+    if x is None or pd.isna(x):
+        return "–"
+    return "PK" if abs(x) < 0.05 else f"{x:+.1f}"
+
+
+def odds_board_html(r) -> str:
+    """Both teams' win % and moneylines, model (fair price) vs Vegas (no-vig % and the book's moneyline),
+    plus each side's spread. ``r`` is a row of ``week_table``."""
+    rows = [(r.away_team, "away", 1 - r.p_home,
+             None if pd.isna(r.vegas_p_home) else 1 - r.vegas_p_home, r.away_ml,
+             r.model_margin, None if pd.isna(r.home_spread) else -r.home_spread),
+            (r.home_team, "home", r.p_home, r.vegas_p_home, r.home_ml,
+             -r.model_margin, r.home_spread)]
+    html = ['<div class="ob">', '<div class="hd">Team</div>', '<div class="hd m" title="Model win % and fair moneyline">'
+            'Model % · ML</div>', '<div class="hd v" title="Vegas no-vig win % and the book\'s moneyline">Vegas % · ML</div>',
+            '<div class="hd" title="Spread for this team: model / Vegas">Spread</div>']
+    for team, side, mp, vp, vml, m_sp, v_sp in rows:
+        m_fav = "fav" if mp >= 0.5 else ""
+        v_fav = "fav" if vp is not None and vp >= 0.5 else ""
+        html.append(f'<div class="tm">{team}<small>{side}</small></div>')
+        html.append(f'<div class="cell"><div class="bar"><div class="fill m" style="width:{mp * 100:.1f}%"></div>'
+                    f'<span class="pct {m_fav}">{mp:.0%}</span></div><span class="ml {m_fav}">{_ml(mp)}</span></div>')
+        if vp is None:
+            html.append('<div class="cell na">no line yet</div>')
+        else:
+            html.append(f'<div class="cell"><div class="bar"><div class="fill v" style="width:{vp * 100:.1f}%"></div>'
+                        f'<span class="pct {v_fav}">{vp:.0%}</span></div><span class="ml {v_fav}">{_odds(vml)}</span></div>')
+        html.append(f'<div class="sp"><span class="m">{_spread(m_sp)}</span> / <span class="v">{_spread(v_sp)}</span></div>')
+    html.append("</div>")
+    return "".join(html)

@@ -13,7 +13,7 @@ use_inj = st.sidebar.toggle("Apply injury adjustments", value=True)
 st.title(f"💰 Model vs Vegas · {season} Week {week}")
 df, info = ui.week_table(cfg, season, week, use_inj)
 
-sources = df["line_source"].dropna().unique()
+sources = pd.unique(df["line_source"].dropna().str.split(" (", regex=False).str[0])
 if info.get("espn_error"):
     st.info("ESPN lines unavailable right now; using the lines published by nflverse. "
             f"({info['espn_error'][:160]})")
@@ -47,6 +47,21 @@ fig.update_xaxes(tickformat=".0%", range=[0, 1], title="Home team win probabilit
 fig.update_yaxes(autorange="reversed", title=None)
 st.plotly_chart(ui.style_fig(fig, height=max(320, 34 * len(df) + 80)), width="stretch")
 
+# --- per-game odds board: both teams, model vs Vegas --------------------------------------------
+st.subheader("Both sides, model vs Vegas")
+st.markdown(ui.ODDS_BOARD_CSS, unsafe_allow_html=True)
+st.caption("Win chance and moneyline for each team: **model** fair price (no vig) vs **Vegas** no-vig % and the book's "
+           "moneyline, with each side's spread. Sorted by the size of the disagreement.")
+cards = list(df.itertuples())
+for i in range(0, len(cards), 2):
+    cols = st.columns(2)
+    for col, r in zip(cols, cards[i:i + 2]):
+        with col.container(border=True):
+            status = "🔒 Final" if r.completed else "🔒 Live" if r.locked else f"{pd.Timestamp(r.gameday):%a %m/%d} {r.gametime or ''}"
+            edge = "" if pd.isna(r.edge) else f" · edge **{r.edge:.1%}** on **{r.value_side}**"
+            st.markdown(f"**{r.matchup}** · {status}{edge}")
+            st.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
+
 # --- table --------------------------------------------------------------------------------
 table = pd.DataFrame({
     "Game": df["matchup"],
@@ -55,6 +70,8 @@ table = pd.DataFrame({
     "Kickoff": pd.to_datetime(df["gameday"]).dt.strftime("%a %m/%d") + " " + df["gametime"].fillna(""),
     "Model home %": df["p_home"],
     "Vegas home %": df["vegas_p_home"],
+    "Model ML (away / home)": [f"{ui._ml(1 - p)} / {ui._ml(p)}" for p in df["p_home"]],
+    "Vegas ML (away / home)": [f"{ui._odds(a)} / {ui._odds(h)}" for a, h in zip(df["away_ml"], df["home_ml"])],
     "Model line (home)": -df["model_margin"],
     "Vegas line (home)": df["home_spread"],
     "Value side": df["value_side"],
