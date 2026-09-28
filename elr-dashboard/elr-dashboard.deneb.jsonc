@@ -1,78 +1,64 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-  "title": {
-    "text": "Expected Loss+ALAE Ratio",
-    "subtitle": "Click a program to show its segments"
-  },
+  "title": {"text": "Expected Loss+ALAE Ratio"},
   "data": {"name": "dataset"},
 
-  // Pixel width of the program-name column on the left
-  "params": [{"name": "labelWidth", "value": 260}],
+  // Pixel width of the label column on the left
+  "params": [{"name": "labelWidth", "value": 250}],
 
-  "width": {"step": 86},
-  "height": {"step": 32},
+  "width": {"step": 84},
+  "height": {"step": 30},
 
   "transform": [
-    // ── 1. Columns ─────────────────────────────────────────────────────────────
-    // Column key from the PY field, tolerant of how values are written:
-    // "PY1" / "PY 1" / 1 -> 1, 2, ... ; contains "rate" -> 100 ; contains "CAT" -> 101
+    // Column order from the PY field, tolerant of how the values are written:
+    // "PY1" / "PY 1" / 1 -> 1 ... ; anything containing "CAT" -> 101; containing "rate" -> 100
     {"calculate": "trim(toString(datum.PY))", "as": "PYText"},
     {
       "calculate": "test(/^(PY|Program Year)?\\s*\\d+$/i, datum.PYText) ? toNumber(replace(datum.PYText, /\\D/g, '')) : test(/cat/i, datum.PYText) ? 101 : test(/rate/i, datum.PYText) ? 100 : 99",
-      "as": "ColKey"
+      "as": "ColOrder"
     },
 
-    // ── 2. Current program year ────────────────────────────────────────────────
-    // Uses a 'Current PY Flag' field if you add one; otherwise the latest PY with a
-    // value for each Program x Segment
-    {"calculate": "datum.ColKey < 99 && isValid(datum.ELRDisplayPY) ? datum.ColKey : null", "as": "PYNum"},
+    // The Segment called "Total" holds the program-level values; it becomes the program row
+    {"calculate": "test(/^\\s*total\\s*$/i, toString(datum.Segment))", "as": "IsTotal"},
+
+    // Current PY: uses your 'Current PY' column (1 = current). If that field isn't in the
+    // visual, falls back to the latest PY that has a value for each Program x Segment
+    {"calculate": "isValid(datum['Current PY']) ? datum['Current PY'] : datum['Current PY Flag']", "as": "RawFlag"},
+    {"joinaggregate": [{"op": "valid", "field": "RawFlag", "as": "FlagRows"}]},
+    {"calculate": "datum.ColOrder < 99 && isValid(datum.ELRDisplayPY) ? datum.ColOrder : null", "as": "PYNum"},
     {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "LatestPY"}], "groupby": ["Program", "Segment"]},
     {
-      "calculate": "isValid(datum['Current PY Flag']) ? (datum['Current PY Flag'] == 1 ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.LatestPY ? 1 : 0)",
+      "calculate": "datum.FlagRows > 0 ? (datum.RawFlag >= 1 || datum.RawFlag === true ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.LatestPY ? 1 : 0)",
       "as": "CurrentPY"
     },
 
-    // Number of programs in each status group, for the section headers
-    {"joinaggregate": [{"op": "distinct", "field": "Program", "as": "ProgramCount"}], "groupby": ["Programs"]},
-
-    // ── 3. Rows ────────────────────────────────────────────────────────────────
-    // Each input row (Program x Segment x PY) becomes a Segment row, a Program row and
-    // a Section row; the aggregate then de-duplicates them
+    // One input row per Program x Segment x PY. Total rows become the program row, other
+    // segments become segment rows, and fold adds a Section row; the aggregate de-duplicates
     {"calculate": "null", "as": "_Section"},
-    {"fold": ["ELRDisplayPY", "ELRDisplayPY Program", "_Section"], "as": ["Kind", "Value"]},
-    {"calculate": "datum.Kind === 'ELRDisplayPY' ? 'Segment' : datum.Kind === 'ELRDisplayPY Program' ? 'Program' : 'Section'", "as": "Level"},
+    {"fold": ["ELRDisplayPY", "_Section"], "as": ["Kind", "Value"]},
+    {"calculate": "datum.Kind === '_Section' ? 'Section' : datum.IsTotal ? 'Program' : 'Segment'", "as": "Level"},
     {"calculate": "datum.Level === 'Section' ? '' : datum.Program", "as": "RowProgram"},
     {"calculate": "datum.Level === 'Segment' ? datum.Segment : ''", "as": "RowSegment"},
-    {"calculate": "datum.Level === 'Section' ? null : datum.ColKey", "as": "Col"},
+    {"calculate": "datum.Level === 'Section' ? null : datum.ColOrder", "as": "Type"},
     {
       "aggregate": [
         {"op": "max", "field": "Value", "as": "Value"},
-        {"op": "max", "field": "CurrentPY", "as": "CurrentFlag"},
-        {"op": "max", "field": "ProgramCount", "as": "ProgramCount"}
+        {"op": "max", "field": "CurrentPY", "as": "CurrentFlag"}
       ],
-      "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Col"]
+      "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Type"]
     },
-
-    // ── 4. Display fields ──────────────────────────────────────────────────────
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
     {"calculate": "datum.CurrentFlag == 1", "as": "IsCurrent"},
-    {"calculate": "datum.Level !== 'Section' && isValid(datum.Value)", "as": "HasValue"},
-    {"calculate": "datum.Col === 100", "as": "IsRate"},
-    {"calculate": "upper(datum.Programs) + ' PROGRAMS  ·  ' + datum.ProgramCount", "as": "SectionLabel"},
-    {"calculate": "abs(datum.Value) < 0.0005 ? '—' : (datum.Value > 0 ? '▲ ' : '▼ ') + format(abs(datum.Value), '.1%')", "as": "RateLabel"},
+    {"calculate": "datum.Type === 100", "as": "IsRateChange"},
+    {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, '+.1%')", "as": "RateLabel"},
+    {"calculate": "upper(datum.Programs) + ' PROGRAMS'", "as": "SectionLabel"},
 
-    // Tile fill: position of the value within its own column (0 = lowest, 1 = highest),
-    // blended from light to mid blue; the CAT column uses a neutral grey ramp because
-    // it is a component of the ELRs to its left
+    // Shade = where a cell sits within its own column (0 = lowest ELR, 1 = highest)
     {
       "joinaggregate": [{"op": "min", "field": "Value", "as": "vMin"}, {"op": "max", "field": "Value", "as": "vMax"}],
-      "groupby": ["Col", "Level"]
+      "groupby": ["Type", "Level"]
     },
     {"calculate": "datum.vMax > datum.vMin ? (datum.Value - datum.vMin) / (datum.vMax - datum.vMin) : 0.5", "as": "Shade"},
-    {
-      "calculate": "datum.Col === 101 ? 'rgb(' + round(246 - 40 * datum.Shade) + ',' + round(245 - 40 * datum.Shade) + ',' + round(242 - 42 * datum.Shade) + ')' : 'rgb(' + round(241 - 107 * datum.Shade) + ',' + round(246 - 64 * datum.Shade) + ',' + round(253 - 14 * datum.Shade) + ')'",
-      "as": "Fill"
-    },
 
     // Hide Segment rows unless their program has been clicked open
     {"filter": {"or": [{"not": {"field": "Level", "equal": "Segment"}}, {"param": "expand", "empty": false}]}},
@@ -82,11 +68,9 @@
       "calculate": "(datum.IsActive ? '0' : '1' + datum.Programs) + '\\t' + (datum.Level === 'Section' ? '0' : '1' + datum.RowProgram + '\\t' + (datum.Level === 'Program' ? '0' : '1' + datum.RowSegment))",
       "as": "RowKey"
     },
-    // RowHead = one record per row (for labels, dividers, hover); TableHead = one record total
+    // First record of each row (labels, dividers, hover) and of the whole table (footnote)
     {"window": [{"op": "row_number", "as": "RowRank"}], "groupby": ["RowKey"]},
-    {"window": [{"op": "row_number", "as": "TableRank"}]},
-    {"calculate": "datum.RowRank === 1", "as": "RowHead"},
-    {"calculate": "datum.TableRank === 1", "as": "TableHead"}
+    {"window": [{"op": "row_number", "as": "TableRank"}]}
   ],
 
   "encoding": {
@@ -94,20 +78,9 @@
   },
 
   "layer": [
-    // ── Row backgrounds ──────────────────────────────────────────────────────────
     {
-      // Soft tint behind an expanded program and its segments
-      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowHead"}],
-      "mark": {"type": "rect", "color": "#f4f7fc"},
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth"}},
-        "x2": {"value": "width"},
-        "opacity": {"condition": {"param": "expand", "empty": false, "value": 1}, "value": 0}
-      }
-    },
-    {
-      // Row hover highlight
-      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowHead"}],
+      // Row hover highlight (behind everything)
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowRank === 1"}],
       "mark": {"type": "rect", "cornerRadius": 6, "color": "#3d3d3a"},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth"}},
@@ -117,7 +90,7 @@
     },
     {
       // Divider above each program and section
-      "transform": [{"filter": "datum.Level !== 'Segment' && datum.RowHead"}],
+      "transform": [{"filter": "datum.Level !== 'Segment' && datum.RowRank === 1"}],
       "mark": {"type": "rule", "color": "#e8e7e3", "strokeWidth": 1},
       "encoding": {
         "y": {"field": "RowKey", "type": "ordinal", "bandPosition": 0},
@@ -125,26 +98,11 @@
         "x2": {"value": "width"}
       }
     },
-    {
-      // Vertical divider separating the PY columns from rate change / CAT
-      "transform": [
-        {"filter": "datum.Col === 100"},
-        {"window": [{"op": "row_number", "as": "n"}]},
-        {"filter": "datum.n === 1"}
-      ],
-      "mark": {"type": "rule", "color": "#e8e7e3", "strokeWidth": 1},
-      "encoding": {
-        "x": {"field": "Col", "type": "ordinal", "bandPosition": 0},
-        "y": {"value": 0},
-        "y2": {"value": "height"}
-      }
-    },
 
-    // ── Row labels ───────────────────────────────────────────────────────────────
     {
-      // Section headers - ACTIVE PROGRAMS · 18
-      "transform": [{"filter": "datum.Level === 'Section' && datum.RowHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "bottom", "dy": 11, "fontSize": 10.5, "fontWeight": 700, "color": "#8a8984"},
+      // Section headers - ACTIVE / INACTIVE
+      "transform": [{"filter": "datum.Level === 'Section' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "bottom", "dy": 10, "fontSize": 10.5, "fontWeight": 700, "color": "#8a8984"},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 4"}},
         "text": {"field": "SectionLabel"}
@@ -152,17 +110,16 @@
     },
     {
       // Expand / collapse chevron
-      "transform": [{"filter": "datum.Level === 'Program' && datum.RowHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11},
+      "transform": [{"filter": "datum.Level === 'Program' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11, "color": "#8a8984"},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 4"}},
-        "text": {"condition": {"param": "expand", "empty": false, "value": "▾"}, "value": "▸"},
-        "color": {"condition": {"param": "expand", "empty": false, "value": "#2a78d6"}, "value": "#a3a29c"}
+        "text": {"condition": {"param": "expand", "empty": false, "value": "▾"}, "value": "▸"}
       }
     },
     {
       // Program names
-      "transform": [{"filter": "datum.Level === 'Program' && datum.RowHead"}],
+      "transform": [{"filter": "datum.Level === 'Program' && datum.RowRank === 1"}],
       "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 12.5, "fontWeight": 600, "limit": {"expr": "labelWidth - 30"}},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 20"}},
@@ -171,85 +128,68 @@
       }
     },
     {
-      // Tree guide - thin line connecting segments to their program
-      "transform": [{"filter": "datum.Level === 'Segment' && datum.RowHead"}],
-      "mark": {"type": "rect", "color": "#c9d9ef"},
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 24"}},
-        "x2": {"value": {"expr": "-labelWidth + 25.5"}}
-      }
-    },
-    {
       // Segment names (indented)
-      "transform": [{"filter": "datum.Level === 'Segment' && datum.RowHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11.5, "color": "#52514e", "limit": {"expr": "labelWidth - 48"}},
+      "transform": [{"filter": "datum.Level === 'Segment' && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 11.5, "color": "#52514e", "limit": {"expr": "labelWidth - 44"}},
       "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 38"}},
+        "x": {"value": {"expr": "-labelWidth + 36"}},
         "text": {"field": "RowSegment"}
       }
     },
 
-    // ── ELR and CAT cells ────────────────────────────────────────────────────────
     {
-      // Tiles - fill from the Fill field; current PY gets an orange outline
-      "transform": [{"filter": "datum.HasValue && !datum.IsRate"}],
-      "mark": {"type": "rect", "cornerRadius": 7, "width": {"band": 0.84}, "height": {"band": 0.72}},
+      // ELR tiles - shaded by value within the column; current PY gets an orange outline
+      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
+      "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.86}, "height": {"band": 0.74}},
       "encoding": {
         "x": {
-          "field": "Col",
+          "field": "Type",
           "type": "ordinal",
           "title": null,
           "axis": {
             "orient": "top",
             "labelExpr": "datum.value == 100 ? ['Prospective', 'rate change'] : datum.value == 101 ? ['CAT Loss+', 'ALAE ratio*'] : datum.value == 99 ? ['', 'Other'] : ['', 'PY' + datum.value]",
             "labelFontWeight": 600, "labelColor": "#52514e", "labelFontSize": 11,
-            "labelPadding": 12, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 13,
+            "labelPadding": 23, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 13,
             "labelOverlap": false, "domain": false, "ticks": false, "grid": false
           },
-          // PY1-PY6, rate change and CAT always show; later PYs (PY7...) are added automatically
+          // PY1-PY6, rate change and CAT always show; extra PYs (PY7...) are added automatically
           "scale": {"domain": {"unionWith": [1, 2, 3, 4, 5, 6, 100, 101]}, "paddingInner": 0, "paddingOuter": 0}
         },
-        "color": {"field": "Fill", "type": "nominal", "scale": null},
+        "color": {
+          "field": "Shade",
+          "type": "quantitative",
+          "scale": {"domain": [0, 1], "range": ["#f3f7fd", "#86b6ef"]},
+          "legend": null
+        },
         "stroke": {"condition": {"test": "datum.IsCurrent", "value": "#eb6834"}, "value": null},
         "strokeWidth": {"condition": {"test": "datum.IsCurrent", "value": 2}, "value": 0},
         "opacity": {"condition": {"test": "datum.IsActive", "value": 1}, "value": 0.55}
       }
     },
     {
-      // Values - bold on program rows, lighter on segment rows
-      "transform": [{"filter": "datum.HasValue && !datum.IsRate"}],
-      "mark": {"type": "text", "baseline": "middle"},
+      // ELR values - bold on program rows, regular on segment rows
+      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
-        "x": {"field": "Col", "type": "ordinal"},
+        "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "Value", "type": "quantitative", "format": ".1%"},
-        "size": {"condition": {"test": "datum.Level === 'Segment'", "value": 11}, "value": 11.5},
         "color": {
           "condition": [
             {"test": "!datum.IsActive", "value": "#8a8984"},
             {"test": "datum.Level === 'Segment'", "value": "#3d3d3a"}
           ],
           "value": "#0b0b0b"
-        }
-      }
-    },
-
-    // ── Prospective rate change ──────────────────────────────────────────────────
-    {
-      // Pill behind non-zero changes: blue tint for increases, orange tint for decreases
-      "transform": [{"filter": "datum.HasValue && datum.IsRate && abs(datum.Value) >= 0.0005"}],
-      "mark": {"type": "rect", "cornerRadius": 11, "width": {"band": 0.72}, "height": {"band": 0.62}},
-      "encoding": {
-        "x": {"field": "Col", "type": "ordinal"},
-        "color": {"condition": {"test": "datum.Value > 0", "value": "#e4eefa"}, "value": "#fbe8df"},
-        "opacity": {"condition": {"test": "datum.IsActive", "value": 1}, "value": 0.55}
+        },
+        "size": {"condition": {"test": "datum.Level === 'Segment'", "value": 11}, "value": 11.5}
       }
     },
     {
-      // ▲ / ▼ value, or a muted dash for no change
-      "transform": [{"filter": "datum.HasValue && datum.IsRate"}],
-      "mark": {"type": "text", "baseline": "middle", "fontSize": 11, "fontWeight": 600},
+      // Prospective rate change - signed text, no tile: increases dark blue, decreases deep orange, zeros muted
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.IsRateChange && isValid(datum.Value)"}],
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
-        "x": {"field": "Col", "type": "ordinal"},
+        "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "RateLabel"},
         "color": {
           "condition": [
@@ -262,59 +202,37 @@
       }
     },
 
-    // ── Footnote and key (drawn once, under the table) ─────────────────────────
     {
-      "transform": [{"filter": "datum.TableHead"}],
-      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#e6effb", "stroke": "#eb6834", "strokeWidth": 2, "width": 16, "height": 11},
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 12"}},
-        "y": {"value": {"expr": "height + 22"}}
-      }
-    },
-    {
-      "transform": [{"filter": "datum.TableHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10.5, "color": "#8a8984"},
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 26"}},
-        "y": {"value": {"expr": "height + 22"}},
-        "text": {"value": "Current program year"}
-      }
-    },
-    {
-      // Shade key - light-to-mid blue swatch
-      "transform": [{"filter": "datum.TableHead"}],
-      "mark": {
-        "type": "rect", "cornerRadius": 3, "width": 34, "height": 11,
-        "color": {"gradient": "linear", "x1": 0, "y1": 0, "x2": 1, "y2": 0, "stops": [{"offset": 0, "color": "#f1f6fd"}, {"offset": 1, "color": "#86b6ef"}]}
-      },
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 170"}},
-        "y": {"value": {"expr": "height + 22"}}
-      }
-    },
-    {
-      "transform": [{"filter": "datum.TableHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10.5, "color": "#8a8984"},
-      "encoding": {
-        "x": {"value": {"expr": "-labelWidth + 194"}},
-        "y": {"value": {"expr": "height + 22"}},
-        "text": {"value": "Lower → higher ELR within each column"}
-      }
-    },
-    {
-      "transform": [{"filter": "datum.TableHead"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10.5, "color": "#8a8984"},
+      // Footnote + key, drawn once under the table
+      "transform": [{"filter": "datum.TableRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10.5, "color": "#8a8984"},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 4"}},
-        "y": {"value": {"expr": "height + 42"}},
+        "y": {"value": {"expr": "height + 14"}},
         "text": {"value": "*CAT Loss+ALAE Ratio is included in the Expected Loss+ALAE Ratios to the left"}
       }
     },
-
-    // ── Interaction ──────────────────────────────────────────────────────────────
     {
-      // Invisible full-width row: hover highlight + click to expand / collapse
-      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowHead"}],
+      "transform": [{"filter": "datum.TableRank === 1"}],
+      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#f3f7fd", "stroke": "#eb6834", "strokeWidth": 2, "width": 16, "height": 11},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 12"}},
+        "y": {"value": {"expr": "height + 40"}}
+      }
+    },
+    {
+      "transform": [{"filter": "datum.TableRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10.5, "color": "#8a8984"},
+      "encoding": {
+        "x": {"value": {"expr": "-labelWidth + 26"}},
+        "y": {"value": {"expr": "height + 40"}},
+        "text": {"value": "Current program year"}
+      }
+    },
+
+    {
+      // Invisible full-width row catcher: hover highlight + click to expand/collapse
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.RowRank === 1"}],
       "params": [
         {"name": "rowHover", "select": {"type": "point", "fields": ["RowKey"], "on": "mouseover", "clear": "mouseout"}},
         {"name": "expand", "select": {"type": "point", "fields": ["RowProgram"], "on": "click", "toggle": "true", "clear": false}}
@@ -330,12 +248,11 @@
   "config": {
     "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
     "background": "transparent",
-    "padding": {"left": 12, "right": 12, "top": 8, "bottom": 16},
+    "padding": {"left": 12, "right": 12, "top": 8, "bottom": 12},
     "view": {"stroke": null},
     "title": {
-      "anchor": "start", "offset": 22, "frame": "group", "dx": {"expr": "-labelWidth"},
-      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b",
-      "subtitleFontSize": 11.5, "subtitleColor": "#8a8984", "subtitlePadding": 5
+      "anchor": "start", "offset": 20, "frame": "group", "dx": {"expr": "-labelWidth"},
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b"
     }
   }
 }

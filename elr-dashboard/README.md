@@ -12,36 +12,36 @@ Active / Inactive, PY columns, click a program to break it down by Segment.
 
 | Field | What it is |
 |---|---|
-| `Programs` | Active / Inactive grouping (the top row level in the matrix) |
+| `Programs` | Active / Inactive grouping |
 | `Program` | program name |
-| `Segment` | segment (the drill-down level) |
+| `Segment` | segment; the segment named **Total** supplies the program row and is not listed as a segment |
 | `PY` | column field. Matched loosely: `PY1` / `PY 1` / `1` → PY columns (PY7+ added automatically), anything containing "CAT" → CAT column, anything containing "rate" → rate change |
-| `ELRDisplayPY` | the existing value measure (decimal, e.g. 0.45) |
-| `ELRDisplayPY Program` | program-level version of the measure (below) |
-| `Current PY Flag` | *optional* – 1 = current PY. If omitted, the latest PY with a value per Program × Segment is used |
+| `ELRDisplayPY` | the value measure (decimal, e.g. 0.45) |
+| `Current PY` | 1 = current program year (set its summarization to **Maximum**). A field named `Current PY Flag` also works. If neither is present, the latest PY with a value is used |
 
-```DAX
-ELRDisplayPY Program = CALCULATE([ELRDisplayPY], REMOVEFILTERS('YourTable'[Segment]))
-```
-
-Optional DAX for `Current PY Flag` (same "latest PY with a value" rule; replace the table name):
+`Current PY` is a calculated column that uses `[ELR Evaluation Date]`. Calculated columns are
+computed at refresh, so they do not respond to slicers. If the evaluation date is picked with a
+slicer, use this measure instead (add it to the visual; the spec picks up `Current PY Flag`):
 
 ```DAX
 Current PY Flag =
-VAR ThisPYText = SELECTEDVALUE ( 'PY_LDF_Extended'[PY] )
-VAR ThisPY =
-    IF ( LEFT ( ThisPYText, 2 ) = "PY", VALUE ( MID ( ThisPYText, 3, 2 ) ) )
-VAR LatestPY =
-    MAXX (
-        FILTER (
-            CALCULATETABLE ( VALUES ( 'PY_LDF_Extended'[PY] ), REMOVEFILTERS ( 'PY_LDF_Extended'[PY] ) ),
-            LEFT ( 'PY_LDF_Extended'[PY], 2 ) = "PY"
-                && NOT ISBLANK ( CALCULATE ( [ELRDisplayPY] ) )
-        ),
-        VALUE ( MID ( 'PY_LDF_Extended'[PY], 3, 2 ) )
-    )
+VAR EvalDate = [ELR Evaluation Date]
 RETURN
-    IF ( NOT ISBLANK ( ThisPY ) && ThisPY = LatestPY, 1, 0 )
+    IF (
+        MAX ( 'PY_LDF_Extended'[Year] ) = 0,
+        BLANK (),
+        IF (
+            COUNTROWS (
+                FILTER (
+                    'PY_LDF_Extended',
+                    EvalDate > 'PY_LDF_Extended'[Effective Date]
+                        && EvalDate < 'PY_LDF_Extended'[Expiration Date]
+                )
+            ) > 0,
+            1,
+            0
+        )
+    )
 ```
 
 ## Design
