@@ -18,20 +18,38 @@ Active / Inactive, PY columns, click a program to break it down by Segment.
 | `PY` | column field: `PY1`–`PY6`, `Prospective Rate Change`, `CAT Loss+ALAE Ratio` |
 | `ELRDisplayPY` | the existing value measure (decimal, e.g. 0.45) |
 | `ELRDisplayPY Program` | program-level version of the measure (below) |
-| `Current PY Flag` | 1 for cells shown purple in the matrix, 0 otherwise |
+| `Current PY Flag` | *optional* – 1 = current PY. If omitted, the latest PY with a value per Program × Segment is used |
 
 ```DAX
 ELRDisplayPY Program = CALCULATE([ELRDisplayPY], REMOVEFILTERS('YourTable'[Segment]))
 ```
 
-`Current PY Flag` should use whatever rule drives the purple conditional formatting
-today; the program row is outlined if any of its segments is flagged for that PY.
+Optional DAX for `Current PY Flag` (same "latest PY with a value" rule; replace the table name):
+
+```DAX
+Current PY Flag =
+VAR ThisPYText = SELECTEDVALUE ( 'PY_LDF_Extended'[PY] )
+VAR ThisPY =
+    IF ( LEFT ( ThisPYText, 2 ) = "PY", VALUE ( MID ( ThisPYText, 3, 2 ) ) )
+VAR LatestPY =
+    MAXX (
+        FILTER (
+            CALCULATETABLE ( VALUES ( 'PY_LDF_Extended'[PY] ), REMOVEFILTERS ( 'PY_LDF_Extended'[PY] ) ),
+            LEFT ( 'PY_LDF_Extended'[PY], 2 ) = "PY"
+                && NOT ISBLANK ( CALCULATE ( [ELRDisplayPY] ) )
+        ),
+        VALUE ( MID ( 'PY_LDF_Extended'[PY], 3, 2 ) )
+    )
+RETURN
+    IF ( NOT ISBLANK ( ThisPY ) && ThisPY = LatestPY, 1, 0 )
+```
 
 ## Design
 
-- ELR tiles are shaded by where the value sits within its own column; the current PY is
-  outlined in violet (key under the table).
-- Prospective rate change is signed text with no tile: green for increases, red for
-  decreases, zeros muted.
+- Colours follow the AvE charts: ELR tiles use the incurred-bar blue, shaded by where the
+  value sits within its own column; the current PY is outlined in the AvE expected-line
+  orange (key under the table).
+- Prospective rate change is signed text with no tile: dark blue for increases, deep orange
+  for decreases, zeros muted.
 - The CAT footnote is drawn under the table.
 - Rows are a fixed 30 px and columns 84 px, so the visual grows as programs are expanded.

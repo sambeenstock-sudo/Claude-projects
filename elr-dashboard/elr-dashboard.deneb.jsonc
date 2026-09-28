@@ -10,6 +10,15 @@
   "height": {"step": 30},
 
   "transform": [
+    // Current PY: uses the 'Current PY Flag' field if you add one; otherwise the latest
+    // PY that has a value for each Program x Segment
+    {"calculate": "test(/^PY\\d+$/, datum.PY) && isValid(datum.ELRDisplayPY) ? toNumber(substring(datum.PY, 2)) : null", "as": "PYNum"},
+    {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "LatestPY"}], "groupby": ["Program", "Segment"]},
+    {
+      "calculate": "isValid(datum['Current PY Flag']) ? (datum['Current PY Flag'] == 1 ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.LatestPY ? 1 : 0)",
+      "as": "CurrentPY"
+    },
+
     // One input row per Program x Segment x PY. Fold turns each row into a Segment row,
     // a Program row and a Section row; the aggregate then de-duplicates them.
     {"calculate": "null", "as": "_Section"},
@@ -21,7 +30,7 @@
     {
       "aggregate": [
         {"op": "max", "field": "Value", "as": "Value"},
-        {"op": "max", "field": "Current PY Flag", "as": "CurrentFlag"}
+        {"op": "max", "field": "CurrentPY", "as": "CurrentFlag"}
       ],
       "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Type"]
     },
@@ -116,7 +125,7 @@
     },
 
     {
-      // ELR tiles - shaded by value within the column; current PY gets a violet outline
+      // ELR tiles - shaded by value within the column; current PY gets an orange outline
       "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
       "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.86}, "height": {"band": 0.74}},
       "encoding": {
@@ -144,8 +153,8 @@
           "scale": {"domain": [0, 1], "range": ["#f3f7fd", "#86b6ef"]},
           "legend": null
         },
-        "stroke": {"condition": {"test": "datum.IsCurrent", "value": "#4a3aa7"}, "value": null},
-        "strokeWidth": {"condition": {"test": "datum.IsCurrent", "value": 1.75}, "value": 0},
+        "stroke": {"condition": {"test": "datum.IsCurrent", "value": "#eb6834"}, "value": null},
+        "strokeWidth": {"condition": {"test": "datum.IsCurrent", "value": 2}, "value": 0},
         "opacity": {"condition": {"test": "datum.IsActive", "value": 1}, "value": 0.55}
       }
     },
@@ -167,7 +176,7 @@
       }
     },
     {
-      // Prospective rate change - signed text, no tile; zeros are muted
+      // Prospective rate change - signed text, no tile: increases dark blue, decreases deep orange, zeros muted
       "transform": [{"filter": "datum.Level !== 'Section' && datum.IsRateChange && isValid(datum.Value)"}],
       "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
@@ -177,9 +186,9 @@
           "condition": [
             {"test": "abs(datum.Value) < 0.0005", "value": "#c3c2bc"},
             {"test": "!datum.IsActive", "value": "#8a8984"},
-            {"test": "datum.Value > 0", "value": "#0a7a0a"}
+            {"test": "datum.Value > 0", "value": "#184f95"}
           ],
-          "value": "#c0392b"
+          "value": "#c4501f"
         }
       }
     },
@@ -196,7 +205,7 @@
     },
     {
       "transform": [{"filter": "datum.TableRank === 1"}],
-      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#f3f7fd", "stroke": "#4a3aa7", "strokeWidth": 1.5, "width": 16, "height": 11},
+      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#f3f7fd", "stroke": "#eb6834", "strokeWidth": 2, "width": 16, "height": 11},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 12"}},
         "y": {"value": {"expr": "height + 40"}}
