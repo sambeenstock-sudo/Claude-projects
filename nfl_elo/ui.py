@@ -47,7 +47,7 @@ def get_efficiency(version: tuple) -> pd.DataFrame:
         return pd.DataFrame(columns=["game_id", "team", "net_pass", "net_rush"])
 
 
-@st.cache_data(ttl=3 * 3600, show_spinner="Rebuilding past injury reports (first run takes about a minute)…")
+@st.cache_data(ttl=3 * 3600, show_spinner="Rebuilding past injury reports (first run only, about 30 seconds)…")
 def get_injury_history(version: tuple) -> pd.DataFrame:
     from .model import injury_history
     try:
@@ -56,7 +56,7 @@ def get_injury_history(version: tuple) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-@st.cache_resource(show_spinner="Running Elo model over every game since 1999…", max_entries=4)
+@st.cache_resource(show_spinner="Running the Elo model over every game since 1999 (the very first run downloads ~20 seasons of data and takes 1–3 minutes; after that it takes seconds)…", max_entries=4)
 def _build_model(cfg_key: tuple, version: tuple, _cfg: ModelConfig):
     sched = get_schedule()
     return build_model(_cfg, sched, get_qb_games(int(sched["season"].max())), get_efficiency(version),

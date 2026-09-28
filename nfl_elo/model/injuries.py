@@ -32,33 +32,28 @@ def key_players(snaps: pd.DataFrame, season: int, before_week: int | None = None
     Uses the team's last ``window`` games this season (before ``before_week``); if the team
     has none yet, falls back to the end of last season. A player must have appeared in at
     least half the window so that long-term absences (which Elo already reflects) fade out.
+    Vectorized over teams: the injury history calls this for every week since 2016.
     """
-    s = snaps[snaps["game_type"] == "REG"].copy() if "game_type" in snaps else snaps.copy()
+    s = snaps[snaps["game_type"] == "REG"] if "game_type" in snaps else snaps
     cur = s[s["season"] == season]
     if before_week is not None:
         cur = cur[cur["week"] < before_week]
-    prev = s[s["season"] == season - 1]
-
-    frames = []
-    for team in sorted(set(s["team"])):
-        t = cur[cur["team"] == team]
-        if t.empty:
-            t = prev[prev["team"] == team]
-        if t.empty:
-            continue
-        weeks = sorted(t["week"].unique())[-window:]
-        t = t[t["week"].isin(weeks)].copy()
-        t["share"] = t[["offense_pct", "defense_pct"]].max(axis=1)
-        g = t.groupby(["player", "position"], as_index=False).agg(
-            share=("share", "mean"), games=("week", "nunique"))
-        g = g[g["games"] >= max(1, len(weeks) // 2)]
-        g["team"] = team
-        frames.append(g)
-    if not frames:
-        return pd.DataFrame(columns=["team", "player", "position", "share", "games", "key"])
-    out = pd.concat(frames, ignore_index=True)
-    out["name_key"] = out["player"].map(norm_name)
-    return out
+    prev = s[(s["season"] == season - 1) & ~s["team"].isin(set(cur["team"]))]
+    t = pd.concat([cur, prev])
+    if t.empty:
+        return pd.DataFrame(columns=["player", "position", "share", "games", "team", "name_key"])
+    tw = t[["team", "season", "week"]].drop_duplicates()
+    tw = tw[tw.groupby("team")["week"].rank(method="first", ascending=False) <= window]
+    n_weeks = tw.groupby("team").size()
+    t = t.merge(tw, on=["team", "season", "week"])
+    t = t.assign(share=t[["offense_pct", "defense_pct"]].max(axis=1))
+    g = t.groupby(["team", "player", "position"], as_index=False).agg(share=("share", "mean"),
+                                                                       games=("week", "nunique"))
+    g = g[g["games"] >= (g["team"].map(n_weeks) // 2).clip(lower=1)]
+    g = g[["player", "position", "share", "games", "team"]].reset_index(drop=True)
+    names = g["player"].unique()
+    g["name_key"] = g["player"].map(dict(zip(names, map(norm_name, names))))
+    return g
 
 
 def load_overrides(path: Path = OVERRIDES_PATH) -> list[dict]:

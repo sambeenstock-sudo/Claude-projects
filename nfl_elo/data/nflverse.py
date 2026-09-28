@@ -44,27 +44,46 @@ def load_schedules(ttl_hours: float = 3.0) -> pd.DataFrame:
     return df
 
 
+def _season_ttl(season: int, current_ttl: float) -> float:
+    """Past seasons never change: keep them a year. Only the current season refreshes."""
+    from ..td.data import current_season
+    return current_ttl if season >= current_season() else 24 * 365
+
+
 def load_qb_games(seasons: list[int], ttl_hours: float = 12.0) -> pd.DataFrame:
-    """Per-game QB EPA (passing + rushing) keyed by (season, week, player_id)."""
-    def _load():
+    """Per-game QB EPA (passing + rushing) keyed by (season, week, player_id). Cached per season."""
+    def _load(season):
         import nflreadpy as nfl
-        ps = nfl.load_player_stats(seasons).to_pandas()
+        ps = nfl.load_player_stats([season]).to_pandas()
         ps = ps[ps["position"] == "QB"]
         out = ps[["season", "week", "player_id", "player_display_name", "team",
                   "attempts", "passing_epa", "rushing_epa"]].copy()
         out["epa"] = out["passing_epa"].fillna(0) + out["rushing_epa"].fillna(0)
         return out
 
-    name = f"qb_games_{min(seasons)}_{max(seasons)}"
-    return cached_frame(name, ttl_hours, _load)
+    frames = []
+    for season in seasons:
+        try:
+            frames.append(cached_frame(f"qbg_{season}", _season_ttl(season, ttl_hours), lambda s=season: _load(s)))
+        except Exception:
+            if season != max(seasons):  # the current season may not be published yet
+                raise
+    return pd.concat(frames, ignore_index=True)
 
 
 def load_snap_counts(seasons: list[int], ttl_hours: float = 12.0) -> pd.DataFrame:
-    def _load():
+    def _load(season):
         import nflreadpy as nfl
-        return nfl.load_snap_counts(seasons).to_pandas()
+        return nfl.load_snap_counts([season]).to_pandas()
 
-    df = cached_frame(f"snaps_{min(seasons)}_{max(seasons)}", ttl_hours, _load).copy()
+    frames = []
+    for season in seasons:
+        try:
+            frames.append(cached_frame(f"snapc_{season}", _season_ttl(season, ttl_hours), lambda s=season: _load(s)))
+        except Exception:
+            if season != max(seasons):
+                raise
+    df = pd.concat(frames, ignore_index=True)
     df["team"] = _norm_team(df["team"])
     return df
 
@@ -75,6 +94,6 @@ def load_injury_reports(season: int, ttl_hours: float = 3.0) -> pd.DataFrame:
         import nflreadpy as nfl
         return nfl.load_injuries([season]).to_pandas()
 
-    df = cached_frame(f"injuries_{season}", ttl_hours, _load).copy()
+    df = cached_frame(f"injuries_{season}", _season_ttl(season, ttl_hours), _load).copy()
     df["team"] = _norm_team(df["team"])
     return df
