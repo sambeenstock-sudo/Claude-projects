@@ -23,11 +23,12 @@ from .odds import american_payout, american_to_prob, devig, normal_cdf
 
 BETS_PATH = Path(__file__).resolve().parents[1] / "data" / "bets.json"
 MARKETS = ["Moneyline", "Spread", "Total", "Team total", "Anytime TD", "First TD", "2+ TDs",
-           "Rushing yards", "Receiving yards", "Passing yards", "Parlay", "Other"]
+           "Rushing yards", "Receiving yards", "Passing yards", "Receptions", "Interceptions", "Parlay", "Other"]
 SD = {"Spread": 13.5, "Total": 13.4, "Team total": 9.6, "Rushing yards": 30.0, "Receiving yards": 30.0,
-      "Passing yards": 65.0}
+      "Passing yards": 65.0, "Receptions": 2.2, "Interceptions": 0.8}
 YARD_MARKETS = {"Rushing yards": ("rush", "rushing_yards"), "Receiving yards": ("rec", "receiving_yards"),
-                "Passing yards": ("pass", "passing_yards")}
+                "Passing yards": ("pass", "passing_yards"), "Receptions": ("recs", "receptions"),
+                "Interceptions": ("ints", "passing_interceptions")}
 
 
 # ----------------------------------------------------------------------------- storage

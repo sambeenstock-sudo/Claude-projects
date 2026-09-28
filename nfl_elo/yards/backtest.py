@@ -16,7 +16,7 @@ def evaluate(fit, scored: pd.DataFrame, test_seasons) -> pd.DataFrame:
     rows = []
     for k, v in ym.STATS.items():
         d = t[t[f"exp_{k}"] >= MIN_EXP[k]]
-        if k == "pass":
+        if k in ym.QB_ONLY:
             d = d[d["pos_group"] == "QB"]
         y = d[f"act_{v['yds']}"].fillna(0).values
         mu = d[f"exp_{k}"].values

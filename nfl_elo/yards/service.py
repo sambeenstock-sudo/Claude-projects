@@ -16,7 +16,8 @@ from . import model as ym
 
 ODDS_STORE = DATA_DIR / "yardage_odds.json"
 MANUAL = DATA_DIR / "yardage_manual.json"
-API_MARKETS = {"rush": "player_rush_yds", "rec": "player_reception_yds", "pass": "player_pass_yds"}
+API_MARKETS = {"rush": "player_rush_yds", "rec": "player_reception_yds", "pass": "player_pass_yds",
+               "recs": "player_receptions", "ints": "player_pass_interceptions"}
 KEY_TO_STAT = {v: k for k, v in API_MARKETS.items()}
 OUT_WORDS = ("out", "ir", "injured", "pup", "suspend", "nfi", "reserve")
 
@@ -79,9 +80,10 @@ def week_yards(fit, frames, schedule, season, week, injuries=None, rosters=None,
         st = inj.drop_duplicates(["team", "name_key"], keep="last").set_index(["team", "name_key"])["status"]
         p["status"] = [st.get((t, norm_name(n))) for t, n in zip(p["team"], p["player"])]
     p["out"] = p["status"].fillna("").str.lower().str.startswith(OUT_WORDS)
-    for k, v in ym.STATS.items():
-        col = f"{v['vol']}_sh"
-        p = _redistribute_share(p, col, same_pos_only=(k != "rec"))
+    # once per volume type (receptions reuse targets, interceptions reuse pass attempts)
+    for vol, same_pos in (("carries", True), ("targets", False), ("attempts", True)):
+        col = f"{vol}_sh"
+        p = _redistribute_share(p, col, same_pos_only=same_pos)
         p[col] = p[col + "_adj"]
     p = p[~p["out"]].copy()
     for k in ym.STATS:
@@ -89,7 +91,7 @@ def week_yards(fit, frames, schedule, season, week, injuries=None, rosters=None,
         p[f"med_{k}"] = ym.quantile(0.5, p[f"exp_{k}"].values, fit, k)
         p[f"p10_{k}"] = ym.quantile(0.1, p[f"exp_{k}"].values, fit, k)
         p[f"p90_{k}"] = ym.quantile(0.9, p[f"exp_{k}"].values, fit, k)
-    p.loc[p["pos_group"] != "QB", ["exp_pass", "med_pass", "p10_pass", "p90_pass"]] = 0.0
+    p.loc[p["pos_group"] != "QB", [f"{c}_{k}" for k in ym.QB_ONLY for c in ("exp", "med", "p10", "p90")]] = 0.0
     sched = schedule[["game_id", "gameday", "gametime", "home_team", "away_team"]]
     p = p.merge(sched, on="game_id", how="left")
     p["matchup_str"] = p["away_team"] + " @ " + p["home_team"]

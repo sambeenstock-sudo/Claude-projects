@@ -29,10 +29,12 @@ ODD_IDS = [
     "touchdowns-PLAYER_ID-game-yn-yes", "touchdowns-PLAYER_ID-game-ou-over",
     "firstTouchdown-PLAYER_ID-game-yn-yes",
     "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over",
-    "passing_yards-PLAYER_ID-game-ou-over",
+    "passing_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over",
+    "passing_interceptions-PLAYER_ID-game-ou-over",
 ]
 YARD_STATS = {"rushing_yards": "player_rush_yds", "receiving_yards": "player_reception_yds",
-              "passing_yards": "player_pass_yds"}
+              "passing_yards": "player_pass_yds", "receiving_receptions": "player_receptions",
+              "passing_interceptions": "player_pass_interceptions"}
 BOOK_TITLES = {"consensus": "Consensus", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "caesars": "Caesars",
                "espnbet": "ESPN BET", "bovada": "Bovada", "pointsbet": "PointsBet", "williamhill": "William Hill",
                "unibet": "Unibet", "betrivers": "BetRivers", "fanatics": "Fanatics", "hardrockbet": "Hard Rock"}

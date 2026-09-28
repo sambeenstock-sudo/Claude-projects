@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from scipy.stats import nbinom
 
 from ..data.cache import cached_frame
 from ..data.nflverse import FRANCHISE
@@ -32,14 +33,22 @@ STATS = {
     "rush": {"vol": "carries", "yds": "rushing_yards", "label": "Rushing yards", "prior_vol": 40.0},
     "rec": {"vol": "targets", "yds": "receiving_yards", "label": "Receiving yards", "prior_vol": 30.0},
     "pass": {"vol": "attempts", "yds": "passing_yards", "label": "Passing yards", "prior_vol": 150.0},
+    # Counting stats on the same "volume × share × rate" frame: receptions = targets × catch rate; interceptions =
+    # pass attempts × INT rate (shrunk very hard: INT rates are mostly noise, ~400 attempts of prior).
+    "recs": {"vol": "targets", "yds": "receptions", "label": "Receptions", "prior_vol": 40.0, "unit": "rec"},
+    "ints": {"vol": "attempts", "yds": "passing_interceptions", "label": "Interceptions", "prior_vol": 400.0,
+             "unit": "INT"},
 }
+QB_ONLY = ("pass", "ints")
+NB_STATS = ("ints",)  # priced with a negative binomial instead of the empirical ratio distribution
+STAT_COLS = sorted({v["yds"] for v in STATS.values()})
 POS_GROUP = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"}
-MIN_LINE_EXP = {"rush": 15.0, "rec": 15.0, "pass": 120.0}  # roughly who books post a line for
+MIN_LINE_EXP = {"rush": 15.0, "rec": 15.0, "pass": 120.0, "recs": 1.5, "ints": 0.3}  # roughly who books list
 # Efficiency lost in games that turned out rainy / snowy (outdoor games 2017-2025, relative to this
 # model incl. wind): passing −16%, receiving −15% in rain; −7% / −8% in snow; rushing unaffected.
 # Applied × the forecast chance of rain / snow at kickoff.
-RAIN_EFFECT = {"rush": 0.0, "rec": 0.15, "pass": 0.16}
-SNOW_EFFECT = {"rush": 0.0, "rec": 0.08, "pass": 0.07}
+RAIN_EFFECT = {"rush": 0.0, "rec": 0.15, "pass": 0.16, "recs": 0.0, "ints": 0.0}
+SNOW_EFFECT = {"rush": 0.0, "rec": 0.08, "pass": 0.07, "recs": 0.0, "ints": 0.0}
 
 
 @dataclass
@@ -66,22 +75,25 @@ class YardsFit:
 def load_stats(first: int = tdd.FIRST_SEASON, last: int | None = None) -> pd.DataFrame:
     last = last or tdd.current_season()
     cols = ["player_id", "player_display_name", "position", "season", "week", "game_id", "team", "opponent_team",
-            "attempts", "passing_yards", "carries", "rushing_yards", "targets", "receptions", "receiving_yards"]
+            "attempts", "passing_yards", "carries", "rushing_yards", "targets", "receptions", "receiving_yards",
+            "passing_tds", "passing_interceptions", "rushing_tds", "receiving_tds", "fumbles_lost_total",
+            "passing_2pt_conversions", "rushing_2pt_conversions", "receiving_2pt_conversions", "fantasy_points_ppr"]
     frames = []
     for s in range(first, last + 1):
         def _load(s=s):
             import nflreadpy as nfl
             return nfl.load_player_stats([s]).to_pandas()[cols]
         try:
-            frames.append(cached_frame(f"pstats_{s}", tdd._ttl(s), _load))
+            frames.append(cached_frame(f"pstats2_{s}", tdd._ttl(s), _load))
         except Exception:
             if s != last:
                 raise
     df = pd.concat(frames, ignore_index=True)
     df["team"] = df["team"].replace(FRANCHISE)
     df[["attempts", "carries", "targets"]] = df[["attempts", "carries", "targets"]].fillna(0)
-    for c in ("passing_yards", "rushing_yards", "receiving_yards"):
-        df[c] = df[c].fillna(0)
+    for c in cols[8:]:
+        if c in df:
+            df[c] = df[c].fillna(0)
     return df
 
 
@@ -103,7 +115,7 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
     ps["pos_group"] = ps["position"].map(POS_GROUP)
 
     team = ps.groupby(["game_id", "team", "order", "opp"], as_index=False)[
-        ["carries", "targets", "attempts", "rushing_yards", "receiving_yards", "passing_yards"]].sum()
+        ["carries", "targets", "attempts"] + STAT_COLS].sum()
     league = {f"team_{v['vol']}": float(team[v["vol"]].mean()) for v in STATS.values()}
     for k, v in STATS.items():
         league[f"eff_{k}"] = float(team[v["yds"]].sum() / team[v["vol"]].sum())
@@ -166,8 +178,10 @@ def build_frames(schedule, cfg: YardsConfig | None = None) -> dict:
     px = px.merge(info, on="player_id", how="left").rename(columns={"player_display_name": "player"})
     px["pos_group"] = px["position"].map(POS_GROUP)
     px = px[px["pos_group"].notna()]
-    out = ps[["game_id", "player_id", "carries", "targets", "attempts", "rushing_yards", "receiving_yards",
-              "passing_yards"]].rename(columns=lambda c: c if c in ("game_id", "player_id") else f"act_{c}")
+    extra = ["passing_tds", "rushing_tds", "receiving_tds", "fumbles_lost_total", "passing_2pt_conversions",
+             "rushing_2pt_conversions", "receiving_2pt_conversions", "fantasy_points_ppr"]
+    out = ps[["game_id", "player_id", "carries", "targets", "attempts"] + STAT_COLS + [c for c in extra if c in ps]].rename(
+        columns=lambda c: c if c in ("game_id", "player_id") else f"act_{c}")
     px = px.merge(out, on=["game_id", "player_id"], how="left")
     return {"tx": x, "px": px, "league": league}
 
@@ -200,7 +214,7 @@ def expected_yards(px_t: pd.DataFrame, fit: YardsFit, stat: str) -> np.ndarray:
     share = _shrink(px_t[f"{vol}_sh"].astype(float).values, px_t["n_games"].values, share_prior, fit.cfg.share_prior_games)
     eff_p = _shrink(px_t[f"eff_{stat}"].astype(float).values, px_t[f"eff_{stat}_vol"].fillna(0).values, eff_prior,
                     v["prior_vol"])
-    ratio = np.clip(eff_p / np.maximum(eff_prior, 0.1), 0.3, 3.0)
+    ratio = np.clip(eff_p / np.maximum(eff_prior, 1e-6), 0.3, 3.0)  # rates can be tiny (INT ≈ 0.023)
     opp = np.clip(px_t[f"opp_eff_{stat}"].fillna(1.0).values, 0.5, 2.0)
     indoor = px_t["roof"].isin(["dome", "closed"]).values if "roof" in px_t else np.zeros(len(px_t), bool)
     wind = np.where(indoor, 0.0, _wind_excess(px_t["wind"]).values if "wind" in px_t else 0.0)
@@ -232,7 +246,7 @@ def fit_model(schedule, train_seasons, cfg: YardsConfig | None = None, frames: d
             fit.pos_prior[g][k] = {"share": float(d[f"{v['vol']}_sh"].mean()),
                                    "eff": float(d[f"act_{v['yds']}"].fillna(0).sum() / vol) if vol > 0 else league[f"eff_{k}"]}
     for k, v in STATS.items():
-        d = ptr if k != "pass" else ptr[ptr["pos_group"] == "QB"]
+        d = ptr if k not in QB_ONLY else ptr[ptr["pos_group"] == "QB"]
         y = d[f"act_{v['yds']}"].fillna(0).values
 
         def mse(theta, d=d, y=y, k=k):
@@ -240,7 +254,7 @@ def fit_model(schedule, train_seasons, cfg: YardsConfig | None = None, frames: d
             return float(np.mean((expected_yards(d, fit, k) - y) ** 2))
 
         res = minimize(mse, [1.0, 0.5, 0.5, 0.01], method="L-BFGS-B",
-                       bounds=[(0.5, 1.5), (0, 1.5), (0, 1.5), (0, 0.05)])
+                       bounds=[(0.5, 3.0), (0, 1.5), (0, 1.5), (0, 0.05)])
         fit.eff_coef[k] = tuple(res.x)
         # Spread of outcomes: the empirical distribution of actual / expected yards on past games,
         # in buckets of expected yards (low projections are relatively more volatile). This keeps
@@ -253,6 +267,10 @@ def fit_model(schedule, train_seasons, cfg: YardsConfig | None = None, frames: d
         fit.resid[k] = {"edges": edges.tolist(),
                         "ratios": [np.sort(y_k[(mu_k >= lo) & (mu_k < hi)] / mu_k[(mu_k >= lo) & (mu_k < hi)])
                                    for lo, hi in zip(edges[:-1], edges[1:])]}
+        if k in NB_STATS:  # small counts (mostly 0-2): negative binomial with a fitted dispersion
+            yy = np.clip(y, 0, None).round()
+            nll = lambda lr: -float(np.sum(nbinom.logpmf(yy, np.exp(lr), np.exp(lr) / (np.exp(lr) + np.maximum(mu, 1e-3)))))
+            fit.resid[k]["nb_r"] = float(np.exp(minimize(lambda v: nll(v[0]), [1.0], method="Nelder-Mead").x[0]))
     frames["pxt"] = pxt
     return fit, frames
 
@@ -262,8 +280,18 @@ def _bucket(mu, fit: YardsFit, stat: str) -> np.ndarray:
     return np.clip(np.searchsorted(edges, np.asarray(mu, float), side="right") - 1, 0, len(edges) - 2)
 
 
+def _nb(mu, fit, stat):
+    r = fit.resid[stat]["nb_r"]
+    mu = np.maximum(np.atleast_1d(np.asarray(mu, float)), 1e-3)
+    return r, r / (r + mu)
+
+
 def prob_over(line, mu, fit: YardsFit, stat: str) -> np.ndarray:
-    """P(yards > line) from the empirical actual/expected ratio distribution."""
+    """P(stat > line): negative binomial for small counts, else the empirical actual/expected ratio distribution."""
+    if stat in NB_STATS and "nb_r" in fit.resid.get(stat, {}):
+        n, p = _nb(mu, fit, stat)
+        line = np.broadcast_to(np.atleast_1d(np.asarray(line, float)), p.shape)
+        return 1 - nbinom.cdf(np.floor(line), n, p)
     mu = np.maximum(np.atleast_1d(np.asarray(mu, float)), 0.5)
     line = np.broadcast_to(np.atleast_1d(np.asarray(line, float)), mu.shape)
     out = np.empty(len(mu))
@@ -274,6 +302,9 @@ def prob_over(line, mu, fit: YardsFit, stat: str) -> np.ndarray:
 
 
 def quantile(q, mu, fit: YardsFit, stat: str) -> np.ndarray:
+    if stat in NB_STATS and "nb_r" in fit.resid.get(stat, {}):
+        n, p = _nb(mu, fit, stat)
+        return nbinom.ppf(q, n, p).astype(float)
     mu = np.maximum(np.atleast_1d(np.asarray(mu, float)), 0.5)
     return np.array([np.quantile(fit.resid[stat]["ratios"][b], q) * m for m, b in zip(mu, _bucket(mu, fit, stat))])
 
@@ -284,5 +315,5 @@ def score(fit: YardsFit, frames: dict) -> pd.DataFrame:
                                  "roof", "wind"] + [f"opp_eff_{k}" for k in STATS]], on=["game_id", "team"], how="left")
     for k in STATS:
         pxt[f"exp_{k}"] = expected_yards(pxt, fit, k)
-    pxt.loc[pxt["pos_group"] != "QB", "exp_pass"] = 0.0
+    pxt.loc[pxt["pos_group"] != "QB", [f"exp_{k}" for k in QB_ONLY]] = 0.0
     return pxt

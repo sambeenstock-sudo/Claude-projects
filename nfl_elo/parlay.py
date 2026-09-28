@@ -26,7 +26,8 @@ TOTAL_SD = 13.4    # final total around the model total
 N_SIMS = 40000
 GAME_MARKETS = ("Moneyline", "Spread", "Total", "Team total")
 TD_MARKETS = {"Anytime TD": "anytime", "First TD": "first", "2+ TDs": "2plus"}
-YARD_MARKETS = {"Rushing yards": "rush", "Receiving yards": "rec", "Passing yards": "pass"}
+YARD_MARKETS = {"Rushing yards": "rush", "Receiving yards": "rec", "Passing yards": "pass", "Receptions": "recs",
+                "Interceptions": "ints"}
 
 # Yardage "over the median" vs. game outcomes, by stat and position (2017-2025, 1,988-17,603 player-games each):
 # win = his team wins, g_over = game goes over the closing total, tt_over = his team beats its implied total,

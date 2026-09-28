@@ -31,7 +31,7 @@ lines = td_ui.game_lines_for_week(cfg, season, week)
 fc = tot_ui.get_forecasts(tuple(games["game_id"]), games)
 p = ys.week_yards(fit, frames, sched, season, week, injuries, rosters, lines, fc)
 
-st.title(f"📏 Yardage props · {season} Week {week}")
+st.title(f"📏 Player stat props · {season} Week {week}")
 if p.empty:
     st.warning("No players to project this week.")
     st.stop()
@@ -50,7 +50,9 @@ c = st.columns(4)
 c[0].metric("Players", len(d))
 c[1].metric("With book lines", int(d["line"].notna().sum()))
 top = d.iloc[0]
-c[2].metric("Top projection", top["player"], f"{top[f'exp_{stat}']:.0f} yds", delta_color="off")
+unit = v.get("unit", "yds")
+fmt = ".0f" if unit == "yds" else ".1f"
+c[2].metric("Top projection", top["player"], f"{top[f'exp_{stat}']:{fmt}} {unit}", delta_color="off")
 wx = sum(1 for g in fc.values() if g.get("wind") is not None)
 c[3].metric("Weather forecasts", wx, help="Outdoor games with an Open-Meteo kickoff forecast; wind, rain and snow "
                                            "lower passing/receiving")
@@ -95,7 +97,7 @@ table = pd.DataFrame({
     "EV / $100": d["ev_per_100"], "Status": d["status"].fillna(""), "Game": d["matchup_str"],
 })
 st.dataframe(table, hide_index=True, width="stretch", height=min(720, 36 * len(table) + 40), column_config={
-    "Projection": st.column_config.NumberColumn(format="%.1f", help="Expected (mean) yards"),
+    "Projection": st.column_config.NumberColumn(format="%.1f" if unit == "yds" else "%.2f", help="Expected (mean) value"),
     "Median": st.column_config.NumberColumn(format="%.0f", help="Half the time he goes over this"),
     "Book line": st.column_config.NumberColumn(format="%.1f"),
     "Model P(over)": st.column_config.NumberColumn(format="percent"),
@@ -125,10 +127,15 @@ with rgt:
             r, mkt, side, custom, po, (r["best_over"] if side == "Over" else r["best_under"]) if at_book else None)
             for side in ("Over", "Under")}, key=f"yd_{r['player_id']}_{stat}_{custom}", label=f"➕ Add {r['player']} to parlay")
 with l:
-    ratios = fit.resid[stat]["ratios"][int(ym._bucket([r[f"exp_{stat}"]], fit, stat)[0])]
-    sample = np.clip(ratios * r[f"exp_{stat}"], -10, None)
-    fig = go.Figure(go.Histogram(x=sample, nbinsx=40, marker_color=ui.MODEL_COLOR, opacity=0.85,
-                                 hovertemplate="%{x} yds<br>%{y} past outcomes<extra></extra>", name="Outcomes"))
+    if stat in ym.NB_STATS:
+        n_, p_ = ym._nb([r[f"exp_{stat}"]], fit, stat)
+        sample = ym.nbinom.rvs(n_[0] if np.ndim(n_) else n_, p_[0], size=4000, random_state=1)
+    else:
+        ratios = fit.resid[stat]["ratios"][int(ym._bucket([r[f"exp_{stat}"]], fit, stat)[0])]
+        sample = np.clip(ratios * r[f"exp_{stat}"], -10, None)
+    fig = go.Figure(go.Histogram(x=sample, nbinsx=40 if unit == "yds" else None, marker_color=ui.MODEL_COLOR, opacity=0.85,
+                                 hovertemplate="%{x} " + unit + "<br>%{y} simulated / past outcomes<extra></extra>",
+                                 name="Outcomes"))
     fig.add_vline(x=custom, line=dict(color=ui.VEGAS_COLOR, width=2), annotation_text=f"line {custom:g}")
     fig.update_xaxes(title=f"{v['label']} (outcomes of similar past projections, scaled)")
     fig.update_yaxes(title="Frequency", showticklabels=False)

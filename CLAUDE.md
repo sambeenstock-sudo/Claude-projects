@@ -45,9 +45,13 @@ nfl_elo/
     service.py      weekly game + team totals, EV with pushes, team-total odds (Odds API / manual)
     backtest.py     RMSE vs closing totals, bet simulation at real O/U prices; CLI: python -m nfl_elo.totals.backtest
     ui.py           Streamlit helpers (cached model/backtest, kickoff lock, TD-model link)
-  yards/            yardage props: model.py (volume × share × efficiency, empirical outcome ratios),
+  yards/            stat props (rush/rec/pass yds, receptions "recs", QB interceptions "ints"): model.py (volume × share ×
+                    rate, empirical outcome ratios; negative binomial for NB_STATS=ints; QB_ONLY stats),
                     service.py (weekly projections, injury share redistribution, Odds API / manual lines),
                     backtest.py (calibration by percentile; CLI: python -m nfl_elo.yards.backtest), ui.py (cached fit)
+  fantasy.py        PPR projections = sum of stat/TD model expectations (+ passing TDs, fumbles, 2-pt), per-position
+                    scale and floor/ceiling fit on history; CLI backtest: python -m nfl_elo.fantasy; fantasy_ui.py caches
+  data/espn_fantasy.py  ESPN weekly fantasy projections (public API), PPR computed from ESPN's projected stat line
   parlay.py         parlay leg builders (game_legs / td_leg / yard_leg) + price(): cross-game legs multiply; same-game
                     legs use a score simulation (sides/totals), td/sgp.py (TD legs) and measured yardage lifts
   bets.py           fake-money bet tracker: storage (data/bets.json), grading, parlays, Vegas vs model multipliers/payouts,

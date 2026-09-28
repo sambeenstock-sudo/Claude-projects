@@ -32,6 +32,8 @@ MARKETS = {
     "rush": ("Rushing yards", lambda g: g, TYPICAL_GAMES),
     "rec": ("Receiving yards", lambda g: g, TYPICAL_GAMES),
     "pass": ("Passing yards", lambda g: g, TYPICAL_GAMES),
+    "recs": ("Receptions", lambda g: g, TYPICAL_GAMES),
+    "ints": ("QB interceptions", lambda g: g, TYPICAL_GAMES),
 }
 DEFAULT = ["lines", "anytime", "rush", "rec"]
 
@@ -46,8 +48,8 @@ c[1].metric("Monthly games left", f"{su['remaining']:,}" if su else "–",
 c[2].metric("One refresh costs", f"{n} game{'s' if n != 1 else ''}", help="Every market is included in that cost")
 td_ui.show_fetch_report("oh_sgo")
 td_ui.sgo_refresh_button(games, "oh_sgo", "🔄 Refresh all odds")
-st.caption(f"Each refresh updates game lines, team totals, anytime / first / 2+ TD and rushing / receiving / passing "
-           f"yards at once. A full 16-game week costs 16, so the free {sgo.FREE_MONTHLY_ENTITIES:,} allows about "
+st.caption(f"Each refresh updates game lines, team totals, anytime / first / 2+ TD and rushing / receiving / passing yards, "
+           f"receptions and QB interceptions at once. A full 16-game week costs 16, so the free {sgo.FREE_MONTHLY_ENTITIES:,} allows about "
            f"{sgo.FREE_MONTHLY_ENTITIES // 16} full refreshes a month (roughly {sgo.FREE_MONTHLY_ENTITIES // 16 // 4} a "
            f"week).")
 
@@ -92,7 +94,7 @@ with st.expander("Backup source: The Odds API (500 credits/month; blocked on som
         td = tuple(m for m in ("anytime", "first", "2plus") if m in picked)
         if td:
             jobs.append(("TD props", lambda: tdo.fetch_week(key, games, markets=td), "TD props"))
-        yd = tuple(m for m in ("rush", "rec", "pass") if m in picked)
+        yd = tuple(m for m in ("rush", "rec", "pass", "recs", "ints") if m in picked)
         if yd:
             jobs.append(("Yardage props", lambda: ys.fetch_week(key, games, yd), "yardage props"))
         total_used = 0
@@ -145,5 +147,5 @@ st.dataframe(pd.DataFrame({
     "Market": [MARKETS[m][0] for m in MARKETS],
     "Latest prices (games with prices)": [last(oddsapi.load_store()), last(tot.load_team_store())]
                   + [last_market(tds, "market", m) for m in ("anytime", "first", "2plus")]
-                  + [last_market(yds, "stat", m) for m in ("rush", "rec", "pass")],
+                  + [last_market(yds, "stat", m) for m in ("rush", "rec", "pass", "recs", "ints")],
 }), hide_index=True, width="stretch")

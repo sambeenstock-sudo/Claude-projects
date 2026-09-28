@@ -22,7 +22,8 @@ pages = {
         st.Page("views/td_scorers.py", title="TD Scorers", icon="🎯"),
         st.Page("views/td_top_bets.py", title="Top TD Bets", icon="🏆"),
         st.Page("views/td_sgp.py", title="SGP builder", icon="🧩"),
-        st.Page("views/yardage.py", title="Yardage props", icon="📏"),
+        st.Page("views/yardage.py", title="Stat props (yds, catches, INTs)", icon="📏"),
+        st.Page("views/fantasy.py", title="Fantasy points (PPR)", icon="📊"),
         st.Page("views/td_explainer.py", title="TD model explained", icon="📘"),
     ],
 }

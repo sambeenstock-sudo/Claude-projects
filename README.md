@@ -127,6 +127,23 @@ from the books are matched to the model by normalized name, with a fallback to a
 Game-line priority: an Odds API fetch from the last 24 hours (median across US books) > ESPN > an older Odds API fetch
 > nflverse. Every page's line source label says which one it used.
 
+## 📊 Fantasy points (PPR)
+
+Weekly PPR projections for every QB, RB, WR and TE, built from the app's own models and compared with ESPN's weekly
+projections (ESPN's projected stat line, scored with the same PPR formula).
+
+- **Scoring:** 0.04/passing yd, 4/passing TD, −2/INT, 0.1/rushing or receiving yd, 6/rushing or receiving TD,
+  1/reception, −2/fumble lost, 2/two-point conversion.
+- **Pieces:** yards, receptions and interceptions from the stat-prop model; rushing + receiving TDs from the TD model;
+  passing TDs = the TD model's team passing TDs × the QB's share of attempts; fumbles lost per touch by position.
+  Questionable players are scaled by their chance to play.
+- **Floor / ceiling:** 10th / 90th percentile of actual ÷ projected points in past games of the same size.
+- **Backtest** (models fit 2017–2023, tested 2024–2026): average projection within 0.1–0.6 pts of the actual average for
+  every position; average miss QB 6.4, RB 5.6, WR 5.6, TE 4.7 pts; ~10% of games land below the floor and ~10% above
+  the ceiling, as intended. The scoring formula matches nflverse's official PPR totals to 0.002 pts.
+- ESPN's projections come from its public fantasy API (`lm-api-reads.fantasy.espn.com`). If it can't be reached, the page
+  shows the model projections on their own.
+
 ## 🎟️ Parlays (cross-game and same-game)
 
 Press **➕ Add to parlay** on any game card (This Week, Model vs Vegas) or in the player breakdown on TD Scorers and
@@ -166,7 +183,7 @@ Consistently positive CLV shows your edges are real within a few dozen bets. Win
 plots actual profit against CLV-expected profit, so you can see luck vs. skill, and breaks everything down by market.
 Bets are stored locally in `data/bets.json`, and you can export them to CSV.
 
-## 📏 Yardage props (rushing, receiving, passing)
+## 📏 Stat props (yards, receptions, interceptions)
 
 > expected yards = team volume (carries / targets / attempts) × player share × efficiency
 
@@ -176,6 +193,8 @@ Bets are stored locally in `data/bets.json`, and you can export them to CSV.
 - **Efficiency:** yards per carry / target / attempt, shrunk hard toward the position average and adjusted for the
   opponent's yards allowed.
 - **Wind:** lowers passing and receiving (about −14% and −11% at 20 mph).
+
+**Receptions** = team targets × target share × catch rate (shrunk to the position, adjusted for the opponent); **interceptions** = team pass attempts × the QB's INT rate (shrunk very hard) × the opponent's INT rate, with a negative-binomial count distribution. Holdout 2024–26: receptions average 3.05 predicted vs 3.07 actual and lines at every percentile go over at the predicted rate; P(1+ INT) 45.2% vs 44.4% actual, P(2+) 16.4% vs 15.8%.
 
 P(over) comes from the real distribution of actual ÷ projected yards in past games, so zero-catch games and blowouts
 happen at their true rates. **Holdout 2024–26:** lines at the model's 20/35/50/65/80th percentiles went over
