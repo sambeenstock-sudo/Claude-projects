@@ -282,3 +282,9 @@ def test_http_get_falls_back_to_curl_on_ssl_handshake_failure(monkeypatch):
     r = tdo.http_get("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events", {"apiKey": "k"})
     assert r.status_code == 200 and r.headers["x-requests-remaining"] == "490" and r.json() == [{"id": "e1"}]
     assert tdo._USE_CURL  # later calls go straight to curl
+
+
+def test_explain_error_flags_interception():
+    import requests
+    e = requests.exceptions.SSLError("handshake failure (curl fallback also failed: curl: (60) schannel: SEC_E_UNTRUSTED_ROOT)")
+    assert "intercepting" in tdo.explain_error(e)

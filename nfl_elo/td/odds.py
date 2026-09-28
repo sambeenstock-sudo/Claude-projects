@@ -183,7 +183,14 @@ def explain_error(e: Exception) -> str:
     msg = f"{type(e).__name__}: {e}"
     if isinstance(e, OddsAPIError):
         return str(e)
-    if isinstance(e, requests.exceptions.SSLError) and "HANDSHAKE" in str(e).upper():
+    text = str(e).upper()
+    if "UNTRUSTED_ROOT" in text or "CURL: (60)" in text or "CERTIFICATE VERIFY FAILED" in text:
+        hint = ("Something between this computer and api.the-odds-api.com is intercepting the connection and "
+                "presenting its own certificate: usually antivirus HTTPS/web scanning, or a gambling-site filter on "
+                "the router, internet account (e.g. Xfinity/Comcast Advanced Security) or parental controls. Allow "
+                "api.the-odds-api.com there (or turn off HTTPS scanning), or try another network such as a phone "
+                "hotspot to confirm.")
+    elif isinstance(e, requests.exceptions.SSLError) and "HANDSHAKE" in text:
         hint = ("Your Python's SSL library is too old for api.the-odds-api.com (common with the Python that comes "
                 "with macOS). The app retries with curl automatically; if that also failed, install a current Python "
                 "from python.org and reinstall the requirements.")
