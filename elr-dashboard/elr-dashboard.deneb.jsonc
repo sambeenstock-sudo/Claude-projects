@@ -18,25 +18,35 @@
       "as": "ColOrder"
     },
 
-    // The Segment called "Total" holds the program-level values; it becomes the program row
+    // The Segment called "Total" is never listed as a segment; it only feeds the program row
     {"calculate": "test(/^\\s*total\\s*$/i, toString(datum.Segment))", "as": "IsTotal"},
 
-    // Current PY: uses your 'Current PY' column (1 = current). If that field isn't in the
-    // visual, falls back to the latest PY that has a value for each Program x Segment
+    // Current PY: uses your 'Current PY' column (1 = current), or a 'Current PY Flag'
+    // measure. If neither is in the visual, falls back to the latest PY that has a value
+    // (per segment for segment rows, per program for program rows)
     {"calculate": "isValid(datum['Current PY']) ? datum['Current PY'] : datum['Current PY Flag']", "as": "RawFlag"},
     {"joinaggregate": [{"op": "valid", "field": "RawFlag", "as": "FlagRows"}]},
-    {"calculate": "datum.ColOrder < 99 && isValid(datum.ELRDisplayPY) ? datum.ColOrder : null", "as": "PYNum"},
-    {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "LatestPY"}], "groupby": ["Program", "Segment"]},
-    {
-      "calculate": "datum.FlagRows > 0 ? (datum.RawFlag >= 1 || datum.RawFlag === true ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.LatestPY ? 1 : 0)",
-      "as": "CurrentPY"
-    },
+    {"calculate": "datum.ColOrder < 99 && (isValid(datum.ELRDisplayPY) || isValid(datum['ELRDisplayPY Program'])) ? datum.ColOrder : null", "as": "PYNum"},
+    {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "SegLatestPY"}], "groupby": ["Program", "Segment"]},
+    {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "ProgLatestPY"}], "groupby": ["Program"]},
+    {"calculate": "datum.FlagRows > 0 ? (datum.RawFlag >= 1 || datum.RawFlag === true ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.SegLatestPY ? 1 : 0)", "as": "SegFlag"},
+    // Program rows use the Total row's flag when it has one, otherwise any segment's flag
+    {"calculate": "datum.IsTotal && isValid(datum.RawFlag) ? datum.SegFlag : null", "as": "TotalFlag"},
+    {"joinaggregate": [{"op": "max", "field": "TotalFlag", "as": "ProgTotalFlag"}], "groupby": ["Program", "ColOrder"]},
+    {"calculate": "datum.FlagRows > 0 ? (isValid(datum.ProgTotalFlag) ? datum.ProgTotalFlag : datum.SegFlag) : (isValid(datum.PYNum) && datum.PYNum === datum.ProgLatestPY ? 1 : 0)", "as": "ProgFlag"},
 
-    // One input row per Program x Segment x PY. Total rows become the program row, other
-    // segments become segment rows, and fold adds a Section row; the aggregate de-duplicates
+    // One input row per Program x Segment x PY. Fold turns each row into a Segment row,
+    // a Program row and a Section row; the aggregate then de-duplicates them.
+    // Program row value = 'ELRDisplayPY Program' when present, otherwise the Total row's ELRDisplayPY
+    {"calculate": "datum.IsTotal ? datum.ELRDisplayPY : null", "as": "TotalValue"},
+    {"calculate": "isValid(datum['ELRDisplayPY Program']) ? datum['ELRDisplayPY Program'] : datum.TotalValue", "as": "ProgramValue"},
+    {"calculate": "datum.IsTotal ? null : datum.ELRDisplayPY", "as": "SegmentValue"},
     {"calculate": "null", "as": "_Section"},
-    {"fold": ["ELRDisplayPY", "_Section"], "as": ["Kind", "Value"]},
-    {"calculate": "datum.Kind === '_Section' ? 'Section' : datum.IsTotal ? 'Program' : 'Segment'", "as": "Level"},
+    {"fold": ["SegmentValue", "ProgramValue", "_Section"], "as": ["Kind", "Value"]},
+    {"calculate": "datum.Kind === 'SegmentValue' ? 'Segment' : datum.Kind === 'ProgramValue' ? 'Program' : 'Section'", "as": "Level"},
+    // Total never appears as a segment row
+    {"filter": "!(datum.Level === 'Segment' && datum.IsTotal)"},
+    {"calculate": "datum.Level === 'Program' ? datum.ProgFlag : datum.Level === 'Segment' ? datum.SegFlag : 0", "as": "CurrentPY"},
     {"calculate": "datum.Level === 'Section' ? '' : datum.Program", "as": "RowProgram"},
     {"calculate": "datum.Level === 'Segment' ? datum.Segment : ''", "as": "RowSegment"},
     {"calculate": "datum.Level === 'Section' ? null : datum.ColOrder", "as": "Type"},
