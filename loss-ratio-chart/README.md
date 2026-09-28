@@ -16,7 +16,7 @@ Required dataset fields (names unchanged from the original):
 | Invisible 110% bar layer to pad the y-axis | Removed; `nice` scale rounding gives headroom |
 | Expected LR as a second bar beside each actual bar | Orange target tick across the incurred bar |
 | Large-loss triangles floating between bars | Darker inset bar showing the large-loss portion of the incurred bar |
-| Earned premium as a grey dashed line, not in a working legend entry | Smooth charcoal line (right `$` axis) with white-ringed points over a soft gradient fill behind the bars |
+| Earned premium as a grey dashed line, not in a working legend entry | Light grey smooth line (right `$` axis) with white-ringed points |
 | Legend names that didn't match the plotted layers | One colour scale driven by `datum` so every legend entry matches a mark |
 | `x` and tooltips repeated per layer | Declared once on the parent and inherited |
 | Styling scattered through layers | Single `config` block (fonts, grid, axes, legend, palette) |
@@ -25,7 +25,10 @@ Required dataset fields (names unchanged from the original):
 
 - **Hover focus** – an invisible full-height column per year owns a `hover` point
   selection; the hovered year gets a soft background band and every other year
-  fades to 30%. The tooltip appears anywhere in the column.
+  fades to 30%. The tooltip appears anywhere in the column. The catcher columns are
+  full step width (no gaps), so the pointer between two years never falls through to
+  another mark - line/area marks carry only their first row's data, which previously
+  made gaps highlight the first year.
 - **Bar sheen** – a white-to-transparent gradient overlay lightens the top of each
   incurred bar.
 - **Tooltip** – adds `Incurred vs expected` in percentage points.

@@ -1,9 +1,6 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-  "title": {
-    "text": "Actual vs Expected CY/AY Loss Ratios",
-    "subtitle": "Incurred vs expected loss ratio by year (left axis), with large-loss share and earned premium (right axis)"
-  },
+  "title": {"text": "Actual vs Expected CY/AY Loss Ratios"},
   "data": {"name": "dataset"},
   "transform": [
     {
@@ -17,8 +14,8 @@
     "x": {
       "field": "Calendar Year",
       "type": "ordinal",
-      "title": null,
-      "axis": {"labelAngle": 0, "labelPadding": 8}
+      "title": "Calendar / accident year",
+      "axis": {"labelAngle": 0, "labelPadding": 8, "titlePadding": 10}
     },
     "tooltip": [
       {"field": "Calendar Year", "type": "ordinal", "title": "Year"},
@@ -39,26 +36,12 @@
       }
     },
     {
-      // Earned premium soft fill - sits behind the bars (right axis drawn by the line layer)
-      "mark": {
-        "type": "area",
-        "interpolate": "monotone",
-        "color": {
-          "gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
-          "stops": [{"offset": 0, "color": "rgba(61,61,58,0.14)"}, {"offset": 1, "color": "rgba(61,61,58,0)"}]
-        }
-      },
-      "encoding": {
-        "y": {"field": "Sum of Earned Premium", "type": "quantitative", "axis": null}
-      }
-    },
-    {
       // Loss ratios - left axis
       "encoding": {
         "y": {
           "type": "quantitative",
           "scale": {"nice": 4},
-          "axis": {"format": ".0%", "title": null, "tickCount": 5, "grid": true}
+          "axis": {"format": ".0%", "title": "Loss ratio", "tickCount": 5, "grid": true, "titlePadding": 10}
         }
       },
       "layer": [
@@ -112,20 +95,20 @@
       "mark": {
         "type": "line",
         "interpolate": "monotone",
-        "strokeWidth": 2
+        "strokeWidth": 1.75
       },
       "encoding": {
         "y": {
           "field": "Sum of Earned Premium",
           "type": "quantitative",
-          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": null}
+          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": "Earned premium", "titlePadding": 10}
         },
         "color": {
           "datum": "Earned premium",
           "type": "nominal",
           "scale": {
             "domain": ["Incurred loss ratio", "Large loss portion", "Expected loss ratio", "Earned premium"],
-            "range": ["#2a78d6", "#184f95", "#eb6834", "#3d3d3a"]
+            "range": ["#2a78d6", "#184f95", "#eb6834", "#a3a29c"]
           },
           "legend": {
             "encode": {
@@ -143,21 +126,22 @@
     },
     {
       // Earned premium points - same scale as the line, fade with hover
-      "mark": {"type": "point", "filled": true, "size": 55, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1},
+      "mark": {"type": "point", "filled": true, "size": 45, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1},
       "encoding": {
         "y": {"field": "Sum of Earned Premium", "type": "quantitative", "axis": null},
-        "color": {"value": "#3d3d3a"},
+        "color": {"value": "#a3a29c"},
         "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
       }
     },
     {
-      // Hover catcher - invisible full-height column per year; owns the hover
-      // selection and shows the tooltip anywhere in the column
+      // Hover catcher - invisible full-height, full-width column per year (no gaps
+      // between years); owns the hover selection and shows the tooltip anywhere in it.
+      // band 1.62 = 1 / (1 - bandPaddingInner) - update it if you change the bar padding
       "params": [{
         "name": "hover",
         "select": {"type": "point", "fields": ["Calendar Year"], "on": "mouseover", "clear": "mouseout"}
       }],
-      "mark": {"type": "bar", "y": 0, "y2": "height", "fill": "transparent", "cursor": "pointer"}
+      "mark": {"type": "bar", "y": 0, "y2": "height", "width": {"band": 1.62}, "fill": "transparent", "cursor": "pointer"}
     }
   ],
   "resolve": {"scale": {"y": "independent"}, "axis": {"y": "independent"}},
@@ -169,13 +153,12 @@
     "view": {"stroke": null},
     "title": {
       "anchor": "start", "offset": 16,
-      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b",
-      "subtitleFontSize": 12, "subtitleColor": "#52514e", "subtitlePadding": 6
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b"
     },
     "axis": {
       "domain": false, "ticks": false,
       "labelColor": "#52514e", "labelFontSize": 11, "labelPadding": 6,
-      "titleColor": "#52514e", "titleFontWeight": "normal",
+      "titleColor": "#52514e", "titleFontWeight": "normal", "titleFontSize": 11,
       "gridColor": "#e8e7e3", "gridDash": [3, 3]
     },
     "axisX": {"grid": false, "domain": true, "domainColor": "#c9c8c2"},
