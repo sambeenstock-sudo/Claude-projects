@@ -1,0 +1,71 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. FILTER SUMMARY MEASURE  (Modeling → New measure → paste)
+//    Replace the three names marked  <-- REPLACE  with your real table[column]
+//    (Program Name and Level 1 are already correct).
+// ─────────────────────────────────────────────────────────────────────────────
+Filter Summary =
+VAR _progN = COUNTROWS ( VALUES ( 'PY LDF Calc'[Program Name] ) )
+VAR _prog =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Program Name] ),
+        IF (
+            _progN <= 2,
+            CONCATENATEX ( VALUES ( 'PY LDF Calc'[Program Name] ), 'PY LDF Calc'[Program Name], ", ", 'PY LDF Calc'[Program Name], ASC ),
+            _progN & " programs"
+        ),
+        "All programs"
+    )
+VAR _lobN = COUNTROWS ( VALUES ( 'PY LDF Calc'[Level 1] ) )
+VAR _lob =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Level 1] ),
+        IF (
+            _lobN <= 2,
+            CONCATENATEX ( VALUES ( 'PY LDF Calc'[Level 1] ), 'PY LDF Calc'[Level 1], ", ", 'PY LDF Calc'[Level 1], ASC ),
+            _lobN & " lines of business"
+        ),
+        "All lines of business"
+    )
+VAR _basis =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Pass Thru] )                                   // <-- REPLACE
+            && COUNTROWS ( VALUES ( 'PY LDF Calc'[Pass Thru] ) ) = 1,             // <-- REPLACE
+        SELECTEDVALUE ( 'PY LDF Calc'[Pass Thru] ),                               // <-- REPLACE
+        "Pass thru + retained"
+    )
+VAR _lossType = SELECTEDVALUE ( 'Loss Type Selector'[Loss Type], "Total" )        // <-- REPLACE
+VAR _threshold = SELECTEDVALUE ( 'LossThresholdSelector'[Threshold], "—" )        // <-- REPLACE
+RETURN
+    "Showing:  " & _prog
+        & "   ·   " & _lob
+        & "   ·   " & _basis
+        & "   ·   Loss type: " & _lossType
+        & "   ·   Large loss ≥ " & _threshold
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. SORT COLUMNS  (so the buttons show in a sensible order, not A→Z)
+//    Select the table in the Data pane → Table tools → New column → paste.
+//    Then select the text column → Column tools → Sort by column → pick the sort column.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// On the Large Loss threshold table  (without this: 100k, 1M, 250k, 500k)
+Threshold Sort =
+SWITCH (
+    UPPER ( TRIM ( 'LossThresholdSelector'[Threshold] ) ),                        // <-- REPLACE
+    "100K", 1,
+    "250K", 2,
+    "500K", 3,
+    "1M", 4,
+    99
+)
+
+// On the Loss type table  (without this: cat, Total, x-cat)
+Loss Type Sort =
+SWITCH (
+    LOWER ( TRIM ( 'Loss Type Selector'[Loss Type] ) ),                           // <-- REPLACE
+    "total", 1,
+    "cat", 2,
+    "x-cat", 3,
+    99
+)

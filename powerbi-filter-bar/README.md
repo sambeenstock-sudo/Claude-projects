@@ -1,0 +1,141 @@
+# AvE dashboard filter bar – setup guide
+
+Files in this folder:
+
+| File | What it is |
+|---|---|
+| `ave-dashboard-theme.json` | Report theme: slicer and text-box styling, AvE colour palette |
+| `filter-bar.dax` | `Filter Summary` measure + two sort columns |
+| `mockup.png` / `mockup-closed.png` | What the finished bar looks like |
+
+Layout used below (report page 1280 × 720):
+
+| Item | X | Y | Width | Height |
+|---|---|---|---|---|
+| Background rectangle | 16 | 16 | 1248 | 76 |
+| Labels (text boxes) | same X as their slicer | 18 | slicer width | 22 |
+| Program slicer (dropdown) | 32 | 42 | 280 | 34 |
+| Line of business slicer (dropdown) | 328 | 42 | 280 | 34 |
+| Basis – Pass Thru / Retained (buttons) | 624 | 42 | 180 | 34 |
+| Loss type (buttons) | 820 | 42 | 190 | 34 |
+| Large loss threshold (buttons) | 1026 | 42 | 222 | 34 |
+| Filter summary (card) | 24 | 96 | 1100 | 32 |
+| Reset filters (button) | 1152 | 98 | 112 | 26 |
+| Charts start at | – | 136 | – | – |
+
+> Menu names below match Power BI Desktop (August 2026). If a setting isn't exactly where
+> described, type its name into the **search box at the top of the Format pane**.
+
+## Step 0 – Save a backup
+File → Save as → add "- backup" to the name. Then reopen the original.
+
+## Step 1 – Import the theme
+1. **View** tab → click the small arrow on the **Themes** gallery → **Browse for themes**.
+2. Pick `ave-dashboard-theme.json` → **Open**. You should see "Theme imported successfully".
+
+This restyles every slicer (no header, rounded light-grey border, Segoe UI 10, white) and text
+box, and sets the report colours to the AvE palette. Deneb visuals are not affected.
+
+## Step 2 – Add the DAX (`filter-bar.dax`)
+**Filter Summary measure**
+1. In the **Data** pane, click the `PY LDF Calc` table.
+2. **Modeling** → **New measure**. Paste the `Filter Summary` measure from `filter-bar.dax`.
+3. Fix the lines marked `<-- REPLACE`: type the real `'Table'[Column]` used by the Pass Thru /
+   Retained, Loss type and Large loss threshold slicers. Tip: click a slicer, look at the
+   **Field** well in the Visualizations pane – that is the column to use.
+4. Press **Enter**. No red squiggles = done.
+
+**Sort columns** (so buttons read 100k → 1M and Total → Cat → X-Cat)
+1. Click the **Large loss threshold** table in the Data pane → **Table tools** → **New column**.
+   Paste `Threshold Sort` (fix the `<-- REPLACE` column) → Enter.
+2. Click the threshold text column in the Data pane → **Column tools** → **Sort by column** →
+   `Threshold Sort`.
+3. Repeat for the **Loss type** table with `Loss Type Sort`.
+
+## Step 3 – Background bar
+1. **Insert** → **Shapes** → **Rectangle** (or **Rounded rectangle**).
+2. **Format** pane → **General** → **Properties** → **Size and position**:
+   X 16, Y 16, Width 1248, Height 76.
+3. **Shape** → **Style**: Fill **#FFFFFF**, Border colour **#E8E7E3**, Border width **1**.
+4. **Shape** → **Rounded corners**: **12** (px) – or ~10 % if it asks for a percentage.
+5. Turn **Shadow** off. Turn **Title** off.
+6. Ribbon **Format** tab → **Send backward** → **Send to back**.
+
+## Step 4 – Labels
+For each of: `PROGRAM`, `LINE OF BUSINESS`, `BASIS`, `LOSS TYPE`, `LARGE LOSS THRESHOLD`
+1. **Insert** → **Text box**, type the label.
+2. Select the text → font **Segoe UI Bold**, size **8**, colour **#8A8984**.
+3. Size & position: X = its slicer's X (see table above), Y 18, Width = slicer width, Height 22.
+
+## Step 5 – Program and Line of business (dropdowns)
+Do this for **both** existing slicers:
+1. Select the slicer. **Format** pane → **Visual** → **Slicer settings** → **Options** →
+   **Style**: **Dropdown**.
+2. **Slicer settings** → **Selection**: **Single select** Off, **Multi-select with CTRL** Off
+   (people can tick several without holding Ctrl), **Show "Select all" option** On.
+3. Turn search on: hover the slicer → click **…** (More options) → **Search**.
+4. **Values** → font **Segoe UI 10**, colour **#0B0B0B**.
+5. Size & position from the table (Program X 32; LOB X 328; Y 42; W 280; H 34).
+   A dropdown needs ~34 px of height to show the box without clipping.
+
+## Step 6 – Basis, Loss type, Threshold (button slicers)
+Do this for each of the three slicers:
+1. Select the slicer. In the **Visualizations** pane, click the **Button slicer** icon – the
+   visual changes type but keeps its field.
+2. **Format** → **Visual** → **Layout**: **Rows 1**, **Columns** = number of values
+   (Basis **2**, Loss type **3**, Threshold **4**). **Space between buttons**: **0** for the
+   joined "segmented" look in the mock-up (use **4** if you prefer separate pills).
+3. **Callout values**: font **Segoe UI 10**. Turn **Label** (second line of text) **Off**.
+4. **Shape** (or **Button → Shape**): **Rounded rectangle**, corner radius **6**.
+5. **Button** styling – use the **Apply settings to** / **State** dropdown at the top of the
+   section and set each state:
+
+   | State | Fill | Text | Border |
+   |---|---|---|---|
+   | Default | #FFFFFF | #3D3D3A | #D9D8D3, 1 px |
+   | Hover | #F3F7FD | #0B0B0B | #D9D8D3, 1 px |
+   | Press | #E4EEFA | #0B0B0B | #2A78D6, 1 px |
+   | Selected | #2A78D6 | #FFFFFF, **bold** | #2A78D6, 1 px |
+
+6. **Slicer settings** → **Selection**:
+   - **Loss type** and **Threshold**: **Single select** On, **Force selection** On (one value
+     is always picked).
+   - **Basis**: **Single select** Off, **Multi-select with CTRL** Off (click either or both;
+     none selected = both).
+7. Turn off **Title**, **Background** and **Visual border** on the button slicers (each button
+   has its own border).
+8. Size & position from the table (Basis X 624 W 180; Loss type X 820 W 190;
+   Threshold X 1026 W 222; all Y 42, H 34).
+
+## Step 7 – Filter summary line
+1. **Insert** → **Card** (the new card visual). Drag the **Filter Summary** measure into **Data**.
+2. **Format** → **Visual**:
+   - **Callout value**: font **Segoe UI 10**, colour **#52514E**, **Horizontal alignment: Left**.
+   - **Label** (category label): **Off**.
+   - **Cards** / **Background**: Off. **Border**: Off. **Shadow**: Off. **Title**: Off.
+3. Size & position: X 24, Y 96, Width 1100, Height 32.
+   If long selections get cut off, make it wider or reduce the font to 9.
+
+## Step 8 – Reset button
+1. **Insert** → **Buttons** → **Blank**.
+2. **Format** → **Button** → **Text**: On, type `↺ Reset filters`, font **Segoe UI 10**,
+   colour **#2A78D6**, horizontal alignment **Right**.
+3. **Fill**: Off. **Border**: Off. **Shadow**: Off.
+4. **Action**: On → **Type**: **Clear all slicers**.
+5. Size & position: X 1152, Y 98, Width 112, Height 26.
+   (In Desktop hold **Ctrl** while clicking a button to test it; in the Service a normal click.)
+
+## Step 9 – Tidy up
+1. Move the charts down so they start at **Y 136**.
+2. **View** → **Selection** pane: check the rectangle is at the bottom of the list.
+3. Select the rectangle, labels, slicers, card and button (Ctrl + click) → right-click →
+   **Group** → **Group**. Name the group "Filter bar" so it moves as one piece.
+4. Click each slicer and check the charts react. If one doesn't: **Format** tab →
+   **Edit interactions** → make sure the filter icon is selected on each chart.
+
+## Checks
+- **Theme didn't import**: confirm the file ends in `.json` and was saved without edits.
+- **Buttons are in the wrong order**: the Sort by column step (Step 2) wasn't applied to the
+  column the slicer uses.
+- **Summary says "All programs" while a program is selected**: the column in the measure isn't
+  the same column as the slicer's field.
