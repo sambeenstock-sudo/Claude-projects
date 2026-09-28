@@ -18,6 +18,7 @@ Active / Inactive, PY columns, click a program to break it down by Segment.
 | `PY` | column field. Matched loosely: `PY1` / `PY 1` / `1` → PY columns (PY7+ added automatically), anything containing "CAT" → CAT column, anything containing "rate" → rate change |
 | `ELRDisplayPY` | the value measure (decimal, e.g. 0.45) |
 | `ELRDisplayPY Program` | program-level value for the program row. If it is not in the visual, the Total segment's `ELRDisplayPY` is used instead |
+| `Program_Range` | effective–expiration dates, shown in the cell tooltip (`—` when blank) |
 | `Current PY` | 1 = current program year (set its summarization to **Maximum**). A field named `Current PY Flag` also works. If neither is present, the latest PY with a value is used |
 
 `Current PY` is a calculated column that uses `[ELR Evaluation Date]`. Calculated columns are

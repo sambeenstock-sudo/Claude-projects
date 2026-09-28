@@ -53,7 +53,8 @@
     {
       "aggregate": [
         {"op": "max", "field": "Value", "as": "Value"},
-        {"op": "max", "field": "CurrentPY", "as": "CurrentFlag"}
+        {"op": "max", "field": "CurrentPY", "as": "CurrentFlag"},
+        {"op": "max", "field": "Program_Range", "as": "Range"}
       ],
       "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Type"]
     },
@@ -62,6 +63,12 @@
     {"calculate": "datum.Type === 100", "as": "IsRateChange"},
     {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, '+.1%')", "as": "RateLabel"},
     {"calculate": "upper(datum.Programs) + ' PROGRAMS'", "as": "SectionLabel"},
+
+    // Tooltip text
+    {"calculate": "datum.Level === 'Segment' ? datum.RowProgram + '  ›  ' + datum.RowSegment : datum.RowProgram", "as": "TipProgram"},
+    {"calculate": "datum.Type === 100 ? 'Prospective rate change' : datum.Type === 101 ? 'CAT Loss+ALAE ratio' : 'PY' + datum.Type", "as": "TipColumn"},
+    {"calculate": "datum.Type === 100 ? datum.RateLabel : format(datum.Value, '.1%')", "as": "TipValue"},
+    {"calculate": "isValid(datum.Range) && datum.Range !== '' ? datum.Range : '—'", "as": "TipRange"},
 
     // Shade = where a cell sits within its own column (0 = lowest ELR, 1 = highest)
     {
@@ -251,6 +258,21 @@
       "encoding": {
         "x": {"value": {"expr": "-labelWidth"}},
         "x2": {"value": "width"}
+      }
+    },
+    {
+      // Invisible cell overlay for tooltips. It carries RowKey / RowProgram, so hovering
+      // or clicking a cell still drives the row highlight and expand / collapse
+      "transform": [{"filter": "datum.Level !== 'Section' && isValid(datum.Value)"}],
+      "mark": {"type": "rect", "fill": "transparent", "cursor": "pointer"},
+      "encoding": {
+        "x": {"field": "Type", "type": "ordinal"},
+        "tooltip": [
+          {"field": "TipProgram", "title": "Program"},
+          {"field": "TipColumn", "title": "Column"},
+          {"field": "TipValue", "title": "Value"},
+          {"field": "TipRange", "title": "Program range"}
+        ]
       }
     }
   ],
