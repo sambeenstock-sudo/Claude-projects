@@ -199,36 +199,20 @@ def odds_notice(games: pd.DataFrame, n_with_odds: int, fetched: dict, panel: str
     if n_with_odds:
         return
     upcoming = not_started(games)
-    if not tdo.get_api_key():
-        st.info(f"**No sportsbook odds loaded.** Book prices come from The Odds API, which needs a free key: "
-                f"get one at [the-odds-api.com](https://the-odds-api.com), open **{panel}** below, paste it, press "
-                f"**Save key**, then **Fetch**. You can also type prices in by hand there.")
-    elif upcoming == 0:
+    if upcoming == 0:
         st.info("**No sportsbook odds for this week.** Every game has kicked off, and prices are only fetched "
                 "before kickoff. Pick next week in the sidebar to get odds for upcoming games.")
     elif not fetched:
-        st.info(f"**No sportsbook odds fetched for this week yet.** Open **{panel}** below and press **Fetch** "
-                f"({upcoming} game(s) haven't kicked off).")
+        st.info(f"**No sportsbook odds fetched for this week yet.** Press **Fetch** in **{panel}** below, or "
+                f"refresh everything at once on the **📥 Sportsbook odds** page ({upcoming} game(s) haven't kicked off).")
     else:
         last = max(v for v in fetched.values() if v)
         st.info(f"**Odds were fetched ({last}) but no players matched.** Books may not have posted these props "
                 f"yet (they usually appear a few days before kickoff), so try fetching again later.")
 
 
-def api_key_input(widget_key: str) -> None:
-    """Paste-and-save box for The Odds API key (shared by every props page)."""
-    key = tdo.get_api_key()
-    new = st.text_input("The Odds API key", value="", type="password",
-                        placeholder="saved ✓ (paste a new one to replace it)" if key else "paste your key",
-                        key=widget_key)
-    if new and st.button("Save key", key=widget_key + "_save"):
-        tdo.save_api_key(new)
-        st.success("Key saved to data/odds_api_key.txt")
-        st.rerun()
-
-
 def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame) -> None:
-    """API key, fetch button and manual odds editor."""
+    """Fetch button and manual odds editor."""
     sched = gui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
     with st.expander("📥 Sportsbook odds: fetch or enter", expanded="td_fetch_msg" in st.session_state):
@@ -236,16 +220,16 @@ def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame)
         c1, c2 = st.columns([2, 1])
         key = tdo.get_api_key()
         with c1:
-            st.markdown("**The Odds API** (free key at [the-odds-api.com](https://the-odds-api.com), 500 credits/month). "
-                        "Pulls anytime-TD prices from DraftKings, FanDuel, BetMGM, Caesars and other US books.")
-            api_key_input("td_key")
+            st.markdown("**The Odds API** (500 free credits/month): TD prices from DraftKings, FanDuel, BetMGM, "
+                        "Caesars and other US books. Each market costs 1 credit per game that has it posted. "
+                        "To refresh every market at once, use the **📥 Sportsbook odds** page.")
         with c2:
             pending = not_started(games)
             st.metric("Games not started", pending, help="Each game costs 1 credit per fetch. Games that have "
                                                          "kicked off are skipped.")
             mk = st.multiselect("Markets", list(tdo.MARKET_LABELS), default=["anytime"],
                                 format_func=tdo.MARKET_LABELS.get, key="td_fetch_mk")
-            if st.button(f"Fetch odds (~{pending * max(1, len(mk))} credits)", disabled=not key or pending == 0 or not mk,
+            if st.button(f"Fetch odds (~{pending * max(1, len(mk))} credits)", disabled=pending == 0 or not mk,
                          type="primary"):
                 run_fetch(lambda: tdo.fetch_week(key, games, markets=tuple(mk)), "td_fetch_msg", "TD props")
         st.divider()

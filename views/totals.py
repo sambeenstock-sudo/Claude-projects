@@ -4,6 +4,7 @@ import streamlit as st
 
 from nfl_elo import ui
 from nfl_elo.td import odds as tdo
+from nfl_elo.td import ui as td_ui
 from nfl_elo.totals import service
 from nfl_elo.totals import ui as tui
 
@@ -101,17 +102,14 @@ st.dataframe(tt, hide_index=True, width="stretch", column_config={
 st.caption("Vegas implied team total comes from the spread and total. In testing the model's team projections were "
            "nearly as accurate as that number but showed no betting edge, so treat team-total leans as weak.")
 
-with st.expander("📥 Team-total prices: fetch or enter"):
+with st.expander("📥 Team-total prices: fetch or enter", expanded="tt_fetch_msg" in st.session_state):
     key = tdo.get_api_key()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
-    pending = int((~games["completed"]).sum())
-    st.markdown("Uses the same The Odds API key as the TD page (set it under **TD Scorers → 📥 Sportsbook odds**).")
-    if st.button(f"Fetch team totals (~{pending} credits)", disabled=not key or pending == 0):
-        try:
-            res = service.fetch_team_totals(key, games)
-            st.success(f"Fetched {res['fetched']} games. Credits left: {res['credits_remaining']}")
-        except Exception as e:
-            st.error(f"Fetch failed: {e}")
+    pending = td_ui.not_started(games)
+    st.caption("1 credit per game that has team totals posted; games that have kicked off are skipped.")
+    td_ui.show_fetch_report("tt_fetch_msg")
+    if st.button(f"Fetch team totals (up to {pending} credits)", disabled=pending == 0):
+        td_ui.run_fetch(lambda: service.fetch_team_totals(key, games), "tt_fetch_msg", "team totals")
     allm = service.load_team_manual()
     mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
     rest = [m for m in allm if m not in mine]

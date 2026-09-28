@@ -103,6 +103,25 @@ at real closing prices went 53.3% when the model disagreed by 3+ pts (333 bets, 
 (155 bets, +9.1% ROI). Those samples are too small to be conclusive. P(over) is calibrated, so a 3-point
 disagreement is worth about 54%, not the ~59% a naive model would claim.
 
+## 📥 Sportsbook odds (The Odds API)
+
+One page refreshes every price the app uses. Tick the markets you want and press **🔄 Refresh selected odds**:
+
+| Market | Credits per refresh (full 16-game week) | Used by |
+|---|---|---|
+| Game lines (moneyline, spread, total) | 3 in total: one call covers every game | This Week, Model vs Vegas, Over / Under, bet tracker |
+| Team totals | 1 per game (16) | Over / Under, bet tracker |
+| Anytime TD / First TD / 2+ TDs | 1 per game each (16 each) | TD pages, SGP builder, bet tracker |
+| Rushing / receiving / passing yards | 1 per game each (16 each) | Yardage props, bet tracker |
+
+Props only cost credits for games where books have posted them, and games that have kicked off are never fetched.
+On the free plan (500 credits a month), game lines alone allow about 166 refreshes a month. Lines + anytime TD +
+rushing/receiving yards (51 credits) allow about 9 (≈ 2 a week), and everything (115 credits) allows about 4. The page
+shows the credits left, the real cost of each refresh, and when each market was last fetched.
+
+Game-line priority: an Odds API fetch from the last 24 hours (median across US books) > ESPN > an older Odds API fetch
+> nflverse. Every page's line source label says which one it used.
+
 ## 📒 Bet tracker
 
 A fake-money tracker with an unlimited balance. Pick a game and a bet type (moneyline, spread, total, team total,
@@ -179,12 +198,9 @@ within 5%. Enter your book's SGP price to see EV, and log the bet straight to th
 **Backtest** (fit on 2017–2023, tested on 2024–2026): log loss 0.435, vs 0.488 for "everyone scores at the average rate"
 and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 
-**Sportsbook odds.** Get a free key at [the-odds-api.com](https://the-odds-api.com) (500 credits/month; one fetch
-costs about 1 credit per game). Paste it into **TD Scorers → 📥 Sportsbook odds** (or the same box on **Yardage props**), or set the
-`ODDS_API_KEY` environment variable. Odds are only fetched when you press **Fetch**, and only for games that haven't
-kicked off, so pick the upcoming week. After a fetch, the page says how many games had props posted (books usually
-post them a few days before kickoff) and shows any error from The Odds API, such as a rejected key or used-up credits. You can
-also type prices in by hand, which is the only way to enter D/ST odds.
+**Sportsbook odds.** Prices come from [The Odds API](https://the-odds-api.com). The key is built in
+(`DEFAULT_API_KEY` in `nfl_elo/td/odds.py`; set the `ODDS_API_KEY` environment variable to use a different one).
+You can also type prices in by hand, which is the only way to enter D/ST odds.
 
 The first time you open a TD page, it downloads play-by-play for 2016 onward (about a minute) and caches it.
 

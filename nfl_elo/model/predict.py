@@ -80,33 +80,49 @@ def predict_games(model: EloModel, games: pd.DataFrame, injuries: pd.DataFrame |
     return pd.DataFrame(rows)
 
 
-def vegas_lines(games: pd.DataFrame, espn: pd.DataFrame | None) -> pd.DataFrame:
-    """Lines per game (home-perspective). ESPN when available, else nflverse's lines."""
+def vegas_lines(games: pd.DataFrame, espn: pd.DataFrame | None, api: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Lines per game (home-perspective).
+
+    Priority: The Odds API consensus fetched in the last day > ESPN > an older Odds API fetch > nflverse.
+    """
     out = games[["game_id", "home_team", "away_team"]].copy()
     out["home_ml"] = games["home_moneyline"].values
     out["away_ml"] = games["away_moneyline"].values
     out["home_spread"] = -games["spread_line"].values  # nflverse: + = home favored
+    for c in ("home_spread_odds", "away_spread_odds", "over_odds", "under_odds"):
+        out[c] = games[c].values if c in games else np.nan
     out["total"] = games["total_line"].values
-    out["over_odds"] = games["over_odds"].values if "over_odds" in games else np.nan
-    out["under_odds"] = games["under_odds"].values if "under_odds" in games else np.nan
     out["line_source"] = np.where(games["home_moneyline"].notna() | games["spread_line"].notna(), "nflverse", None)
+    cols = ("home_ml", "away_ml", "home_spread", "home_spread_odds", "away_spread_odds", "total", "over_odds",
+            "under_odds")
 
-    if espn is not None and not espn.empty:
-        e = espn.dropna(subset=["home_team", "away_team"]).drop_duplicates(["home_team", "away_team"])
-        e = e.set_index(["home_team", "away_team"])
+    def overlay(src: pd.DataFrame, label) -> None:
+        src = src.dropna(subset=["home_team", "away_team"]).drop_duplicates(["home_team", "away_team"])
+        src = src.set_index(["home_team", "away_team"])
         for i, row in out.iterrows():
             key = (row["home_team"], row["away_team"])
-            if key not in e.index:
+            if key not in src.index:
                 continue
-            er = e.loc[key]
+            er = src.loc[key]
             got = False
-            for col in ("home_ml", "away_ml", "home_spread", "total", "over_odds", "under_odds"):
+            for col in cols:
                 v = er.get(col)
                 if v is not None and not (isinstance(v, float) and math.isnan(v)):
                     out.at[i, col] = v
                     got = True
             if got:
-                out.at[i, "line_source"] = f"ESPN ({er.get('provider') or 'book'})"
+                out.at[i, "line_source"] = label(er)
+
+    def api_label(r):
+        return f"The Odds API ({int(r.get('n_books') or 0)} books, {str(r.get('fetched_at'))[5:16].replace('T', ' ')})"
+
+    have_api = api is not None and not api.empty
+    if have_api:
+        overlay(api[~api["fresh"]], api_label)
+    if espn is not None and not espn.empty:
+        overlay(espn, lambda r: f"ESPN ({r.get('provider') or 'book'})")
+    if have_api:
+        overlay(api[api["fresh"]], api_label)
     return out
 
 

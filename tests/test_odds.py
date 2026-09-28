@@ -96,3 +96,41 @@ def test_parse_injuries():
     df = espn.parse_injuries(data)
     assert df.iloc[0].to_dict()["team"] == "CHI"
     assert df.iloc[0]["status"] == "Out" and df.iloc[0]["position"] == "QB"
+
+
+def _ev():
+    def bk(key, hml, aml, sp, sp_price, tot, o_price):
+        return {"key": key, "title": key, "markets": [
+            {"key": "h2h", "outcomes": [{"name": "Buffalo Bills", "price": hml}, {"name": "Miami Dolphins", "price": aml}]},
+            {"key": "spreads", "outcomes": [{"name": "Buffalo Bills", "price": sp_price, "point": sp},
+                                            {"name": "Miami Dolphins", "price": -sp_price - 220, "point": -sp}]},
+            {"key": "totals", "outcomes": [{"name": "Over", "price": o_price, "point": tot},
+                                           {"name": "Under", "price": -o_price - 220, "point": tot}]}]}
+    return {"home_team": "Buffalo Bills", "away_team": "Miami Dolphins",
+            "bookmakers": [bk("dk", -200, 170, -4.5, -110, 47.5, -110), bk("fd", -210, 175, -4.5, -105, 47.5, -115),
+                           bk("mgm", -190, 160, -4.0, -115, 48.0, -110)]}
+
+
+def test_oddsapi_consensus_is_median_across_books():
+    from nfl_elo.data.oddsapi import parse_event
+    line = parse_event(_ev())
+    assert (line["home_team"], line["away_team"]) == ("BUF", "MIA")
+    assert line["home_ml"] == -200 and line["away_ml"] == 170
+    assert line["home_spread"] == -4.5 and line["home_spread_odds"] == pytest.approx(-107.5)
+    assert line["total"] == 47.5 and line["over_odds"] == pytest.approx(-112.5)
+    assert line["n_books"] == 3
+
+
+def test_vegas_lines_prefers_fresh_odds_api_over_espn():
+    import pandas as pd
+    from nfl_elo.model.predict import vegas_lines
+    games = pd.DataFrame({"game_id": ["g"], "home_team": ["BUF"], "away_team": ["MIA"], "home_moneyline": [-180.0],
+                          "away_moneyline": [150.0], "spread_line": [3.5], "total_line": [46.5]})
+    espn = pd.DataFrame({"home_team": ["BUF"], "away_team": ["MIA"], "home_ml": [-190.0], "away_ml": [160.0],
+                         "home_spread": [-4.0], "total": [47.0], "provider": ["ESPN BET"]})
+    api = pd.DataFrame({"game_id": ["g"], "home_team": ["BUF"], "away_team": ["MIA"], "home_ml": [-200.0],
+                        "away_ml": [170.0], "home_spread": [-4.5], "total": [47.5], "n_books": [8],
+                        "fetched_at": ["2026-09-30T10:00"], "fresh": [True]})
+    assert vegas_lines(games, espn, api).iloc[0]["home_ml"] == -200
+    assert vegas_lines(games, espn, api.assign(fresh=False)).iloc[0]["home_ml"] == -190  # stale: ESPN wins
+    assert vegas_lines(games, None, api.assign(fresh=False)).iloc[0]["line_source"].startswith("The Odds API")

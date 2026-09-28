@@ -11,7 +11,7 @@ probabilities to Vegas implied odds. See README.md for the feature list and mode
 
 ```
 app.py              Streamlit entrypoint; registers pages with st.navigation
-views/              one module per page (this_week, model_vs_vegas, power_ratings, injuries, backtest, about)
+views/              one module per page (this_week, model_vs_vegas, ..., odds_hub = refresh all sportsbook odds + credit budget)
 nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
@@ -21,6 +21,8 @@ nfl_elo/
     cache.py        on-disk parquet/json TTL cache in data/cache/ (stale copy served if a fetch fails)
     nflverse.py     schedules, QB game EPA, snap counts, injury reports; FRANCHISE + STADIUMS maps
     espn.py         ESPN scoreboard/odds/injuries with defensive parsers (two odds formats)
+    oddsapi.py      The Odds API game lines (h2h/spreads/totals, 3 credits per call), median consensus, data/game_odds.json;
+                    vegas_lines priority: fresh Odds API (<24h) > ESPN > stale Odds API > nflverse
   model/
     elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
     adjustments.py  HFA, travel, rest; home-perspective Elo deltas
@@ -47,12 +49,13 @@ nfl_elo/
     data.py         play-by-play -> per player-game usage + team-game totals (cached per season)
     model.py        team layer (log-link Poisson), player layer (non-negative identity-link Poisson), calibration
     service.py      weekly predictions: roster/injury handling, redistribution, D/ST, explain_row
-    odds.py         The Odds API client, manual odds, de-vig (two-way exact / yes-only margin), consensus
+    odds.py         The Odds API key (DEFAULT_API_KEY, ODDS_API_KEY overrides), shared fetch_props/fetch_report/
+                    credit tracking for every per-event prop fetch, manual odds, de-vig, consensus
     sgp.py          same-game parlay pricing: game simulation + pair corrections + game-leg lifts
     backtest.py     out-of-sample evaluation + factor-importance study; CLI: python -m nfl_elo.td.backtest
     ui.py           Streamlit helpers for the TD pages (cached fit, settings, odds panel)
 tests/              pytest (pure functions and fixtures; no network)
-data/               cache/, overrides.json, snapshots.json, td_*.json, odds_api_key.txt (all gitignored)
+data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds.json, *_odds.json (all gitignored)
 ```
 
 ## Development setup

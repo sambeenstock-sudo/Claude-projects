@@ -3,7 +3,7 @@
 Sources
 -------
 * The Odds API (https://the-odds-api.com): market ``player_anytime_td`` across US books.
-  Needs a free API key. Each game costs 1 credit per fetch (free tier: 500 credits/month),
+  Uses the key in DEFAULT_API_KEY (or ODDS_API_KEY). Each game costs 1 credit per fetch (free tier: 500 credits/month),
   so odds are only fetched when you press the button, and are stored on disk.
 * Manual entry: type the prices you see in your sportsbook app (also how D/ST odds get in).
 
@@ -32,7 +32,6 @@ from ..odds import american_to_prob
 from ..snapshots import ET, kickoff_times
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-KEY_PATH = DATA_DIR / "odds_api_key.txt"
 ODDS_STORE = DATA_DIR / "td_odds.json"
 MANUAL_PATH = DATA_DIR / "td_manual_odds.json"
 API = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4/sports/americanfootball_nfl")  # override for tests
@@ -44,19 +43,12 @@ MARKET_LABELS = {"anytime": "Anytime TD", "first": "First TD", "2plus": "2+ TDs"
 
 
 # ---------------------------------------------------------------------------- API key
-def get_api_key() -> str | None:
-    k = os.environ.get("ODDS_API_KEY")
-    if k:
-        return k.strip()
-    try:
-        return KEY_PATH.read_text().strip() or None
-    except FileNotFoundError:
-        return None
+# The owner's The Odds API key (private repo). Set ODDS_API_KEY to use a different one.
+DEFAULT_API_KEY = "3d2a8adc9e59117aa6b1ca5a98136ef1"
 
 
-def save_api_key(key: str) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    KEY_PATH.write_text(key.strip())
+def get_api_key() -> str:
+    return (os.environ.get("ODDS_API_KEY") or DEFAULT_API_KEY).strip()
 
 
 # ---------------------------------------------------------------------------- parsing
@@ -98,6 +90,26 @@ HINTS = {401: "The key was rejected or this month's credits are used up. Check y
          422: "The request was rejected (unknown market or event)."}
 
 
+USAGE = DATA_DIR / "odds_api_usage.json"
+
+
+def note_usage(headers) -> None:
+    """Remember the latest credits-remaining figure The Odds API reported (shown on the odds page)."""
+    rem = headers.get("x-requests-remaining")
+    if rem is None:
+        return
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    USAGE.write_text(json.dumps({"remaining": rem, "used": headers.get("x-requests-used"),
+                                 "at": datetime.now(ET).isoformat(timespec="minutes")}))
+
+
+def last_usage() -> dict:
+    try:
+        return json.loads(USAGE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
 def api_error(resp) -> str:
     try:
         msg = resp.json().get("message")
@@ -124,7 +136,8 @@ def fetch_props(api_key: str, games: pd.DataFrame, market_keys: list[str], parse
     now = now or datetime.now(ET)
     started = dict(zip(games["game_id"], (kickoff_times(games) <= now).fillna(True)))
     events, remaining = list_events(api_key)
-    out, info = [], {"fetched": 0, "with_props": 0, "skipped_started": 0, "not_listed": 0, "errors": []}
+    out, info = [], {"fetched": 0, "with_props": 0, "skipped_started": 0, "not_listed": 0, "errors": [],
+                     "credits_used": 0}
     for g in games.itertuples():
         if started.get(g.game_id, True):
             info["skipped_started"] += 1
@@ -142,6 +155,11 @@ def fetch_props(api_key: str, games: pd.DataFrame, market_keys: list[str], parse
             info["errors"].append(f"{g.away_team} @ {g.home_team}: {err}")
             continue
         remaining = resp.headers.get("x-requests-remaining", remaining)
+        note_usage(resp.headers)
+        try:  # what this call actually cost (The Odds API bills unique markets returned × regions)
+            info["credits_used"] += int(float(resp.headers.get("x-requests-last", 0)))
+        except (TypeError, ValueError):
+            pass
         rows = parse(resp.json())
         info["fetched"] += 1
         info["with_props"] += bool(rows)
@@ -162,7 +180,8 @@ def fetch_report(res: dict, what: str = "props") -> tuple[str, str]:
         parts.append("Errors: " + "; ".join(res["errors"][:3]))
     if res["fetched"] and not res["with_props"]:
         parts.append(f"Books usually post {what} a few days before kickoff (often by Wednesday or Thursday).")
-    parts.append(f"Credits left: {res['credits_remaining']}.")
+    used = res.get("credits_used")
+    parts.append((f"Used {used} credit(s); " if used is not None else "") + f"credits left: {res['credits_remaining']}.")
     level = "success" if res["with_props"] else "warning"
     return level, " ".join(parts)
 

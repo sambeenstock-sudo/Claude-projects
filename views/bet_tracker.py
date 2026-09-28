@@ -107,7 +107,7 @@ def build_leg() -> dict | None:
             line = c2.number_input("Line", value=float(vegas_line) if pd.notna(vegas_line) else 0.0, step=0.5,
                                    key=f"bt_line_{team}")
             model_p = bk.spread_model_prob(w["model_margin"], line, home)
-            so = g.get("home_spread_odds") if home else g.get("away_spread_odds")
+            so = w.get("home_spread_odds") if home else w.get("away_spread_odds")
             vegas = so if pd.notna(so) else -110.0
             leg.update(selection=team, team=team, line=float(line), label=f"{team} {line:+g}")
     elif market in ("Total", "Team total"):

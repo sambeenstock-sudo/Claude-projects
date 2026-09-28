@@ -9,7 +9,7 @@ import streamlit as st
 
 from . import snapshots
 from .config import ModelConfig
-from .data import espn, nflverse
+from .data import espn, nflverse, oddsapi
 from .model.injuries import apply_overrides, key_players, load_overrides
 from .model.predict import build_model, compare_to_vegas, current_week, predict_games, vegas_lines
 
@@ -210,7 +210,7 @@ def week_table(cfg: ModelConfig, season: int, week: int, use_injuries: bool = Tr
         espn_week = week if seasontype == 2 else {19: 1, 20: 2, 21: 3, 22: 5}.get(week, week - 18)
         espn_df, err = get_espn_lines(season, espn_week, seasontype)
     info["espn_error"] = err
-    lines = vegas_lines(games, espn_df)
+    lines = vegas_lines(games, espn_df, oddsapi.stored_lines(games))
     closing = vegas_lines(games, None)
     preds, lines = snapshots.freeze(games, preds, lines, closing,
                                     snapshots.settings_key(cfg.key(), use_injuries))

@@ -61,11 +61,10 @@ td_ui.odds_notice(games, int(d["line"].notna().sum()),
                   "📥 Sportsbook yardage lines")
 with st.expander("📥 Sportsbook yardage lines: fetch or enter", expanded="yd_fetch_msg" in st.session_state):
     td_ui.show_fetch_report("yd_fetch_msg")
-    td_ui.api_key_input("yd_key")
     key = tdo.get_api_key()
     pending = td_ui.not_started(games)
     stats_sel = st.multiselect("Markets", list(ym.STATS), default=[stat], format_func=lambda k: ym.STATS[k]["label"])
-    if st.button(f"Fetch (~{pending * max(1, len(stats_sel))} credits)", disabled=not key or not stats_sel or pending == 0):
+    if st.button(f"Fetch (~{pending * max(1, len(stats_sel))} credits)", disabled=not stats_sel or pending == 0):
         td_ui.run_fetch(lambda: ys.fetch_week(key, games, tuple(stats_sel)), "yd_fetch_msg", "yardage props")
     if pending == 0:
         st.caption("Every game this week has kicked off; pick next week in the sidebar to fetch lines.")

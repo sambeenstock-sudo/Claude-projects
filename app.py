@@ -16,6 +16,7 @@ pages = {
     ],
     "My bets": [
         st.Page("views/bet_tracker.py", title="Bet tracker", icon="📒"),
+        st.Page("views/odds_hub.py", title="Sportsbook odds", icon="📥"),
     ],
     "Player props": [
         st.Page("views/td_scorers.py", title="TD Scorers", icon="🎯"),
