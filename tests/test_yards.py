@@ -61,3 +61,30 @@ def test_shares_capped_after_redistribution():
                       "out": [True, False]})
     out = ys._redistribute_share(p, "attempts_sh", same_pos_only=True)
     assert out["attempts_sh_adj"].tolist() == pytest.approx([0.0, 1.0])
+
+
+def test_fetch_week_saves_yardage_lines(monkeypatch, tmp_path):
+    from datetime import datetime
+
+    from nfl_elo.snapshots import ET
+    from nfl_elo.td import odds as tdo
+    from nfl_elo.yards import service as ys
+
+    events = [{"id": "e1", "home_team": "Buffalo Bills", "away_team": "Miami Dolphins"}]
+    props = {"bookmakers": [{"title": "FD", "markets": [{"key": "player_rush_yds", "outcomes": [
+        {"name": "Over", "description": "James Cook", "point": 72.5, "price": -115},
+        {"name": "Under", "description": "James Cook", "point": 72.5, "price": -105}]}]}]}
+
+    class R:
+        def __init__(self, payload):
+            self.status_code, self.headers, self._p = 200, {}, payload
+
+        def json(self):
+            return self._p
+
+    monkeypatch.setattr(tdo.requests, "get", lambda url, **k: R(events if url.endswith("/events") else props))
+    monkeypatch.setattr(ys, "ODDS_STORE", tmp_path / "y.json")
+    games = pd.DataFrame({"game_id": ["g"], "home_team": ["BUF"], "away_team": ["MIA"],
+                          "gameday": pd.to_datetime(["2026-10-04"]), "gametime": ["13:00"]})
+    res = ys.fetch_week("k", games, ("rush",), now=datetime(2026, 9, 30, tzinfo=ET))
+    assert res["with_props"] == 1 and len(ys.load_store()["g"]["rows"]) == 2

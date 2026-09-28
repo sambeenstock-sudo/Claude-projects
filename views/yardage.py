@@ -43,6 +43,8 @@ d = ys.attach_lines(d, ys.consensus_lines(games, season, week, stat), fit, stat)
 d = lock_table(d.assign(_s=stat), games, ["game_id", "player_id", "_s"],
                [f"exp_{stat}", f"med_{stat}", f"p10_{stat}", f"p90_{stat}", "line", "p_over", "book_p_over", "lean",
                 "lean_p", "edge", "ev_per_100", "lean_price", "best_over", "best_under"], ys.DATA_DIR / "yardage_snapshots.json")
+num = ["line", "p_over", "book_p_over", "lean_p", "edge", "ev_per_100", "lean_price", "best_over", "best_under"]
+d[num] = d[num].apply(pd.to_numeric, errors="coerce")  # snapshot round-trips can leave object dtype
 d = d.sort_values(f"exp_{stat}", ascending=False)
 
 c = st.columns(4)
@@ -54,18 +56,19 @@ wx = sum(1 for g in fc.values() if g.get("wind") is not None)
 c[3].metric("Weather forecasts", wx, help="Outdoor games with an Open-Meteo kickoff forecast; wind, rain and snow "
                                            "lower passing/receiving")
 
-with st.expander("📥 Sportsbook yardage lines: fetch or enter"):
+td_ui.odds_notice(games, int(d["line"].notna().sum()),
+                  {gid: v.get("fetched_at") for gid, v in ys.load_store().items() if gid in set(games["game_id"])},
+                  "📥 Sportsbook yardage lines")
+with st.expander("📥 Sportsbook yardage lines: fetch or enter", expanded="yd_fetch_msg" in st.session_state):
+    td_ui.show_fetch_report("yd_fetch_msg")
+    td_ui.api_key_input("yd_key")
     key = tdo.get_api_key()
-    pending = int((~games["completed"]).sum())
+    pending = td_ui.not_started(games)
     stats_sel = st.multiselect("Markets", list(ym.STATS), default=[stat], format_func=lambda k: ym.STATS[k]["label"])
     if st.button(f"Fetch (~{pending * max(1, len(stats_sel))} credits)", disabled=not key or not stats_sel or pending == 0):
-        try:
-            res = ys.fetch_week(key, games, tuple(stats_sel))
-            st.success(f"Fetched {res['fetched']} games. Credits left: {res['credits_remaining']}")
-        except Exception as e:
-            st.error(f"Fetch failed: {e}")
-    if not key:
-        st.caption("Set your The Odds API key under **TD Scorers → 📥 Sportsbook odds** first.")
+        td_ui.run_fetch(lambda: ys.fetch_week(key, games, tuple(stats_sel)), "yd_fetch_msg", "yardage props")
+    if pending == 0:
+        st.caption("Every game this week has kicked off; pick next week in the sidebar to fetch lines.")
     allm = ys.load_manual()
     mine = [m for m in allm if int(m.get("season", 0)) == season and int(m.get("week", 0)) == week]
     rest = [m for m in allm if m not in mine]

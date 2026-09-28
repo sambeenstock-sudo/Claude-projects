@@ -180,8 +180,10 @@ within 5%. Enter your book's SGP price to see EV, and log the bet straight to th
 and 0.572 for "recent TDs per game". It's well calibrated from 5% to 65%.
 
 **Sportsbook odds.** Get a free key at [the-odds-api.com](https://the-odds-api.com) (500 credits/month; one fetch
-costs about 1 credit per game). Paste it into **TD Scorers → 📥 Sportsbook odds**, or set the `ODDS_API_KEY` environment
-variable. Odds are only fetched when you press the button, and games that have kicked off are never re-fetched. You can
+costs about 1 credit per game). Paste it into **TD Scorers → 📥 Sportsbook odds** (or the same box on **Yardage props**), or set the
+`ODDS_API_KEY` environment variable. Odds are only fetched when you press **Fetch**, and only for games that haven't
+kicked off, so pick the upcoming week. After a fetch, the page says how many games had props posted (books usually
+post them a few days before kickoff) and shows any error from The Odds API, such as a rejected key or used-up credits. You can
 also type prices in by hand, which is the only way to enter D/ST odds.
 
 The first time you open a TD page, it downloads play-by-play for 2016 onward (about a minute) and caches it.

@@ -21,6 +21,8 @@ if players.empty:
     st.warning("No predictions for this week yet.")
     st.stop()
 
+tui.odds_notice(info["games"], info.get("odds_players", 0), info.get("fetched", {}),
+                "📥 Sportsbook odds on the TD Scorers page")
 allp = pd.concat([
     players.assign(kind="Player"),
     dst.assign(kind="D/ST", position="D/ST", status=None),

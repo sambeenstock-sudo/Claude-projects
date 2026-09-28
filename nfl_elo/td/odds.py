@@ -35,7 +35,7 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 KEY_PATH = DATA_DIR / "odds_api_key.txt"
 ODDS_STORE = DATA_DIR / "td_odds.json"
 MANUAL_PATH = DATA_DIR / "td_manual_odds.json"
-API = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl"
+API = os.environ.get("ODDS_API_BASE", "https://api.the-odds-api.com/v4/sports/americanfootball_nfl")  # override for tests
 MARKET = "player_anytime_td"
 # our market name -> The Odds API market key
 API_MARKETS = {"anytime": "player_anytime_td", "first": "player_1st_td", "2plus": "player_tds_over"}
@@ -88,42 +88,97 @@ def _abbr(full_name: str) -> str | None:
     return TEAM_NAMES.get(full_name)
 
 
-def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None,
-               markets: tuple = ("anytime",)) -> dict:
-    """Fetch props for this week's games that haven't kicked off. Returns info dict.
+class OddsAPIError(RuntimeError):
+    """The Odds API refused the request (bad key, credits used up, ...)."""
 
-    Started games are skipped so their stored (pre-game) prices are never overwritten.
+
+HINTS = {401: "The key was rejected or this month's credits are used up. Check your key and usage at "
+              "the-odds-api.com.",
+         429: "Too many requests or out of credits. Wait a minute, or check your usage at the-odds-api.com.",
+         422: "The request was rejected (unknown market or event)."}
+
+
+def api_error(resp) -> str:
+    try:
+        msg = resp.json().get("message")
+    except Exception:
+        msg = None
+    return f"HTTP {resp.status_code}: {msg or resp.text[:200]}" + (f" {HINTS[resp.status_code]}"
+                                                                    if resp.status_code in HINTS else "")
+
+
+def list_events(api_key: str) -> tuple[dict, str | None]:
+    """Upcoming NFL events keyed by (home abbr, away abbr). This call costs no credits."""
+    r = requests.get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
+    if r.status_code != 200:
+        raise OddsAPIError(api_error(r))
+    return ({(_abbr(e.get("home_team")), _abbr(e.get("away_team"))): e for e in r.json()},
+            r.headers.get("x-requests-remaining"))
+
+
+def fetch_props(api_key: str, games: pd.DataFrame, market_keys: list[str], parse, now: datetime | None = None):
+    """Fetch the given prop markets for each game that hasn't kicked off.
+
+    Returns ([(game_id, rows), ...], info). Games already started are skipped so their stored (pre-game) prices are never overwritten.
     """
     now = now or datetime.now(ET)
     started = dict(zip(games["game_id"], (kickoff_times(games) <= now).fillna(True)))
-    r = requests.get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
-    r.raise_for_status()
-    events = r.json()
-    ev_by_teams = {(_abbr(e.get("home_team")), _abbr(e.get("away_team"))): e for e in events}
-
-    store = load_store()
-    fetched, skipped, remaining = 0, 0, r.headers.get("x-requests-remaining")
+    events, remaining = list_events(api_key)
+    out, info = [], {"fetched": 0, "with_props": 0, "skipped_started": 0, "not_listed": 0, "errors": []}
     for g in games.itertuples():
         if started.get(g.game_id, True):
-            skipped += 1
+            info["skipped_started"] += 1
             continue
-        ev = ev_by_teams.get((g.home_team, g.away_team))
+        ev = events.get((g.home_team, g.away_team))
         if not ev:
+            info["not_listed"] += 1
             continue
         resp = requests.get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
-            "apiKey": api_key, "regions": "us", "markets": ",".join(API_MARKETS[m] for m in markets),
-            "oddsFormat": "american"})
+            "apiKey": api_key, "regions": "us", "markets": ",".join(market_keys), "oddsFormat": "american"})
         if resp.status_code != 200:
+            err = api_error(resp)
+            if resp.status_code in (401, 429):  # every other game would fail the same way
+                raise OddsAPIError(err)
+            info["errors"].append(f"{g.away_team} @ {g.home_team}: {err}")
             continue
         remaining = resp.headers.get("x-requests-remaining", remaining)
-        new_rows = parse_event_props(resp.json())
+        rows = parse(resp.json())
+        info["fetched"] += 1
+        info["with_props"] += bool(rows)
+        out.append((g.game_id, rows))
+    info["credits_remaining"] = remaining
+    info["fetched_at"] = now.isoformat(timespec="minutes")
+    return out, info
+
+
+def fetch_report(res: dict, what: str = "props") -> tuple[str, str]:
+    """(level, message) summarizing a fetch for the UI."""
+    parts = [f"Fetched {res['fetched']} game(s); {res['with_props']} had {what} posted."]
+    if res["skipped_started"]:
+        parts.append(f"{res['skipped_started']} already kicked off (prices are only pulled before kickoff).")
+    if res["not_listed"]:
+        parts.append(f"{res['not_listed']} not listed by The Odds API yet.")
+    if res["errors"]:
+        parts.append("Errors: " + "; ".join(res["errors"][:3]))
+    if res["fetched"] and not res["with_props"]:
+        parts.append(f"Books usually post {what} a few days before kickoff (often by Wednesday or Thursday).")
+    parts.append(f"Credits left: {res['credits_remaining']}.")
+    level = "success" if res["with_props"] else "warning"
+    return level, " ".join(parts)
+
+
+def fetch_week(api_key: str, games: pd.DataFrame, now: datetime | None = None,
+               markets: tuple = ("anytime",)) -> dict:
+    """Fetch TD props for this week's games that haven't kicked off. Returns an info dict."""
+    got, info = fetch_props(api_key, games, [API_MARKETS[m] for m in markets], parse_event_props, now)
+    store = load_store()
+    for gid, new_rows in got:
         fetched_markets = {r["market"] for r in new_rows} | set(markets)
-        kept = [r for r in store.get(g.game_id, {}).get("rows", [])
+        kept = [r for r in store.get(gid, {}).get("rows", [])
                 if r.get("market", "anytime") not in fetched_markets]  # keep other markets' earlier prices
-        store[g.game_id] = {"fetched_at": now.isoformat(timespec="minutes"), "rows": kept + new_rows}
-        fetched += 1
+        store[gid] = {"fetched_at": info["fetched_at"], "rows": kept + new_rows}
     save_store(store)
-    return {"fetched": fetched, "skipped_started": skipped, "credits_remaining": remaining}
+    return info
 
 
 def load_store() -> dict:

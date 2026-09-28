@@ -33,6 +33,7 @@ src = info["lines"]["source"].value_counts().to_dict()
 st.caption(f"Injuries: {info['injury_source']}. Team scoring environment from: " + ", ".join(f"{k} ({v} games)" for k, v in src.items())
            + ". 🔒 = game has kicked off; numbers are frozen at their last pre-kickoff values.")
 
+tui.odds_notice(info["games"], info.get("odds_players", 0), info.get("fetched", {}), "📥 Sportsbook odds")
 tui.odds_panel(season, week, players, dst)
 
 # ---------------------------------------------------------------- filters

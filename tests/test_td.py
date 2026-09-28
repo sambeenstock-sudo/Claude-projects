@@ -173,3 +173,53 @@ def test_parse_multiple_markets():
     ]}]}
     rows = tdo.parse_event_props(ev)
     assert {(r["market"], r["price"]) for r in rows} == {("first", 450.0), ("2plus", 380.0)}
+
+
+class _Resp:
+    def __init__(self, status, payload, remaining="480"):
+        self.status_code, self._payload, self.headers = status, payload, {"x-requests-remaining": remaining}
+        self.text = str(payload)
+
+    def json(self):
+        return self._payload
+
+
+def _fake_games():
+    return pd.DataFrame({"game_id": ["g_done", "g_up", "g_missing"], "home_team": ["KC", "BUF", "DAL"],
+                         "away_team": ["BAL", "MIA", "NYG"],
+                         "gameday": pd.to_datetime(["2026-09-27", "2026-10-04", "2026-10-04"]),
+                         "gametime": ["13:00", "13:00", "16:25"]})
+
+
+def test_fetch_week_reports_started_unlisted_and_saves(monkeypatch, tmp_path):
+    events = [{"id": "e1", "home_team": "Buffalo Bills", "away_team": "Miami Dolphins"},
+              {"id": "e0", "home_team": "Kansas City Chiefs", "away_team": "Baltimore Ravens"}]
+    props = {"bookmakers": [{"title": "DK", "markets": [{"key": "player_anytime_td", "outcomes": [
+        {"name": "Yes", "description": "James Cook", "price": -120}]}]}]}
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(url)
+        return _Resp(200, events if url.endswith("/events") else props)
+
+    monkeypatch.setattr(tdo.requests, "get", fake_get)
+    monkeypatch.setattr(tdo, "ODDS_STORE", tmp_path / "td_odds.json")
+    res = tdo.fetch_week("k", _fake_games(), now=datetime(2026, 9, 30, 12, tzinfo=ET))
+    assert (res["fetched"], res["with_props"], res["skipped_started"], res["not_listed"]) == (1, 1, 1, 1)
+    assert sum("/odds" in c for c in calls) == 1  # the started game costs no credits
+    assert tdo.load_store()["g_up"]["rows"][0]["player"] == "James Cook"
+    level, msg = tdo.fetch_report(res, "TD props")
+    assert level == "success" and "already kicked off" in msg and "not listed" in msg
+
+
+def test_fetch_week_raises_on_rejected_key(monkeypatch, tmp_path):
+    monkeypatch.setattr(tdo.requests, "get", lambda *a, **k: _Resp(401, {"message": "API key is not valid"}))
+    monkeypatch.setattr(tdo, "ODDS_STORE", tmp_path / "td_odds.json")
+    with pytest.raises(tdo.OddsAPIError, match="not valid"):
+        tdo.fetch_week("bad", _fake_games(), now=datetime(2026, 9, 30, 12, tzinfo=ET))
+
+
+def test_fetch_report_warns_when_no_props_posted():
+    level, msg = tdo.fetch_report({"fetched": 2, "with_props": 0, "skipped_started": 0, "not_listed": 0,
+                                   "errors": [], "credits_remaining": "400"}, "TD props")
+    assert level == "warning" and "few days before kickoff" in msg

@@ -11,7 +11,7 @@ import streamlit as st
 
 from .. import ui as gui
 from ..odds import expected_value, kelly_fraction
-from ..snapshots import lock_table
+from ..snapshots import kickoff_times, lock_table
 from . import backtest as tdb
 from . import data as tdd
 from . import model as tdm
@@ -138,7 +138,7 @@ def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.
             rosters = None
     lines = game_lines_for_week(elo_cfg, season, week)
     players, dst = service.week_predictions(fit2, frames, sched, season, week, injuries, rosters, lines)
-    info = {"injury_source": inj_src, "lines": lines}
+    info = {"injury_source": inj_src, "lines": lines, "games": games}
     if players.empty:
         return players, dst, info
 
@@ -156,6 +156,10 @@ def td_week(season: int, week: int, elo_cfg, s: dict) -> tuple[pd.DataFrame, pd.
     players = lock_table(players.assign(_s=skey), games, ["game_id", "player_id", "_s"], vals, TD_SNAPSHOTS)
     dst = lock_table(dst.assign(_s=skey), games, ["game_id", "player", "_s"],
                      ["p_td", "p_first_td", "lam_dst", "fair_odds", "fair_odds_first"] + mvals, TD_SNAPSHOTS)
+    # snapshot round-trips can leave numeric odds columns as object dtype (shown as "None" in tables)
+    num = [c for c in mvals if not c.startswith("best_book")]
+    players[num] = players[num].apply(pd.to_numeric, errors="coerce")
+    dst[num] = dst[num].apply(pd.to_numeric, errors="coerce")
     info["odds_players"] = int(players["best_odds"].notna().sum())
     info["fetched"] = {gid: v.get("fetched_at") for gid, v in tdo.load_store().items() if gid in set(games["game_id"])}
     return players, dst, info
@@ -168,34 +172,82 @@ def american(x) -> str:
     return f"{x:+.0f}"
 
 
+def not_started(games: pd.DataFrame) -> int:
+    """Games in ``games`` that haven't kicked off (the only ones odds can be fetched for)."""
+    return int((kickoff_times(games) > pd.Timestamp.now(tz=tdo.ET)).sum())
+
+
+def run_fetch(fetch, state_key: str, what: str) -> None:
+    """Run a fetch, remember its report across the rerun, then rerun so the tables pick up the new prices."""
+    try:
+        st.session_state[state_key] = tdo.fetch_report(fetch(), what)
+    except tdo.OddsAPIError as e:
+        st.session_state[state_key] = ("error", f"The Odds API refused the request. {e}")
+    except Exception as e:
+        st.session_state[state_key] = ("error", f"Fetch failed: {e}")
+    st.rerun()
+
+
+def show_fetch_report(state_key: str) -> None:
+    if state_key in st.session_state:
+        level, msg = st.session_state[state_key]
+        getattr(st, level)(msg)
+
+
+def odds_notice(games: pd.DataFrame, n_with_odds: int, fetched: dict, panel: str) -> None:
+    """Explain, at the top of a props page, why no book odds are showing and what to do about it."""
+    if n_with_odds:
+        return
+    upcoming = not_started(games)
+    if not tdo.get_api_key():
+        st.info(f"**No sportsbook odds loaded.** Book prices come from The Odds API, which needs a free key: "
+                f"get one at [the-odds-api.com](https://the-odds-api.com), open **{panel}** below, paste it, press "
+                f"**Save key**, then **Fetch**. You can also type prices in by hand there.")
+    elif upcoming == 0:
+        st.info("**No sportsbook odds for this week.** Every game has kicked off, and prices are only fetched "
+                "before kickoff. Pick next week in the sidebar to get odds for upcoming games.")
+    elif not fetched:
+        st.info(f"**No sportsbook odds fetched for this week yet.** Open **{panel}** below and press **Fetch** "
+                f"({upcoming} game(s) haven't kicked off).")
+    else:
+        last = max(v for v in fetched.values() if v)
+        st.info(f"**Odds were fetched ({last}) but no players matched.** Books may not have posted these props "
+                f"yet (they usually appear a few days before kickoff), so try fetching again later.")
+
+
+def api_key_input(widget_key: str) -> None:
+    """Paste-and-save box for The Odds API key (shared by every props page)."""
+    key = tdo.get_api_key()
+    new = st.text_input("The Odds API key", value="", type="password",
+                        placeholder="saved ✓ (paste a new one to replace it)" if key else "paste your key",
+                        key=widget_key)
+    if new and st.button("Save key", key=widget_key + "_save"):
+        tdo.save_api_key(new)
+        st.success("Key saved to data/odds_api_key.txt")
+        st.rerun()
+
+
 def odds_panel(season: int, week: int, players: pd.DataFrame, dst: pd.DataFrame) -> None:
     """API key, fetch button and manual odds editor."""
     sched = gui.get_schedule()
     games = sched[(sched["season"] == season) & (sched["week"] == week)]
-    with st.expander("📥 Sportsbook odds: fetch or enter", expanded=False):
+    with st.expander("📥 Sportsbook odds: fetch or enter", expanded="td_fetch_msg" in st.session_state):
+        show_fetch_report("td_fetch_msg")
         c1, c2 = st.columns([2, 1])
         key = tdo.get_api_key()
         with c1:
             st.markdown("**The Odds API** (free key at [the-odds-api.com](https://the-odds-api.com), 500 credits/month). "
                         "Pulls anytime-TD prices from DraftKings, FanDuel, BetMGM, Caesars and other US books.")
-            new = st.text_input("API key", value="", type="password",
-                                placeholder="saved ✓" if key else "paste your key", key="td_key")
-            if new and st.button("Save key"):
-                tdo.save_api_key(new)
-                st.success("Key saved to data/odds_api_key.txt")
-                st.rerun()
+            api_key_input("td_key")
         with c2:
-            pending = int((~games["completed"]).sum())
-            st.metric("Games not started", pending, help="Each game costs 1 credit per fetch.")
+            pending = not_started(games)
+            st.metric("Games not started", pending, help="Each game costs 1 credit per fetch. Games that have "
+                                                         "kicked off are skipped.")
             mk = st.multiselect("Markets", list(tdo.MARKET_LABELS), default=["anytime"],
                                 format_func=tdo.MARKET_LABELS.get, key="td_fetch_mk")
             if st.button(f"Fetch odds (~{pending * max(1, len(mk))} credits)", disabled=not key or pending == 0 or not mk,
                          type="primary"):
-                try:
-                    res = tdo.fetch_week(key, games, markets=tuple(mk))
-                    st.success(f"Fetched {res['fetched']} games. Credits left: {res['credits_remaining']}")
-                except Exception as e:
-                    st.error(f"Fetch failed: {e}")
+                run_fetch(lambda: tdo.fetch_week(key, games, markets=tuple(mk)), "td_fetch_msg", "TD props")
         st.divider()
         st.markdown("**Manual odds**: type the prices from your sportsbook (American odds). "
                     "'No' odds are optional; when present the vig is removed exactly.")

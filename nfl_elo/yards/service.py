@@ -7,13 +7,10 @@ from datetime import datetime
 
 import numpy as np
 import pandas as pd
-import requests
 
-from ..data.espn import TEAM_NAMES
 from ..model.injuries import norm_name
 from ..odds import devig, expected_value
-from ..snapshots import ET, kickoff_times
-from ..td.odds import API, DATA_DIR
+from ..td.odds import DATA_DIR, fetch_props
 from ..td.service import _roster_filter, apply_game_lines
 from . import model as ym
 
@@ -139,29 +136,14 @@ def load_store() -> dict:
 
 
 def fetch_week(api_key: str, games: pd.DataFrame, stats=("rush", "rec", "pass"), now: datetime | None = None) -> dict:
-    now = now or datetime.now(ET)
-    started = dict(zip(games["game_id"], (kickoff_times(games) <= now).fillna(True)))
-    r = requests.get(f"{API}/events", params={"apiKey": api_key}, timeout=15)
-    r.raise_for_status()
-    evs = {(TEAM_NAMES.get(e.get("home_team")), TEAM_NAMES.get(e.get("away_team"))): e for e in r.json()}
-    store, n, remaining = load_store(), 0, r.headers.get("x-requests-remaining")
-    for g in games.itertuples():
-        ev = evs.get((g.home_team, g.away_team))
-        if started.get(g.game_id, True) or not ev:
-            continue
-        resp = requests.get(f"{API}/events/{ev['id']}/odds", timeout=20, params={
-            "apiKey": api_key, "regions": "us", "markets": ",".join(API_MARKETS[s] for s in stats),
-            "oddsFormat": "american"})
-        if resp.status_code != 200:
-            continue
-        remaining = resp.headers.get("x-requests-remaining", remaining)
-        new = parse_yard_props(resp.json())
-        kept = [x for x in store.get(g.game_id, {}).get("rows", []) if x["stat"] not in set(stats)]
-        store[g.game_id] = {"fetched_at": now.isoformat(timespec="minutes"), "rows": kept + new}
-        n += 1
+    got, info = fetch_props(api_key, games, [API_MARKETS[s] for s in stats], parse_yard_props, now)
+    store = load_store()
+    for gid, new in got:
+        kept = [x for x in store.get(gid, {}).get("rows", []) if x["stat"] not in set(stats)]
+        store[gid] = {"fetched_at": info["fetched_at"], "rows": kept + new}
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     ODDS_STORE.write_text(json.dumps(store))
-    return {"fetched": n, "credits_remaining": remaining}
+    return info
 
 
 def load_manual() -> list[dict]:
