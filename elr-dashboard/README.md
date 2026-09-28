@@ -15,7 +15,7 @@ Active / Inactive, PY columns, click a program to break it down by Segment.
 | `Programs` | Active / Inactive grouping (the top row level in the matrix) |
 | `Program` | program name |
 | `Segment` | segment (the drill-down level) |
-| `PY` | column field: `PY1`–`PY6`, `Prospective Rate Change`, `CAT Loss+ALAE Ratio` |
+| `PY` | column field. Matched loosely: `PY1` / `PY 1` / `1` → PY columns (PY7+ added automatically), anything containing "CAT" → CAT column, anything containing "rate" → rate change |
 | `ELRDisplayPY` | the existing value measure (decimal, e.g. 0.45) |
 | `ELRDisplayPY Program` | program-level version of the measure (below) |
 | `Current PY Flag` | *optional* – 1 = current PY. If omitted, the latest PY with a value per Program × Segment is used |

@@ -10,9 +10,17 @@
   "height": {"step": 30},
 
   "transform": [
+    // Column order from the PY field, tolerant of how the values are written:
+    // "PY1" / "PY 1" / 1 -> 1 ... ; anything containing "CAT" -> 101; containing "rate" -> 100
+    {"calculate": "trim(toString(datum.PY))", "as": "PYText"},
+    {
+      "calculate": "test(/^(PY|Program Year)?\\s*\\d+$/i, datum.PYText) ? toNumber(replace(datum.PYText, /\\D/g, '')) : test(/cat/i, datum.PYText) ? 101 : test(/rate/i, datum.PYText) ? 100 : 99",
+      "as": "ColOrder"
+    },
+
     // Current PY: uses the 'Current PY Flag' field if you add one; otherwise the latest
     // PY that has a value for each Program x Segment
-    {"calculate": "test(/^PY\\d+$/, datum.PY) && isValid(datum.ELRDisplayPY) ? toNumber(substring(datum.PY, 2)) : null", "as": "PYNum"},
+    {"calculate": "datum.ColOrder < 99 && isValid(datum.ELRDisplayPY) ? datum.ColOrder : null", "as": "PYNum"},
     {"joinaggregate": [{"op": "max", "field": "PYNum", "as": "LatestPY"}], "groupby": ["Program", "Segment"]},
     {
       "calculate": "isValid(datum['Current PY Flag']) ? (datum['Current PY Flag'] == 1 ? 1 : 0) : (isValid(datum.PYNum) && datum.PYNum === datum.LatestPY ? 1 : 0)",
@@ -26,7 +34,7 @@
     {"calculate": "datum.Kind === 'ELRDisplayPY' ? 'Segment' : datum.Kind === 'ELRDisplayPY Program' ? 'Program' : 'Section'", "as": "Level"},
     {"calculate": "datum.Level === 'Section' ? '' : datum.Program", "as": "RowProgram"},
     {"calculate": "datum.Level === 'Segment' ? datum.Segment : ''", "as": "RowSegment"},
-    {"calculate": "datum.Level === 'Section' ? '' : datum.PY", "as": "Type"},
+    {"calculate": "datum.Level === 'Section' ? null : datum.ColOrder", "as": "Type"},
     {
       "aggregate": [
         {"op": "max", "field": "Value", "as": "Value"},
@@ -36,7 +44,7 @@
     },
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
     {"calculate": "datum.CurrentFlag == 1", "as": "IsCurrent"},
-    {"calculate": "datum.Type === 'Prospective Rate Change'", "as": "IsRateChange"},
+    {"calculate": "datum.Type === 100", "as": "IsRateChange"},
     {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, '+.1%')", "as": "RateLabel"},
     {"calculate": "upper(datum.Programs) + ' PROGRAMS'", "as": "SectionLabel"},
 
@@ -131,21 +139,17 @@
       "encoding": {
         "x": {
           "field": "Type",
-          "type": "nominal",
-          "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "CAT Loss+ALAE Ratio"],
+          "type": "ordinal",
           "title": null,
           "axis": {
             "orient": "top",
-            "labelExpr": "datum.value === 'Prospective Rate Change' ? ['Prospective', 'rate change'] : datum.value === 'CAT Loss+ALAE Ratio' ? ['CAT Loss+', 'ALAE ratio*'] : ['', datum.value]",
+            "labelExpr": "datum.value == 100 ? ['Prospective', 'rate change'] : datum.value == 101 ? ['CAT Loss+', 'ALAE ratio*'] : datum.value == 99 ? ['', 'Other'] : ['', 'PY' + datum.value]",
             "labelFontWeight": 600, "labelColor": "#52514e", "labelFontSize": 11,
             "labelPadding": 23, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 13,
-            "domain": false, "ticks": false, "grid": false
+            "labelOverlap": false, "domain": false, "ticks": false, "grid": false
           },
-          // Fixed column list so every column shows even when it has no values yet
-          "scale": {
-            "domain": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "CAT Loss+ALAE Ratio"],
-            "paddingInner": 0, "paddingOuter": 0
-          }
+          // PY1-PY6, rate change and CAT always show; extra PYs (PY7...) are added automatically
+          "scale": {"domain": {"unionWith": [1, 2, 3, 4, 5, 6, 100, 101]}, "paddingInner": 0, "paddingOuter": 0}
         },
         "color": {
           "field": "Shade",
@@ -163,7 +167,7 @@
       "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
       "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
-        "x": {"field": "Type", "type": "nominal", "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "CAT Loss+ALAE Ratio"]},
+        "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "Value", "type": "quantitative", "format": ".1%"},
         "color": {
           "condition": [
@@ -180,7 +184,7 @@
       "transform": [{"filter": "datum.Level !== 'Section' && datum.IsRateChange && isValid(datum.Value)"}],
       "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
-        "x": {"field": "Type", "type": "nominal", "sort": ["PY1", "PY2", "PY3", "PY4", "PY5", "PY6", "Prospective Rate Change", "CAT Loss+ALAE Ratio"]},
+        "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "RateLabel"},
         "color": {
           "condition": [
