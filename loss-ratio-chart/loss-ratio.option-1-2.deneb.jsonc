@@ -1,0 +1,198 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": {"text": "Actual vs Expected CY/AY Loss Ratios"},
+  "data": {"name": "dataset"},
+  "transform": [
+    {
+      "calculate": "format((datum['Incurred Loss Ratio'] - datum['Calendar Year ELR']) * 100, '+.1f') + ' pts'",
+      "as": "vs Expected"
+    }
+  ],
+
+  // Shared x and tooltip - inherited by every layer below
+  "encoding": {
+    "x": {
+      "field": "Calendar Year",
+      "type": "ordinal",
+      "title": "Calendar / accident year",
+      "axis": {"labelAngle": 0, "labelPadding": 8, "titlePadding": 10}
+    },
+    "tooltip": [
+      {"field": "Calendar Year", "type": "ordinal", "title": "Year"},
+      {"field": "Incurred Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Incurred LR"},
+      {"field": "Calendar Year ELR", "type": "quantitative", "format": ".1%", "title": "Expected LR"},
+      {"field": "vs Expected", "type": "nominal", "title": "Incurred vs expected"},
+      {"field": "Incurred Large Loss Ratio", "type": "quantitative", "format": ".1%", "title": "Large loss LR"},
+      {"field": "Sum of Earned Premium", "type": "quantitative", "format": "$,.0f", "title": "Earned premium"}
+    ]
+  },
+
+  "layer": [
+    {
+      // Hover band - soft column highlight behind the hovered year
+      "mark": {"type": "bar", "y": 0, "y2": "height", "color": "#3d3d3a", "cornerRadius": 6},
+      "encoding": {
+        "opacity": {"condition": {"param": "hover", "empty": false, "value": 0.06}, "value": 0}
+      }
+    },
+    {
+      // Loss ratios - left axis
+      "encoding": {
+        "y": {
+          "type": "quantitative",
+          "scale": {"nice": 4},
+          "axis": {"format": ".0%", "title": "Loss ratio", "tickCount": 5, "grid": true, "titlePadding": 10}
+        }
+      },
+      "layer": [
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "color": {"datum": "Incurred loss ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Gradient sheen - lightens the top of each incurred bar
+          "mark": {
+            "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4,
+            "color": {
+              "gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
+              "stops": [{"offset": 0, "color": "rgba(255,255,255,0.28)"}, {"offset": 0.65, "color": "rgba(255,255,255,0)"}]
+            }
+          },
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          "mark": {"type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4},
+          "encoding": {
+            "y": {"field": "Incurred Large Loss Ratio"},
+            "color": {"datum": "Large loss portion"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Shortfall - soft orange fill with a dotted edge from the bar top up to the
+          // expected line, drawn only when expected is above actual
+          "transform": [{"filter": "datum['Calendar Year ELR'] > datum['Incurred Loss Ratio']"}],
+          "mark": {
+            "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4,
+            "color": "#eb6834", "stroke": "#eb6834", "strokeWidth": 1, "strokeDash": [3, 3]
+          },
+          "encoding": {
+            "y": {"field": "Calendar Year ELR"},
+            "y2": {"field": "Incurred Loss Ratio"},
+            "fillOpacity": {"condition": {"param": "hover", "empty": true, "value": 0.13}, "value": 0.05},
+            "strokeOpacity": {"condition": {"param": "hover", "empty": true, "value": 0.6}, "value": 0.2}
+          }
+        },
+        {
+          // White edge under the expected line so it stays visible where it crosses the blue
+          "mark": {"type": "tick", "thickness": 5.5, "color": "#ffffff", "size": {"expr": "bandwidth('x')"}},
+          "encoding": {
+            "y": {"field": "Calendar Year ELR"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Expected line - same width as the bar so it reads as the bar's target
+          "mark": {
+            "type": "tick",
+            "thickness": 3,
+            "cornerRadius": 1.5,
+            "size": {"expr": "bandwidth('x')"}
+          },
+          "encoding": {
+            "y": {"field": "Calendar Year ELR"},
+            "color": {"datum": "Expected loss ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        }
+      ]
+    },
+    {
+      // Earned premium line - right axis, drawn on top of the bars
+      "mark": {
+        "type": "line",
+        "interpolate": "monotone",
+        "strokeWidth": 1.75
+      },
+      "encoding": {
+        "y": {
+          "field": "Sum of Earned Premium",
+          "type": "quantitative",
+          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": "Earned premium", "titlePadding": 10}
+        },
+        "color": {
+          "datum": "Earned premium",
+          "type": "nominal",
+          "scale": {
+            "domain": ["Incurred loss ratio", "Large loss portion", "Expected loss ratio", "Earned premium"],
+            "range": ["#2a78d6", "#184f95", "#eb6834", "#a3a29c"]
+          },
+          "legend": {
+            "encode": {
+              "symbols": {
+                "update": {
+                  "shape": {"signal": "indexof(['Expected loss ratio', 'Earned premium'], datum.value) >= 0 ? 'stroke' : 'square'"},
+                  "stroke": {"signal": "scale('color', datum.value)"},
+                  "strokeWidth": {"signal": "indexof(['Expected loss ratio', 'Earned premium'], datum.value) >= 0 ? 3 : 0"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Earned premium points - same scale as the line, fade with hover
+      "mark": {"type": "point", "filled": true, "size": 45, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1},
+      "encoding": {
+        "y": {"field": "Sum of Earned Premium", "type": "quantitative", "axis": null},
+        "color": {"value": "#a3a29c"},
+        "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+      }
+    },
+    {
+      // Hover catcher - invisible full-height, full-width column per year (no gaps
+      // between years); owns the hover selection and shows the tooltip anywhere in it.
+      // band 1.62 = 1 / (1 - bandPaddingInner) - update it if you change the bar padding
+      "params": [{
+        "name": "hover",
+        "select": {"type": "point", "fields": ["Calendar Year"], "on": "mouseover", "clear": "mouseout"}
+      }],
+      "mark": {"type": "bar", "y": 0, "y2": "height", "width": {"band": 1.62}, "fill": "transparent", "cursor": "pointer"}
+    }
+  ],
+  "resolve": {"scale": {"y": "independent"}, "axis": {"y": "independent"}},
+
+  "config": {
+    "font": "Segoe UI, Helvetica Neue, Arial, sans-serif",
+    "background": "transparent",
+    "padding": {"left": 8, "right": 16, "top": 8, "bottom": 8},
+    "view": {"stroke": null},
+    "title": {
+      "anchor": "start", "offset": 16,
+      "fontSize": 18, "fontWeight": 600, "color": "#0b0b0b"
+    },
+    "axis": {
+      "domain": false, "ticks": false,
+      "labelColor": "#52514e", "labelFontSize": 11, "labelPadding": 6,
+      "titleColor": "#52514e", "titleFontWeight": "normal", "titleFontSize": 11,
+      "gridColor": "#e8e7e3", "gridDash": [3, 3]
+    },
+    "axisX": {"grid": false, "domain": true, "domainColor": "#c9c8c2"},
+    "axisY": {"grid": true},
+    "scale": {"bandPaddingInner": 0.38, "bandPaddingOuter": 0.25},
+    "legend": {
+      "orient": "top", "direction": "horizontal", "title": null,
+      "labelColor": "#52514e", "labelFontSize": 11,
+      "symbolSize": 120, "labelLimit": 240, "columnPadding": 20, "offset": 12
+    },
+    "tooltip": {}
+  }
+}
