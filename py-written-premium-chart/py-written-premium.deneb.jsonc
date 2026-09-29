@@ -2,6 +2,15 @@
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
   "title": {"text": "Actual vs Expected Program Year Written Premium"},
   "data": {"name": "dataset"},
+  "params": [
+    // Axis top: data max + 4%, rounded up to a clean 5-step axis
+    {"name": "wNeed", "expr": "max(extent(pluck(data('dataset'), 'Sum of Written Premium For Graph'))[1], extent(pluck(data('dataset'), 'Sum of WP Goal'))[1]) * 1.04"},
+    {"name": "wMag", "expr": "pow(10, floor(log(wNeed / 5) / LN10))"},
+    {"name": "wStep", "expr": "((wNeed / 5 / wMag) <= 1 ? 1 : (wNeed / 5 / wMag) <= 2 ? 2 : (wNeed / 5 / wMag) <= 2.5 ? 2.5 : (wNeed / 5 / wMag) <= 5 ? 5 : 10) * wMag"},
+    {"name": "topW", "expr": "ceil(wNeed / wStep) * wStep"},
+    {"name": "ticksW", "expr": "sequence(0, topW + wStep * 0.5, wStep)"}
+  ],
+
   "transform": [
     {
       "calculate": "isValid(datum['Sum of WP Goal']) && datum['Sum of WP Goal'] !== 0 ? format(datum['Sum of Written Premium For Graph'] - datum['Sum of WP Goal'], '+$,.0f') + ' (' + format(datum['Sum of Written Premium For Graph'] / datum['Sum of WP Goal'] - 1, '+.1%') + ')' : ''",
@@ -38,8 +47,8 @@
       "encoding": {
         "y": {
           "type": "quantitative",
-          "scale": {"nice": 4},
-          "axis": {"format": "$.2~s", "title": "Written premium", "tickCount": 5, "grid": true, "titlePadding": 10}
+          "scale": {"domain": [0, {"expr": "topW"}], "nice": false, "zero": true},
+          "axis": {"format": "$.3~s", "title": "Written premium", "grid": true, "titlePadding": 10, "values": {"expr": "ticksW"}}
         }
       },
       "layer": [
@@ -66,14 +75,20 @@
           }
         },
         {
-          // Premium goal - target line across each bar
-          "mark": {
-            "type": "tick",
-            "thickness": 3,
-            "cornerRadius": 1.5,
-            "size": {"expr": "bandwidth('x') * 1.25"}
-          },
+          // Dotted connector between the bar top and the goal line (both directions)
+          "mark": {"type": "rule", "color": "#eb6834", "strokeWidth": 1.75, "strokeDash": [2, 3], "strokeCap": "round"},
           "encoding": {
+            "y": {"field": "Sum of Written Premium For Graph"},
+            "y2": {"field": "Sum of WP Goal"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Premium goal - rounded ends, exactly the width of the bar
+          "mark": {"type": "rule", "strokeWidth": 2.5, "strokeCap": "round"},
+          "encoding": {
+            "x": {"field": "Program Year", "type": "ordinal", "bandPosition": 0},
+            "x2": {"field": "Program Year", "bandPosition": 1},
             "y": {"field": "Sum of WP Goal"},
             "color": {"datum": "Premium goal"},
             "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
@@ -107,6 +122,31 @@
           }
         }
       ]
+    },
+    {
+      // Gap label - only for the hovered year, sits just above whichever is higher (bar or goal line)
+      "transform": [
+        {"filter": {"param": "hover", "empty": false}},
+        {"calculate": "datum['Sum of Written Premium For Graph'] - datum['Sum of WP Goal']", "as": "Gap"},
+        {"calculate": "max(datum['Sum of Written Premium For Graph'], datum['Sum of WP Goal'])", "as": "LabelY"},
+        {"calculate": "!isValid(datum['Sum of WP Goal']) ? '' : abs(datum.Gap) < 500 ? 'On goal' : (datum.Gap > 0 ? '▲ ' : '▼ ') + format(abs(datum.Gap), '$.2~s') + (datum.Gap > 0 ? ' over' : ' under')", "as": "GapLabel"},
+        {"filter": "datum.GapLabel !== ''"}
+      ],
+      "layer": [
+        {
+          "mark": {"type": "rect", "width": 96, "height": 20, "cornerRadius": 10, "fill": "#ffffff", "stroke": "#dcdbd6", "strokeWidth": 1, "yOffset": -19, "interactive": false}
+        },
+        {
+          "mark": {"type": "text", "baseline": "middle", "fontSize": 10.5, "fontWeight": 600, "yOffset": -19, "interactive": false},
+          "encoding": {
+            "text": {"field": "GapLabel"},
+            "color": {"condition": {"test": "datum.Gap > 0", "value": "#184f95"}, "value": "#c4501f"}
+          }
+        }
+      ],
+      "encoding": {
+        "y": {"field": "LabelY", "type": "quantitative"}
+      }
     },
     {
       // Hover catcher - invisible full-height, full-width column per year (no gaps
