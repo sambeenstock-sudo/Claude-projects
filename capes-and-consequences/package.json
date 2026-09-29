@@ -1,0 +1,13 @@
+{
+  "name": "capes-and-consequences",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A hero career roguelike for the phone: one life from origin to obituary.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "smoke": "node tools/smoke.js",
+    "build": "node tools/build-single.js",
+    "icons": "node tools/make-icons.js",
+    "serve": "npx --yes http-server -c-1 -p 8080 ."
+  }
+}

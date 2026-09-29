@@ -1,54 +1,46 @@
 # CLAUDE.md
 
-This file gives AI assistants (and future contributors) guidance for working in this repository.
-
-## Status: empty repository
-
-This repository currently has no commits, source files, or configuration beyond this file. There is
-no existing codebase structure, build system, or convention set to document yet. This file is a
-starter template — replace each placeholder section below as real content is added, rather than
-leaving it as-is once the project has code.
+Guidance for AI assistants and contributors working in this repository.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
-- **Status:** newly initialized, pre-first-commit.
+A collection of small projects. The first is **Capes & Consequences** (`capes-and-consequences/`), a hero career roguelike built as a static, installable web app (PWA) meant to be played on an iPhone. See `capes-and-consequences/README.md` for the feature list and design.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
 /
-├── src/          # ...
-├── tests/        # ...
-└── ...
+├── CLAUDE.md
+├── .github/workflows/pages.yml   manual GitHub Pages deploy of the game
+└── capes-and-consequences/
+    ├── index.html, sw.js, manifest.webmanifest
+    ├── css/style.css             comic-book design tokens and components
+    ├── js/                       plain browser scripts sharing a global `HC` namespace
+    ├── tests/sim.test.js         node:test simulation tests
+    └── tools/                    smoke test (Playwright), single-file build, icon renderer
 ```
 
 ## Development setup
 
-TODO — document how to get a working environment, e.g.:
-- Language/runtime and version
-- Install command (`npm install`, `pip install -r requirements.txt`, etc.)
-- How to run the project locally
+- Node 22+. The game has no dependencies and no build step; serve the folder and open `index.html`.
+- Playwright (for `smoke` and `icons`) is optional. The tools fall back to a global install.
 
 ## Common commands
 
-TODO — fill in once tooling exists:
-- Build: `TODO`
-- Test: `TODO`
-- Lint / format: `TODO`
+Run from `capes-and-consequences/`:
+
+- Test: `npm test` (simulates hundreds of careers)
+- Browser smoke test: `npm run smoke` (add `-- --shots` to save screenshots to `tools/shots/`)
+- Single-file build: `npm run build` → `dist/capes-and-consequences.html`
+- Serve locally: `npm run serve`
 
 ## Conventions
 
-TODO — capture project-specific conventions as they're established:
-- Code style / formatting rules
-- Naming conventions
-- Directory/module organization patterns
-- Commit message or branching conventions
-
-## Notes for AI assistants
-
-- This repo has no established patterns yet — don't assume a framework, language, or structure;
-  confirm with the user or infer from newly added files.
-- Update this file as the codebase takes shape so it stays an accurate, comprehensive reference.
+- **No build step, no frameworks.** Each `js/*.js` file is an IIFE that attaches to `globalThis.HC`, so the same files load in the browser (in `index.html` order) and in Node tests via `require`.
+- **Keep the engine DOM-free.** `engine.js`, `events.js`, `press.js`, `obituary.js` and `meta.js` must run in Node. Only `art.js`, `share.js`, `ai.js` and `ui.js` touch the browser.
+- **Determinism.** All in-run randomness goes through `HC.makeRng(run)`, which keeps its state in `run.rng`. Never use `Math.random()` in simulation code; seeds and retcons depend on it.
+- **Events are data.** Add content in `js/events.js` using the effect keys documented at its top. Don't hand-write choice tags; `engine.tagsFor` derives them.
+- **Escape user text.** Hero names are user input. `ui.js` runs all engine text through `esc()`.
+- **Design.** Four process inks (red, yellow, cyan, magenta) plus rival purple, black keylines, halftone dots instead of gradients. Bangers for display, Comic Neue for lettering, Barlow Condensed for numbers. Tokens are in `css/style.css`; eras re-ink the page via `body[data-era]`.
+- When adding files the app needs offline, also add them to `SHELL` in `sw.js` and bump `VERSION`.
+- Run `npm test` and `npm run smoke` before committing gameplay or UI changes.

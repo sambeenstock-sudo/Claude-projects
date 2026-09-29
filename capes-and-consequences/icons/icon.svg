@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="d" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="13" cy="13" r="7" fill="#ffd21f" opacity=".45"/></pattern>
+  </defs>
+  <rect width="512" height="512" fill="#e4222b"/>
+  <rect width="512" height="512" fill="url(#d)"/>
+  <g transform="translate(256 262)">
+    <polygon points="0,-220 46,-96 170,-160 118,-40 226,0 118,40 170,160 46,96 0,220 -46,96 -170,160 -118,40 -226,0 -118,-40 -170,-160 -46,-96"
+      fill="#ffd21f" stroke="#16120f" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M-150 -30 Q0 -95 150 -30 L136 44 Q70 20 0 58 Q-70 20 -136 44 Z" fill="#16120f"/>
+    <path d="M-104 -20 L-36 -10 L-42 18 L-98 10 Z M104 -20 L36 -10 L42 18 L98 10 Z" fill="#fffdf7"/>
+  </g>
+  <rect x="8" y="8" width="496" height="496" fill="none" stroke="#16120f" stroke-width="16"/>
+</svg>
