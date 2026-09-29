@@ -79,3 +79,31 @@ As Of Label =
 
 Disclaimer Label =
 "ⓘ  Disclaimer"
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. ELR DASHBOARD PAGE SUMMARY  (only LOB + basis slicers live on that page)
+//    Use the same table[column]s as the ELR page's two slicers.
+// ─────────────────────────────────────────────────────────────────────────────
+ELR Filter Summary =
+VAR _lobCol = VALUES ( 'PY LDF Calc'[Level 1] )                                   // <-- REPLACE if the ELR LOB slicer uses another column
+VAR _lobN = COUNTROWS ( _lobCol )
+VAR _lob =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Level 1] ),                                     // <-- REPLACE (same column)
+        IF (
+            _lobN <= 2,
+            CONCATENATEX ( _lobCol, 'PY LDF Calc'[Level 1], ", " ),               // <-- REPLACE (same column)
+            _lobN & " lines of business"
+        ),
+        "All lines of business"
+    )
+VAR _basis =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Pass Thru] )                                   // <-- REPLACE
+            && COUNTROWS ( VALUES ( 'PY LDF Calc'[Pass Thru] ) ) = 1,             // <-- REPLACE
+        SELECTEDVALUE ( 'PY LDF Calc'[Pass Thru] ),                               // <-- REPLACE
+        "Pass thru + retained"
+    )
+RETURN
+    "Showing:  " & _lob & "   ·   " & _basis

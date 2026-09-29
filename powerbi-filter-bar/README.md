@@ -207,3 +207,56 @@ These sit on the right of the summary row, so the charts keep their height.
 
 **Optional thin dividers** between As of | Disclaimer | Reset: Insert → Shapes → Line,
 colour **#E8E7E3**, weight 1, rotate to vertical, height 16, at X 1044 and X 1152, Y 114.
+
+## Step 11 – ELR Dashboard page (same look)
+Mock-up: `mockup-elr.png`. On this page the bar only needs two slicers, so the confidentiality
+notice and "As of" date move into the empty right side of the bar.
+
+| Item | X | Y | Width | Height |
+|---|---|---|---|---|
+| Background rectangle | 16 | 16 | 1248 | 84 |
+| LINE OF BUSINESS label | 32 | 22 | 270 | 20 |
+| BASIS label | 318 | 22 | 200 | 20 |
+| Line of business slicer (dropdown) | 32 | 46 | 270 | 40 |
+| Retained / Pass Through slicer (buttons) | 318 | 46 | 200 | 40 |
+| Confidential badge (text box) | 864 | 28 | 384 | 22 |
+| As of date (card) | 1048 | 56 | 200 | 28 |
+| ELR filter summary (card) | 24 | 108 | 900 | 28 |
+| Reset filters (button) | 1152 | 108 | 112 | 28 |
+| Deneb matrix | 16 | 148 | 1248 | 520 |
+| CAT footnote (text box) | 24 | 674 | 900 | 20 |
+
+**Fastest way: copy styled pieces from the AvE page**
+1. On the AvE page, Ctrl + click the **rectangle**, the **LINE OF BUSINESS** and **BASIS** labels
+   and the **Reset filters** button → Ctrl + C.
+2. Go to the ELR page → Ctrl + V. They paste in the same positions. Move the BASIS label to X 318.
+3. Restyle the ELR page's existing slicers (keeps their fields):
+   - Select the ELR **Retained / Pass Through** slicer → Visualizations pane → **Button slicer**.
+   - On the AvE page select the styled LOB dropdown → Home → **Format painter** → go to the ELR
+     page → click the ELR LOB slicer. Repeat with the AvE Basis button slicer → ELR basis slicer.
+   - Set Size and position from the table.
+
+**Confidential badge** – select the existing "Confidential and Proprietary…" text box:
+1. Change the text to `CONFIDENTIAL & PROPRIETARY · NOT TO BE SHARED EXTERNALLY`
+   (same wording, one line). Segoe UI Bold 7.5, colour **#C4501F**, centred, not bold-black.
+2. Effects → Background On **#FDF3EE**; Visual border On **#F1C7B4**, rounded corners **11**.
+   Padding 0. Position from the table.
+
+**As of date** – replace the existing "As of" text box's content with a card, or restyle it:
+1. Insert → Card → Data: **As Of Label** (measure from Step 10).
+2. Callout value Segoe UI **11**, colour **#52514E**, alignment **Right**. Label/Background/
+   Border/Title Off. Padding 0. Position from the table. Then delete the old "As of" text box.
+
+**Filter summary** – Modeling → New measure → paste `ELR Filter Summary` from
+`filter-bar.dax` (fix the `<-- REPLACE` lines to match this page's slicers). Insert → Card →
+Data: **ELR Filter Summary**; style like the AvE summary card; position from the table.
+
+**Deneb matrix card**
+1. Select the matrix → General → Effects → **Visual border** On, colour **#E8E7E3**,
+   rounded corners **12**, width 1 (replaces the black border). **Background** On, **#FFFFFF**.
+2. General → Properties → **Padding** 8 on all sides.
+3. General → **Header icons** → Off (hides the filter / focus icons over the table).
+4. Size and position from the table.
+
+**CAT footnote** – select the existing footnote text box: Segoe UI 8, **not bold**, colour
+**#8A8984**, Padding 0, position from the table.
