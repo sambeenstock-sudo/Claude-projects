@@ -2,9 +2,38 @@
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
   "title": {"text": "Actual vs Expected CY/AY Loss Ratios"},
   "data": {"name": "dataset"},
+
+  "params": [
+    // ── Axis planner: picks matching left / right axis ranges from the data so both axes have the
+    //    same number of steps (right-hand labels sit on the gridlines) and the top is tight ──
+    {"name": "ratioNeed", "expr": "max(extent(pluck(data('dataset'), 'Incurred Loss Ratio'))[1], extent(pluck(data('dataset'), 'Calendar Year ELR'))[1]) * 1.04"},
+    {"name": "premNeed", "expr": "extent(pluck(data('dataset'), 'Sum of Earned Premium'))[1] * 1.04"},
+    {"name": "lStep4", "expr": "(ratioNeed / 4 <= 0.05 ? 0.05 : ratioNeed / 4 <= 0.1 ? 0.1 : ratioNeed / 4 <= 0.2 ? 0.2 : ratioNeed / 4 <= 0.25 ? 0.25 : ratioNeed / 4 <= 0.5 ? 0.5 : ratioNeed / 4 <= 1 ? 1 : 2)"},
+    {"name": "pMag4", "expr": "pow(10, floor(log(premNeed / 4) / LN10))"},
+    {"name": "pStep4", "expr": "((premNeed / 4 / pMag4) <= 1 ? 1 : (premNeed / 4 / pMag4) <= 1.5 ? 1.5 : (premNeed / 4 / pMag4) <= 2 ? 2 : (premNeed / 4 / pMag4) <= 2.5 ? 2.5 : (premNeed / 4 / pMag4) <= 3 ? 3 : (premNeed / 4 / pMag4) <= 4 ? 4 : (premNeed / 4 / pMag4) <= 5 ? 5 : (premNeed / 4 / pMag4) <= 6 ? 6 : (premNeed / 4 / pMag4) <= 8 ? 8 : 10) * pMag4"},
+    {"name": "score4", "expr": "(4 * lStep4 / ratioNeed - 1) + (4 * pStep4 / premNeed - 1) + 0.03 * abs(4 - 5)"},
+    {"name": "lStep5", "expr": "(ratioNeed / 5 <= 0.05 ? 0.05 : ratioNeed / 5 <= 0.1 ? 0.1 : ratioNeed / 5 <= 0.2 ? 0.2 : ratioNeed / 5 <= 0.25 ? 0.25 : ratioNeed / 5 <= 0.5 ? 0.5 : ratioNeed / 5 <= 1 ? 1 : 2)"},
+    {"name": "pMag5", "expr": "pow(10, floor(log(premNeed / 5) / LN10))"},
+    {"name": "pStep5", "expr": "((premNeed / 5 / pMag5) <= 1 ? 1 : (premNeed / 5 / pMag5) <= 1.5 ? 1.5 : (premNeed / 5 / pMag5) <= 2 ? 2 : (premNeed / 5 / pMag5) <= 2.5 ? 2.5 : (premNeed / 5 / pMag5) <= 3 ? 3 : (premNeed / 5 / pMag5) <= 4 ? 4 : (premNeed / 5 / pMag5) <= 5 ? 5 : (premNeed / 5 / pMag5) <= 6 ? 6 : (premNeed / 5 / pMag5) <= 8 ? 8 : 10) * pMag5"},
+    {"name": "score5", "expr": "(5 * lStep5 / ratioNeed - 1) + (5 * pStep5 / premNeed - 1) + 0.03 * abs(5 - 5)"},
+    {"name": "lStep6", "expr": "(ratioNeed / 6 <= 0.05 ? 0.05 : ratioNeed / 6 <= 0.1 ? 0.1 : ratioNeed / 6 <= 0.2 ? 0.2 : ratioNeed / 6 <= 0.25 ? 0.25 : ratioNeed / 6 <= 0.5 ? 0.5 : ratioNeed / 6 <= 1 ? 1 : 2)"},
+    {"name": "pMag6", "expr": "pow(10, floor(log(premNeed / 6) / LN10))"},
+    {"name": "pStep6", "expr": "((premNeed / 6 / pMag6) <= 1 ? 1 : (premNeed / 6 / pMag6) <= 1.5 ? 1.5 : (premNeed / 6 / pMag6) <= 2 ? 2 : (premNeed / 6 / pMag6) <= 2.5 ? 2.5 : (premNeed / 6 / pMag6) <= 3 ? 3 : (premNeed / 6 / pMag6) <= 4 ? 4 : (premNeed / 6 / pMag6) <= 5 ? 5 : (premNeed / 6 / pMag6) <= 6 ? 6 : (premNeed / 6 / pMag6) <= 8 ? 8 : 10) * pMag6"},
+    {"name": "score6", "expr": "(6 * lStep6 / ratioNeed - 1) + (6 * pStep6 / premNeed - 1) + 0.03 * abs(6 - 5)"},
+    {"name": "nSteps", "expr": "score4 <= score5 && score4 <= score6 ? 4 : score5 <= score6 ? 5 : 6"},
+    {"name": "stepL", "expr": "nSteps == 4 ? lStep4 : nSteps == 5 ? lStep5 : lStep6"},
+    {"name": "stepP", "expr": "nSteps == 4 ? pStep4 : nSteps == 5 ? pStep5 : pStep6"},
+    {"name": "topL", "expr": "nSteps * stepL"},
+    {"name": "topP", "expr": "nSteps * stepP"},
+    {"name": "ticksL", "expr": "sequence(0, topL + stepL * 0.5, stepL)"},
+    {"name": "ticksP", "expr": "sequence(0, topP + stepP * 0.5, stepP)"}
+  ],
+
   "transform": [
+    // Gap between actual and expected, in points, and the text shown on hover
+    {"calculate": "datum['Incurred Loss Ratio'] - datum['Calendar Year ELR']", "as": "Gap"},
     {
-      "calculate": "format((datum['Incurred Loss Ratio'] - datum['Calendar Year ELR']) * 100, '+.1f') + ' pts'",
+      "calculate": "format(datum.Gap * 100, '+.1f') + ' pts'",
       "as": "vs Expected"
     }
   ],
@@ -36,12 +65,12 @@
       }
     },
     {
-      // Loss ratios - left axis
+      // Loss ratios - left axis (range from the axis planner)
       "encoding": {
         "y": {
           "type": "quantitative",
-          "scale": {"nice": 4},
-          "axis": {"format": ".0%", "title": "Loss ratio", "tickCount": 5, "grid": true, "titlePadding": 10}
+          "scale": {"domain": [0, {"expr": "topL"}], "nice": false, "zero": true},
+          "axis": {"format": ".0%", "title": "Loss ratio", "grid": true, "titlePadding": 10, "values": {"expr": "ticksL"}}
         }
       },
       "layer": [
@@ -76,13 +105,30 @@
           }
         },
         {
-          "mark": {
-            "type": "tick",
-            "thickness": 3,
-            "cornerRadius": 1.5,
-            "size": {"expr": "bandwidth('x') * 1.25"}
-          },
+          // Separator - hairline where the large-loss section meets the rest of the bar
+          "mark": {"type": "rule", "strokeWidth": 1, "color": "#ffffff"},
           "encoding": {
+            "x": {"field": "Calendar Year", "type": "ordinal", "bandPosition": 0},
+            "x2": {"field": "Calendar Year", "bandPosition": 1},
+            "y": {"field": "Incurred Large Loss Ratio"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 0.55}, "value": 0.15}
+          }
+        },
+        {
+          // Dotted connector between the bar top and the expected line (both directions)
+          "mark": {"type": "rule", "color": "#eb6834", "strokeWidth": 1.75, "strokeDash": [2, 3], "strokeCap": "round"},
+          "encoding": {
+            "y": {"field": "Incurred Loss Ratio"},
+            "y2": {"field": "Calendar Year ELR"},
+            "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+          }
+        },
+        {
+          // Expected line - rounded ends, exactly the width of the bar
+          "mark": {"type": "rule", "strokeWidth": 2.5, "strokeCap": "round"},
+          "encoding": {
+            "x": {"field": "Calendar Year", "type": "ordinal", "bandPosition": 0},
+            "x2": {"field": "Calendar Year", "bandPosition": 1},
             "y": {"field": "Calendar Year ELR"},
             "color": {"datum": "Expected loss ratio"},
             "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
@@ -91,17 +137,14 @@
       ]
     },
     {
-      // Earned premium line - right axis, drawn on top of the bars
-      "mark": {
-        "type": "line",
-        "interpolate": "monotone",
-        "strokeWidth": 1.75
-      },
+      // Earned premium line - right axis (range from the axis planner)
+      "mark": {"type": "line", "interpolate": "monotone", "strokeWidth": 1.75},
       "encoding": {
         "y": {
           "field": "Sum of Earned Premium",
           "type": "quantitative",
-          "axis": {"orient": "right", "format": "$.2~s", "tickCount": 5, "grid": false, "title": "Earned premium", "titlePadding": 10}
+          "scale": {"domain": [0, {"expr": "topP"}], "nice": false, "zero": true},
+          "axis": {"orient": "right", "format": "$.3~s", "grid": false, "title": "Earned premium", "titlePadding": 10, "values": {"expr": "ticksP"}}
         },
         "color": {
           "datum": "Earned premium",
@@ -125,12 +168,37 @@
       }
     },
     {
-      // Earned premium points - same scale as the line, fade with hover
-      "mark": {"type": "point", "filled": true, "size": 45, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1},
+      // Earned premium point - only for the hovered year
+      "transform": [{"filter": {"param": "hover", "empty": false}}],
+      "mark": {"type": "point", "filled": true, "size": 60, "stroke": "#ffffff", "strokeWidth": 1.5, "opacity": 1, "interactive": false},
       "encoding": {
-        "y": {"field": "Sum of Earned Premium", "type": "quantitative", "axis": null},
-        "color": {"value": "#a3a29c"},
-        "opacity": {"condition": {"param": "hover", "empty": true, "value": 1}, "value": 0.3}
+        "y": {"field": "Sum of Earned Premium", "type": "quantitative", "scale": {"domain": [0, {"expr": "topP"}], "nice": false, "zero": true}, "axis": null},
+        "color": {"value": "#8a8984"}
+      }
+    },
+    {
+      // Gap label - only for the hovered year, sits just above whichever is higher (bar or expected line)
+      "transform": [
+        {"filter": {"param": "hover", "empty": false}},
+        {"calculate": "max(datum['Incurred Loss Ratio'], datum['Calendar Year ELR'])", "as": "LabelY"},
+        {"calculate": "abs(datum.Gap) < 0.0005 ? 'On expected' : (datum.Gap > 0 ? '▲ ' : '▼ ') + format(abs(datum.Gap) * 100, '.1f') + (datum.Gap > 0 ? ' pts over' : ' pts under')", "as": "GapLabel"}
+      ],
+      "mark": {"type": "rect", "width": 92, "height": 20, "cornerRadius": 10, "fill": "#ffffff", "stroke": "#dcdbd6", "strokeWidth": 1, "yOffset": -19, "interactive": false},
+      "encoding": {
+        "y": {"field": "LabelY", "type": "quantitative", "scale": {"domain": [0, {"expr": "topL"}], "nice": false, "zero": true}, "axis": null}
+      }
+    },
+    {
+      "transform": [
+        {"filter": {"param": "hover", "empty": false}},
+        {"calculate": "max(datum['Incurred Loss Ratio'], datum['Calendar Year ELR'])", "as": "LabelY"},
+        {"calculate": "abs(datum.Gap) < 0.0005 ? 'On expected' : (datum.Gap > 0 ? '▲ ' : '▼ ') + format(abs(datum.Gap) * 100, '.1f') + (datum.Gap > 0 ? ' pts over' : ' pts under')", "as": "GapLabel"}
+      ],
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 10.5, "fontWeight": 600, "yOffset": -19, "interactive": false},
+      "encoding": {
+        "y": {"field": "LabelY", "type": "quantitative", "scale": {"domain": [0, {"expr": "topL"}], "nice": false, "zero": true}, "axis": null},
+        "text": {"field": "GapLabel"},
+        "color": {"condition": {"test": "datum.Gap > 0", "value": "#c4501f"}, "value": "#184f95"}
       }
     },
     {
