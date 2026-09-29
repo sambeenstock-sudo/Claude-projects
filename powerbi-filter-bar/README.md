@@ -12,16 +12,20 @@ Layout used below (report page 1280 × 720):
 
 | Item | X | Y | Width | Height |
 |---|---|---|---|---|
-| Background rectangle | 16 | 16 | 1248 | 76 |
-| Labels (text boxes) | same X as their slicer | 18 | slicer width | 22 |
-| Program slicer (dropdown) | 32 | 42 | 280 | 34 |
-| Line of business slicer (dropdown) | 328 | 42 | 280 | 34 |
-| Basis – Pass Thru / Retained (buttons) | 624 | 42 | 180 | 34 |
-| Loss type (buttons) | 820 | 42 | 190 | 34 |
-| Large loss threshold (buttons) | 1026 | 42 | 222 | 34 |
-| Filter summary (card) | 24 | 96 | 1100 | 32 |
-| Reset filters (button) | 1152 | 98 | 112 | 26 |
-| Charts start at | – | 136 | – | – |
+| Background rectangle | 16 | 16 | 1248 | 84 |
+| Labels (text boxes) | same X as their slicer | 22 | slicer width | 20 |
+| Program slicer (dropdown) | 32 | 46 | 270 | 40 |
+| Line of business slicer (dropdown) | 318 | 46 | 270 | 40 |
+| Basis – Pass Thru / Retained (buttons) | 604 | 46 | 200 | 40 |
+| Loss type (buttons) | 820 | 46 | 200 | 40 |
+| Large loss threshold (buttons) | 1036 | 46 | 212 | 40 |
+| Filter summary (card) | 24 | 108 | 1100 | 28 |
+| Reset filters (button) | 1152 | 108 | 112 | 28 |
+| Charts start at | – | 148 | – | – |
+
+Every slicer and label also needs **Padding 0** (Format → General → Properties → Padding) –
+the theme sets this, but check it if something looks clipped. Power BI adds that padding
+*inside* the visual, which is what cuts off dropdowns and makes text boxes scroll.
 
 > Menu names below match Power BI Desktop (August 2026). If a setting isn't exactly where
 > described, type its name into the **search box at the top of the Format pane**.
@@ -55,7 +59,7 @@ box, and sets the report colours to the AvE palette. Deneb visuals are not affec
 ## Step 3 – Background bar
 1. **Insert** → **Shapes** → **Rectangle** (or **Rounded rectangle**).
 2. **Format** pane → **General** → **Properties** → **Size and position**:
-   X 16, Y 16, Width 1248, Height 76.
+   X 16, Y 16, Width 1248, Height 84.
 3. **Shape** → **Style**: Fill **#FFFFFF**, Border colour **#E8E7E3**, Border width **1**.
 4. **Shape** → **Rounded corners**: **12** (px) – or ~10 % if it asks for a percentage.
 5. Turn **Shadow** off. Turn **Title** off.
@@ -65,7 +69,8 @@ box, and sets the report colours to the AvE palette. Deneb visuals are not affec
 For each of: `PROGRAM`, `LINE OF BUSINESS`, `BASIS`, `LOSS TYPE`, `LARGE LOSS THRESHOLD`
 1. **Insert** → **Text box**, type the label.
 2. Select the text → font **Segoe UI Bold**, size **8**, colour **#8A8984**.
-3. Size & position: X = its slicer's X (see table above), Y 18, Width = slicer width, Height 22.
+3. **General → Properties → Padding**: set all four sides to **0** (this removes the scroll bar).
+4. Size & position: X = its slicer's X (see table above), Y 22, Width = slicer width, Height 20.
 
 ## Step 5 – Program and Line of business (dropdowns)
 Do this for **both** existing slicers:
@@ -75,8 +80,10 @@ Do this for **both** existing slicers:
    (people can tick several without holding Ctrl), **Show "Select all" option** On.
 3. Turn search on: hover the slicer → click **…** (More options) → **Search**.
 4. **Values** → font **Segoe UI 10**, colour **#0B0B0B**.
-5. Size & position from the table (Program X 32; LOB X 328; Y 42; W 280; H 34).
-   A dropdown needs ~34 px of height to show the box without clipping.
+5. **General → Effects → Visual border**: **Off** (the dropdown box has its own border).
+   **General → Properties → Padding**: **0** on all sides.
+6. Size & position from the table (Program X 32; LOB X 318; Y 46; W 270; H 40).
+   40 px is the minimum height that shows the whole dropdown box.
 
 ## Step 6 – Basis, Loss type, Threshold (button slicers)
 Do this for each of the three slicers:
@@ -118,8 +125,9 @@ Do this for each of the three slicers:
      none selected = both).
 7. Turn off **Title**, **Background** and **Visual border** on the button slicers (each button
    has its own border).
-8. Size & position from the table (Basis X 624 W 180; Loss type X 820 W 190;
-   Threshold X 1026 W 222; all Y 42, H 34).
+8. **General → Properties → Padding**: **0** on all sides.
+9. Size & position from the table (Basis X 604 W 200; Loss type X 820 W 200;
+   Threshold X 1036 W 212; all Y 46, H 40).
 
 ## Step 7 – Filter summary line
 1. **Insert** → **Card** (the new card visual). Drag the **Filter Summary** measure into **Data**.
@@ -127,7 +135,7 @@ Do this for each of the three slicers:
    - **Callout value**: font **Segoe UI 10**, colour **#52514E**, **Horizontal alignment: Left**.
    - **Label** (category label): **Off**.
    - **Cards** / **Background**: Off. **Border**: Off. **Shadow**: Off. **Title**: Off.
-3. Size & position: X 24, Y 96, Width 1100, Height 32.
+3. Size & position: X 24, Y 108, Width 1100, Height 28.
    If long selections get cut off, make it wider or reduce the font to 9.
 
 ## Step 8 – Reset button
@@ -136,11 +144,11 @@ Do this for each of the three slicers:
    colour **#2A78D6**, horizontal alignment **Right**.
 3. **Fill**: Off. **Border**: Off. **Shadow**: Off.
 4. **Action**: On → **Type**: **Clear all slicers**.
-5. Size & position: X 1152, Y 98, Width 112, Height 26.
+5. Size & position: X 1152, Y 108, Width 112, Height 28.
    (In Desktop hold **Ctrl** while clicking a button to test it; in the Service a normal click.)
 
 ## Step 9 – Tidy up
-1. Move the charts down so they start at **Y 136**.
+1. Move the charts down so they start at **Y 148**.
 2. **View** → **Selection** pane: check the rectangle is at the bottom of the list.
 3. Select the rectangle, labels, slicers, card and button (Ctrl + click) → right-click →
    **Group** → **Group**. Name the group "Filter bar" so it moves as one piece.

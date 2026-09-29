@@ -71,24 +71,12 @@
         ],
         "background": [
           {
-            "show": true,
-            "color": {
-              "solid": {
-                "color": "#ffffff"
-              }
-            },
-            "transparency": 0
+            "show": false
           }
         ],
         "border": [
           {
-            "show": true,
-            "color": {
-              "solid": {
-                "color": "#d9d8d3"
-              }
-            },
-            "radius": 8
+            "show": false
           }
         ],
         "dropShadow": [
@@ -99,6 +87,14 @@
         "visualHeader": [
           {
             "show": false
+          }
+        ],
+        "padding": [
+          {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
           }
         ]
       }
@@ -123,6 +119,14 @@
         "visualHeader": [
           {
             "show": false
+          }
+        ],
+        "padding": [
+          {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
           }
         ]
       }
