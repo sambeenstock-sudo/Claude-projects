@@ -69,3 +69,13 @@ SWITCH (
     "x-cat", 3,
     99
 )
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. HEADER ROW LABELS  (Modeling → New measure → paste each one)
+// ─────────────────────────────────────────────────────────────────────────────
+As Of Label =
+"As of " & FORMAT ( [ELR Evaluation Date], "mm/dd/yyyy" )
+
+Disclaimer Label =
+"ⓘ  Disclaimer"

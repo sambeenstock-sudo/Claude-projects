@@ -161,3 +161,49 @@ Do this for each of the three slicers:
   column the slicer uses.
 - **Summary says "All programs" while a program is selected**: the column in the measure isn't
   the same column as the slicer's field.
+
+## Step 10 – Confidential badge, "As of" date and disclaimer (summary row)
+These sit on the right of the summary row, so the charts keep their height.
+
+| Item | X | Y | Width | Height |
+|---|---|---|---|---|
+| Filter summary card (narrower now) | 24 | 108 | **760** | 28 |
+| CONFIDENTIAL badge (text box) | 808 | 112 | 96 | 20 |
+| As of date (card) | 912 | 108 | 124 | 28 |
+| Disclaimer (card with tooltip page) | 1048 | 108 | 96 | 28 |
+| Reset filters (button, unchanged) | 1152 | 108 | 112 | 28 |
+
+**Measures** – add `As Of Label` and `Disclaimer Label` from `filter-bar.dax`
+(Modeling → New measure).
+
+**CONFIDENTIAL badge**
+1. Insert → Text box, type `CONFIDENTIAL`. Select the text: Segoe UI Bold, size 7.5, colour
+   **#C4501F**, centre-aligned.
+2. General → Effects → Background **On**, colour **#FDF3EE**. Visual border **On**, colour
+   **#F1C7B4**, rounded corners **10**. Padding **0**.
+3. Size & position from the table.
+
+**As of date**
+1. Insert → Card. Drag **As Of Label** into Data.
+2. Callout value: Segoe UI 10, colour **#52514E**, horizontal alignment **Right**.
+   Label Off, Background Off, Border Off, Title Off. Padding 0.
+3. Size & position from the table. (It updates with the evaluation date automatically.)
+
+**Disclaimer – hover to read**
+*a. Make the tooltip page*
+1. Add a new page (the **+** at the bottom), rename it `Disclaimer Tooltip`.
+2. With nothing selected, Format pane → **Page information** → **Allow use as tooltip**: On.
+3. **Canvas settings** → Type **Custom**, Width **400**, Height **220**.
+4. Insert → Text box. Paste the disclaimer text; put a bold "AvE disclaimer" line on top.
+   Segoe UI 10, colour **#3D3D3A**. Size it to fill the page with ~12 px margin.
+5. Right-click the page tab → **Hide page**.
+
+*b. Make the hover target*
+1. Back on the AvE page: Insert → Card. Drag **Disclaimer Label** into Data.
+2. Callout value: Segoe UI 10, colour **#52514E**, alignment **Right**. Label/Background/
+   Border/Title Off. Padding 0.
+3. General → **Tooltips**: On → Type **Report page** → Page **Disclaimer Tooltip**.
+4. Size & position from the table. Hover over it to test (works in Desktop and the Service).
+
+**Optional thin dividers** between As of | Disclaimer | Reset: Insert → Shapes → Line,
+colour **#E8E7E3**, weight 1, rotate to vertical, height 16, at X 1044 and X 1152, Y 114.
