@@ -326,7 +326,7 @@
     // ------------------------------------------------------------------ sponsors
     {
       id: 'sponsor_offer', title: 'The Offer', scene: 'magenta', art: 'money', sfx: 'KA-CHING!', w: (run) => (run.sponsors.filter((s) => s.active).length >= 2 ? 0.3 : 2.2), ew: { golden: 0.7, cinematic: 1.6 }, cd: 6, needs: ['offer'], minAge: 20,
-      text: '{sponsor} wants you. They’re offering {pay} a season for {years} years. The catch is the contract clause: {clause}.',
+      text: '{sponsor} wants you. They’re offering {pay} a year for {years} years. The catch is the contract clause: {clause}.',
       choices: [
         { label: 'Sign with {sponsor}', fx: { sign: true }, text: 'You sign in a boardroom with a very good view.' },
         { label: 'Negotiate harder', check: { stat: 'charm', diff: 52 }, fx: { sign: true, cash: 6 }, text: 'They add a signing bonus.', fail: { fx: { media: -2 }, text: 'They walk away. It turns out they have other heroes on their list.' } },
@@ -356,12 +356,12 @@
       choices: [
         { label: 'Rip off the logo', fx: { breach: true, city: 8 }, text: 'The crowd cheers. {sponsor}’s lawyers do not.' },
         { label: 'Wear it proudly', fx: { city: -6, media: -2, cash: 3 }, text: 'You smile and wave. Someone throws a tomato.' },
-        { label: 'Donate the season’s fee', fx: { cash: -8, city: 5 }, text: 'You announce that all {sponsor} money goes to food banks. That turns it around.' },
+        { label: 'Donate this year’s fee', fx: { cash: -8, city: 5 }, text: 'You announce that all {sponsor} money goes to food banks. That turns it around.' },
       ],
     },
     {
       id: 'sponsor_renewal', title: 'Renewal', scene: 'magenta', art: 'money', sfx: 'KA-CHING!', w: 4, cd: 4, needs: ['expiring'],
-      text: 'Your {sponsor} deal ends next season. They’re offering a renewal with a 20% raise.',
+      text: 'Your {sponsor} deal is almost up. They’re offering a renewal with a 20% raise.',
       choices: [
         { label: 'Renew', fx: { renew: true }, text: 'Another two years.' },
         { label: 'Let it lapse', fx: { city: 2 }, text: 'You part on good terms.' },
@@ -524,7 +524,7 @@
       choices: [
         { label: 'Push through it and learn control', check: { stat: 'wits', diff: 50 }, fx: { power: 6, log: 'Their powers evolved.', w: 3, cover: 'POWER UP!' }, text: 'Something clicks. You’re stronger than you’ve ever been.', fail: { fx: { injury: 'minor', city: -5, casualties: 1, burnout: 10 }, text: 'You lose control in public. Someone gets hurt.' } },
         { label: 'Go to the government lab', fx: { power: 3, gov: 6, exposure: 15 }, text: 'They stabilize you. They also keep copies of your files.' },
-        { label: 'Take time off until it settles', fx: { skip: 1, burnout: -8 }, text: 'You spend a season in a cabin.' },
+        { label: 'Take time off until it settles', fx: { skip: 1, burnout: -8 }, text: 'You spend a few months in a cabin.' },
       ],
     },
     {
@@ -559,7 +559,7 @@
       id: 'breakdown', forced: true, title: 'Breaking Point', scene: 'night', art: 'home', sfx: '…', when: (run) => run.burnout >= 100, cover: 'BREAKDOWN!',
       text: 'You wake up on the floor of your hideout with no memory of the last two days. This can’t go on.',
       choices: [
-        { label: 'Take a real break', fx: { skip: 2, burnout: -60, city: -6, media: -4, cash: -6, log: 'Took six months off after a breakdown.', w: 4 }, text: 'Six months. No mask, no scanner. You learn to sleep again.' },
+        { label: 'Take a real break', fx: { skip: 1, burnout: -60, city: -6, media: -4, cash: -6, log: 'Took six months off after a breakdown.', w: 4 }, text: 'Six months. No mask, no scanner. You learn to sleep again.' },
         { label: 'Push through', fx: { burnout: -35, body: -20, power: -3, log: 'Pushed through a breakdown without stopping.', w: 3 }, text: 'You pull on the mask with shaking hands.' },
         { label: 'Hang it up for good', fx: { retire: 'retired after a breakdown', burnout: -50 }, text: 'You fold the costume and put it in a box.' },
       ],
@@ -728,7 +728,7 @@
       ],
     },
     {
-      id: 'last_call', forced: true, title: 'Last Call', scene: 'paper', art: 'home', sfx: '…', when: (run) => run.age >= 72 && !run.flags.lastCall,
+      id: 'last_call', forced: true, title: 'Last Call', scene: 'paper', art: 'home', sfx: '…', when: (run) => run.age >= 62 && !run.flags.lastCall,
       text: 'You’re {age}. Your costume has been let out three times. The kids in capes call you "sir" now.',
       choices: [
         { label: 'Retire with dignity', fx: { retire: 'retired at {age}' }, text: 'A long career. A good one.' },
@@ -754,8 +754,8 @@
 
     // ------------------------------------------------------------------ filler
     {
-      id: 'quiet_season', forced: true, title: 'A Quiet Season', scene: 'paper', art: 'city', sfx: '…', cd: 0,
-      text: 'For once, {city} is quiet. The scanner crackles with nothing but traffic.',
+      id: 'quiet_season', forced: true, title: 'Quiet Years', scene: 'paper', art: 'city', sfx: '…', cd: 0,
+      text: 'For once, {city} is quiet. For months the scanner crackles with nothing but traffic.',
       choices: [
         { label: 'Rest', fx: { burnout: -8, body: 10 }, text: 'You sleep eleven hours.' },
         { label: 'Patrol anyway', fx: { saves: 4, burnout: 2, city: 1 }, text: 'A few purse-snatchers. Nothing major.' },

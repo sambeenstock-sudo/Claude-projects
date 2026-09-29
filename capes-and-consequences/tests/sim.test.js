@@ -18,7 +18,7 @@ function playCareer(seed, policy, opts) {
   let run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id }, world);
   const texts = [];
   let guard = 0;
-  while (!run.over && guard++ < 600) {
+  while (!run.over && guard++ < 200) {
     const cur = HC.engine.startTurn(run);
     texts.push(cur.title, cur.caption, cur.text, cur.say || '', ...cur.choices.map((c) => c.label));
     const pick = policy(run, cur);
@@ -59,9 +59,23 @@ test('many random careers finish cleanly', () => {
     assert.ok(!/undefined|NaN|\{\w+\}|\[object/.test(all), 'bad obituary: ' + all);
     grades[doc.grade] = (grades[doc.grade] || 0) + 1;
     fates[run.over.fate] = (fates[run.over.fate] || 0) + 1;
-    turns += run.turn;
+    turns += run.issue;
   }
-  console.log('grades', grades, 'fates', fates, 'avg turns', Math.round(turns / 300));
+  console.log('grades', grades, 'fates', fates, 'avg issues', Math.round(turns / 300));
+});
+
+test('a full career takes about 30 choices', () => {
+  // Careful play: skip long shots, rest when stressed, accept retirement at the last call.
+  const careful = (run, cur) => {
+    const safe = cur.choices.filter((c) => !c.tags.some((t) => ['LONG SHOT', 'RISKY', 'HURT'].includes(t.text)));
+    return (safe[0] || cur.choices[0]).i;
+  };
+  const counts = [];
+  for (let i = 0; i < 60; i++) counts.push(playCareer('P' + i, careful).run.issue);
+  counts.sort((a, b) => a - b);
+  const median = counts[counts.length >> 1];
+  console.log('issues per careful career', counts[0], median, counts[counts.length - 1]);
+  assert.ok(median >= 20 && median <= 40, 'median issues ' + median);
 });
 
 test('same seed and same choices replay identically', () => {

@@ -12,7 +12,7 @@ It's a static web app with no build step and no dependencies. Open `index.html` 
 
 ## What's in the game
 
-- **Seasons as issues.** Each turn is one season and one comic panel. About 90 hand-written events with conditions, chains and era variants.
+- **Issues that skip ahead.** Each issue is one comic panel and one choice, and time jumps a year or two between issues. A full career that goes well takes about 30 choices; a short, violent one can end in 15. There are about 90 hand-written events with conditions, chains and era variants.
 - **Three approval ratings.** City, Press and Government, which often disagree.
 - **Persistent body.** Injuries heal slowly, bad ones can become permanent, and age lowers your ceiling. At zero body there's a coin flip with death, and the odds get worse each time.
 - **Burnout.** Stress builds with the work and eases with the people you love. High stress gives you shaky choices; 100 forces a breakdown.

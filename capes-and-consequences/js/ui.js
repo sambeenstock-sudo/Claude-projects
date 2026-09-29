@@ -39,7 +39,7 @@
       '<div class="title-hero">' + HC.art.hero(costume, { initial }) + '</div>' +
       '</header>' +
       '<div class="menu">' +
-      (saved ? '<button class="btn yellow" data-action="continue">CONTINUE<span class="sub">' + esc(saved.hero.heroName) + ' · Issue #' + (saved.turn + 1) + ' · Age ' + saved.age + '</span></button>' : '') +
+      (saved ? '<button class="btn yellow" data-action="continue">CONTINUE<span class="sub">' + esc(saved.hero.heroName) + ' · Issue #' + (saved.issue + 1) + ' · Age ' + saved.age + '</span></button>' : '') +
       '<button class="btn" data-action="new">NEW HERO<span class="sub">' + (m.heroes.length ? 'The world remembers your last hero' : 'Origin to final issue') + '</span></button>' +
       '<button class="btn cyan" data-action="daily">DAILY ISSUE<span class="sub">' + today + (dailyBest ? ' · Best ' + fmt(dailyBest) : ' · Same seed for everyone') + '</span></button>' +
       '<button class="btn white" data-action="hall">HALL OF FAME<span class="sub">' + m.heroes.length + ' hero' + (m.heroes.length === 1 ? '' : 'es') + ' on the shelf</span></button>' +
@@ -131,7 +131,7 @@
   function hud(run) {
     const era = HC.eraOf(run.year);
     return (
-      '<header class="hud"><span class="pill">#' + (run.turn + 1) + ' · ' + E.SEASONS[run.season] + ' ' + run.year + '</span>' +
+      '<header class="hud"><span class="pill">Issue #' + (run.issue + 1) + ' · ' + run.year + '</span>' +
       '<span class="pill era">' + esc(era.label) + '</span>' +
       '<span class="pill cash' + (run.cash < 0 ? ' neg' : '') + '">' + (run.cash < 0 ? '−' : '') + '$' + Math.abs(run.cash) + 'k</span>' +
       '<span class="pill age">Age ' + run.age + '</span></header>' +
@@ -148,7 +148,7 @@
 
   function sceneHtml(run, cur, anim) {
     const who = cur.villain ? HC.art.villain(cur.villain, { label: cur.villain.name }) : cur.art === 'hero' ? HC.art.hero(run.hero.costume, { initial: run.hero.heroName, label: run.hero.heroName }) : '';
-    const issue = run.issues[run.turn];
+    const issue = run.issues[run.issue];
     return (
       '<article class="panel scene ht-' + cur.scene + (anim ? ' turn-in' : '') + '">' +
       HC.art.scene(cur.art, run, cur) +
@@ -365,8 +365,8 @@
     const roster = (items) => (items.length ? '<div class="roster">' + items.join('') + '</div>' : '<p class="muted">None yet.</p>');
     const rels = run.rels.map((r) => '<div><span>' + esc(r.alias ? r.alias + ' (' + r.name + ')' : r.name) + ' · ' + esc(r.kin || r.role) + '</span><span class="status ' + r.status + '">' + (r.status === 'ok' ? 'bond ' + r.bond : r.status) + '</span></div>');
     const rivals = run.rivals.map((r) => '<div><span>' + esc(r.name) + ' · ' + r.encounters + (r.encounters === 1 ? ' fight' : ' fights') + '</span><span class="status ' + r.status + '">' + r.status + '</span></div>');
-    const sponsors = run.sponsors.filter((s) => s.active).map((s) => '<div><span>' + esc(s.brand) + ' · $' + s.pay + 'k</span><span class="status ok">' + s.left + ' seasons</span></div>');
-    const inj = run.injuries.map((i) => '<div><span>' + esc(i.word + ' ' + i.part) + '</span><span class="status ' + (i.chronic ? 'dead' : 'active') + '">' + (i.chronic ? 'permanent' : i.left + ' seasons') + '</span></div>');
+    const sponsors = run.sponsors.filter((s) => s.active).map((s) => '<div><span>' + esc(s.brand) + ' · $' + s.pay + 'k</span><span class="status ok">' + Math.max(1, Math.round(s.left / 4)) + ' yr left</span></div>');
+    const inj = run.injuries.map((i) => '<div><span>' + esc(i.word + ' ' + i.part) + '</span><span class="status ' + (i.chronic ? 'dead' : 'active') + '">' + (i.chronic ? 'permanent' : 'healing') + '</span></div>');
     return (
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">TRADING CARD</h2><button class="chip-btn" data-action="play">Back</button></div>' +
@@ -414,7 +414,7 @@
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">THE LONG BOX</h2><button class="chip-btn" data-action="play">Back</button></div>' +
       '<p class="muted">Your key issues so far. Tap a cover to reread it.</p>' +
-      '<div class="covers">' + turns.map((t) => coverHtml(run, t, run.issues[t], t === run.turn)).join('') + '</div>' +
+      '<div class="covers">' + turns.map((t) => coverHtml(run, t, run.issues[t], t === run.issue)).join('') + '</div>' +
       '<h3 class="section-title">Life log</h3>' +
       '<div class="panel" style="padding:8px 12px"><div class="log-list">' +
       log.map((e) => '<div><b>' + e.y + '</b><span>' + esc(e.text) + '</span></div>').join('') +
@@ -593,7 +593,7 @@
 
   const HOWTO =
     '<h3>How to play</h3>' +
-    '<p><b>Each issue is one season</b> of your hero’s life. Read the panel, pick a choice. The tags hint at what a choice affects: <span class="tag good">+CITY</span> is good for you, <span class="tag bad">+STRESS</span> is bad, and <span class="tag risk">RISKY</span> means it depends on the dice and your stats.</p>' +
+    '<p><b>Each issue jumps a year or two</b> through your hero’s life, so a full career is about 30 choices. Read the panel, pick a choice. The tags hint at what a choice affects: <span class="tag good">+CITY</span> is good for you, <span class="tag bad">+STRESS</span> is bad, and <span class="tag risk">RISKY</span> means it depends on the dice and your stats.</p>' +
     '<p><b>Watch the meters.</b> City, Press and Gov are your three approval ratings, and they don’t always agree. Body is your health; the hatched part is capacity lost to age and permanent injuries. Stress at 100 means a breakdown. ID risk at 100 means the world learns who you are.</p>' +
     '<p><b>Nothing heals completely.</b> Bad breaks can become permanent. Rivals remember. Sponsors pay, but read the clause.</p>' +
     '<p><b>Retcons</b> undo your last choice, once per hero. Earn more with a good legacy grade.</p>' +
@@ -754,7 +754,7 @@
   function boot() {
     ui.meta = HC.meta.loadMeta();
     const saved = HC.meta.loadRun();
-    if (saved && saved.v === 1 && !saved.over) ui.run = saved;
+    if (saved && saved.v === 2 && !saved.over) ui.run = saved;
     const root = app();
     root.addEventListener('click', onAction);
     root.addEventListener('input', onInput);

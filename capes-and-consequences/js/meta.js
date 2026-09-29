@@ -72,7 +72,7 @@
       score: doc.score,
       daily: run.daily ? run.seed : null,
       seed: run.seed,
-      issues: run.over.turn + 1,
+      issues: run.over.issue + 1,
       saves: run.counters.saves,
       scandals: run.counters.scandals,
       rivals: run.rivals.map((r) => ({ ...r })),

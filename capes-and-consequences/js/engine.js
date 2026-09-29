@@ -7,6 +7,11 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const APPR = ['city', 'media', 'gov'];
   const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
+  // Each issue jumps ahead a year or two (in seasons), so a full career is
+  // roughly 30 choices. Time still ticks season by season underneath.
+  const JUMPS = [4, 5, 6, 6, 7, 8];
+  // Cooldowns in events.js are written in seasons; convert to issues.
+  const cooldownIssues = (cd) => Math.max(3, Math.round((cd != null ? cd : 10) / 2));
 
   // ---------- eras ----------
   const ERAS = [
@@ -58,7 +63,7 @@
     const power = d.POWERS.find((p) => p.id === pick.powerId) || setup.powers[0];
     const startYear = world.startYear || setup.startYear;
     const run = {
-      v: 1,
+      v: 2,
       id: 'run' + HC.hashString(setup.seed + ':' + Date.now()).toString(36),
       seed: setup.seed,
       daily: !!world.daily,
@@ -73,7 +78,7 @@
       },
       cityName: world.cityName || setup.cityName,
       startYear, startAge: world.startAge || setup.startAge,
-      turn: 0, year: startYear, age: world.startAge || setup.startAge, season: 0,
+      turn: 0, issue: 0, lastJump: 0, year: startYear, age: world.startAge || setup.startAge, season: 0,
       stats: { power: origin.power, wits: origin.wits, charm: origin.charm },
       appr: { city: origin.city || 50, media: origin.media || 50, gov: origin.gov || 50 },
       body: 100, burnout: 10, cash: origin.cash, exposure: origin.exposure,
@@ -177,11 +182,11 @@
 
   // ---------- logging ----------
   function logIt(run, text, kind, weight) {
-    run.log.push({ t: run.turn, y: run.year, a: run.age, text, kind: kind || 'event', w: weight || 1 });
+    run.log.push({ t: run.issue, y: run.year, a: run.age, text, kind: kind || 'event', w: weight || 1 });
   }
   function markIssue(run, stamp, title) {
-    const cur = run.issues[run.turn] || {};
-    run.issues[run.turn] = { stamp: stamp || cur.stamp, title: title || cur.title || (run.current && run.current.title) };
+    const cur = run.issues[run.issue] || {};
+    run.issues[run.issue] = { stamp: stamp || cur.stamp, title: title || cur.title || (run.current && run.current.title) };
   }
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -257,7 +262,7 @@
           break;
         }
         case 'expiring': {
-          const s = run.sponsors.find((x) => x.active && x.left <= 1);
+          const s = run.sponsors.find((x) => x.active && x.left <= 6);
           if (!s) return null;
           ctx.sponsor = s.id;
           break;
@@ -297,7 +302,7 @@
           if (!run.sponsors.some((x) => x.active && (!ev.clause || x.clause === ev.clause))) return false;
           break;
         case 'expiring':
-          if (!run.sponsors.some((x) => x.active && x.left <= 1)) return false;
+          if (!run.sponsors.some((x) => x.active && x.left <= 6)) return false;
           break;
         case 'newVillain':
         case 'offer':
@@ -340,7 +345,7 @@
       family: relLabel(relOf(run, 'family')),
       child: relLabel(relOf(run, 'child')),
       sponsor: sponsor ? sponsor.brand : offer ? offer.brand : 'your sponsor',
-      pay: offer ? '$' + offer.pay + 'k' : sponsor ? '$' + sponsor.pay + 'k' : '',
+      pay: offer ? '$' + offer.pay * 4 + 'k' : sponsor ? '$' + sponsor.pay * 4 + 'k' : '',
       clause: offer ? clauseLabel(offer.clause) : sponsor ? clauseLabel(sponsor.clause) : '',
       years: offer ? Math.round(offer.seasons / 4) : '',
       power: power ? power.label.toLowerCase() : 'powers',
@@ -427,7 +432,7 @@
     const pool = HC.events.deck.filter((ev) => {
       if (ev.forced || ev.chain) return false;
       if (ev.once && run.seen[ev.id]) return false;
-      if ((run.cooldowns[ev.id] || 0) > run.turn) return false;
+      if ((run.cooldowns[ev.id] || 0) > run.issue) return false;
       if (ev.eras && !ev.eras.includes(era)) return false;
       if (ev.minAge && run.age < ev.minAge) return false;
       if (ev.maxAge && run.age > ev.maxAge) return false;
@@ -438,7 +443,7 @@
       const ev = rng.weighted(pool, (e) => {
         let w = typeof e.w === 'function' ? e.w(run, q) : e.w || 1;
         if (e.ew && e.ew[era] != null) w *= e.ew[era];
-        return w;
+        return w / (1 + (run.seen[e.id] || 0) * 0.7);
       });
       if (!ev) break;
       const ctx = bindNeeds(run, rng, ev, null);
@@ -453,7 +458,7 @@
     const rng = HC.makeRng(run);
     const { ev, ctx } = pickEvent(run, rng);
     run.seen[ev.id] = (run.seen[ev.id] || 0) + 1;
-    run.cooldowns[ev.id] = run.turn + (ev.cd != null ? ev.cd : 10);
+    run.cooldowns[ev.id] = run.issue + cooldownIssues(ev.cd);
     const q = helpers(run);
     let choices = ev.choices
       .map((c, i) => ({ c, i }))
@@ -486,7 +491,9 @@
   }
 
   function defaultCaption(run) {
-    return SEASONS[run.season] + ', ' + run.year + '. ' + run.cityName + '.';
+    const yrs = Math.round(run.lastJump / 4);
+    const lead = run.issue === 0 ? '' : yrs <= 1 ? 'A year later\u2026 ' : ['', '', 'Two', 'Three', 'Four'][yrs] ? ['', '', 'Two', 'Three', 'Four'][yrs] + ' years later\u2026 ' : 'Years later\u2026 ';
+    return lead + run.cityName + ', ' + run.year + '.';
   }
 
   function snapshotOf(run) {
@@ -521,16 +528,22 @@
     res.text = fill(run, typeof text === 'function' ? text(run, ctx, res) : text || '', ctx);
     if (fx && fx.log) logIt(run, fill(run, fx.log, ctx), fx.kind || 'event', fx.w || 2);
     // Big moments draw the cameras.
-    if (!run.over && !run.pendingPress && run.turn - (run.lastPress || -99) >= 5) {
+    if (!run.over && !run.pendingPress && run.issue - (run.lastPress != null ? run.lastPress : -99) >= 4) {
       const kinds = res.bursts.map((b) => b.kind);
       const big = kinds.some((k) => ['rival', 'bad', 'milestone', 'injury'].includes(k)) || !!(fx && fx.cover);
-      if ((big && rng.chance(0.45)) || rng.chance(0.05)) {
+      if ((big && rng.chance(0.35)) || rng.chance(0.03)) {
         const topic = fx && fx.scandal ? 'scandal' : kinds.includes('injury') ? 'injury' : kinds.includes('rival') ? 'rival' : 'general';
         run.pendingPress = { topic, ctx: {} };
       }
     }
-    if (run.pendingPress) run.lastPress = run.turn;
-    if (!run.over) endSeason(run, rng, res);
+    if (run.pendingPress) run.lastPress = run.issue;
+    if (!run.over) {
+      // A chained follow-up (a rescue, say) happens right away; otherwise skip ahead.
+      const jump = run.queue.length ? 1 : rng.pick(JUMPS);
+      for (let i = 0; i < jump && !run.over; i++) endSeason(run, rng, res);
+      run.lastJump = jump;
+      run.issue++;
+    }
     run.result = res;
     if (run.over) run.current = null;
     return res;
@@ -702,7 +715,7 @@
         run.sponsors.push({ id: o.id, brand: o.brand, pay: o.pay, left: o.seasons, clause: o.clause, active: true, since: run.turn });
         run.counters.sponsorsSigned++;
         res.bursts.push({ text: 'KA-CHING!', kind: 'money' });
-        logIt(run, 'Signed with ' + o.brand + ' for $' + o.pay + 'k a season.', 'sponsor', 2);
+        logIt(run, 'Signed with ' + o.brand + ' for $' + o.pay * 4 + 'k a year.', 'sponsor', 2);
         if (!run.flags.firstSponsor) {
           run.flags.firstSponsor = true;
           markIssue(run, 'SPONSORED!');
@@ -731,14 +744,14 @@
     if (fx.cover) markIssue(run, fill(run, fx.cover, ctx));
     if (fx.skip) {
       for (let i = 0; i < fx.skip && !run.over; i++) endSeason(run, rng, res, true);
-      res.notes.push(fx.skip === 1 ? 'A season passes.' : fx.skip + ' seasons pass.');
+      res.notes.push('Time passes.');
     }
     if (fx.unmask) {
       run.flags.unmasked = true;
       run.exposure = 100;
       logIt(run, 'The world learned that ' + run.hero.heroName + ' is ' + run.hero.name + '.', 'identity', 5);
     }
-    if (fx.retire) retire(run, typeof fx.retire === 'string' ? fx.retire : 'retired');
+    if (fx.retire) retire(run, typeof fx.retire === 'string' ? fill(run, fx.retire, ctx) : 'retired');
     if (fx.die) die(run, fill(run, fx.die, ctx));
     // Body at zero: a coin flip with the reaper that gets worse every time.
     if (!run.over && run.body <= 0) {
@@ -780,7 +793,7 @@
     run.body = Math.min(mb, run.body + 12);
     // Burnout: hero work grinds, people you love grind it back down.
     const bonds = alive(run).filter((r) => r.status === 'ok').reduce((s, r) => s + r.bond, 0);
-    run.burnout = clamp(run.burnout + 0.5 - Math.min(6, bonds / 50) + (run.cash < 0 ? 2 : 0), 0, 100);
+    run.burnout = clamp(run.burnout - 1.2 - Math.min(3, bonds / 60) + (run.cash < 0 ? 1.5 : 0), 0, 100);
     // Money in and out.
     let income = 0;
     for (const s of run.sponsors) {
@@ -869,14 +882,14 @@
 
   function die(run, cause) {
     if (run.over) return;
-    run.over = { fate: 'died', cause, year: run.year, age: run.age, turn: run.turn };
+    run.over = { fate: 'died', cause, year: run.year, age: run.age, turn: run.turn, issue: run.issue };
     logIt(run, cap(cause) + '.', 'death', 10);
     markIssue(run, 'FINAL ISSUE');
   }
 
   function retire(run, how) {
     if (run.over) return;
-    run.over = { fate: 'retired', cause: how || 'retired', year: run.year, age: run.age, turn: run.turn };
+    run.over = { fate: 'retired', cause: how || 'retired', year: run.year, age: run.age, turn: run.turn, issue: run.issue };
     logIt(run, 'Hung up the cape at ' + run.age + '.', 'retire', 8);
     markIssue(run, 'FINAL ISSUE');
     run.current = null;
@@ -905,7 +918,7 @@
       c.rivalsReformed * 55 + bonds * 0.6 - c.scandals * 30 - c.casualties * 0.5 - c.rivalsKilled * 20 - c.sponsorsBroken * 10;
     if (run.over && run.over.fate === 'retired') score += 40;
     score = Math.max(0, Math.round(score));
-    const grade = score >= 1150 ? 'S' : score >= 950 ? 'A' : score >= 750 ? 'B' : score >= 550 ? 'C' : score >= 350 ? 'D' : 'F';
+    const grade = score >= 1080 ? 'S' : score >= 880 ? 'A' : score >= 680 ? 'B' : score >= 480 ? 'C' : score >= 300 ? 'D' : 'F';
     return { score, grade };
   }
 
@@ -914,7 +927,7 @@
   }
 
   HC.engine = {
-    ERAS, eraOf, SEASONS, rollSetup, createRun, startTurn, choose, next, retire, canRetcon, retcon,
+    ERAS, eraOf, SEASONS, JUMPS, rollSetup, createRun, startTurn, choose, next, retire, canRetcon, retcon,
     scoreRun, retconsEarned, maxBody, chronicCount, apprAvg, activeRivals, relOf, relLabel, fill,
     makeVillain, addRel, helpers, logIt, markIssue, rollCostume,
     _applyFx: applyFx,
