@@ -35,7 +35,8 @@
   function rollCostume(rng) {
     return {
       suit: rng.pick(SUITS), trim: rng.pick(TRIMS), skin: rng.pick(SKINS), hair: rng.pick(HAIRS),
-      hairStyle: rng.int(0, 3), emblem: rng.int(0, 5), mask: rng.int(0, 2),
+      hairStyle: rng.int(0, 5), emblem: rng.int(0, 5), mask: rng.pick([0, 0, 1, 1, 2, 3]),
+      face: rng.int(0, 2), pattern: rng.int(0, 3), cape: rng.chance(0.5),
     };
   }
 

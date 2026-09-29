@@ -147,7 +147,7 @@
   }
 
   function sceneHtml(run, cur, anim) {
-    const who = cur.villain ? HC.art.villain(cur.villain, { label: cur.villain.name }) : cur.art === 'hero' ? HC.art.hero(run.hero.costume, { initial: run.hero.heroName, label: run.hero.heroName }) : '';
+    const who = cur.villain ? HC.art.villain(cur.villain, { label: cur.villain.name, noBg: true }) : cur.art === 'hero' ? HC.art.hero(run.hero.costume, { initial: run.hero.heroName, label: run.hero.heroName, noBg: true }) : '';
     const issue = run.issues[run.issue];
     return (
       '<article class="panel scene ht-' + cur.scene + (anim ? ' turn-in' : '') + '">' +
@@ -347,7 +347,7 @@
       '<div class="back-row"><h2 class="banner">PRESS CONFERENCE</h2><span class="qcount">Question ' + (p.i + 1) + ' of ' + p.qs.length + '</span></div>' +
       '<article class="panel scene press-scene ht-magenta">' + HC.art.scene('press', run, { id: 'press' + p.i }) +
       '<div class="balloon">' + esc(q.q) + '</div>' +
-      '<div class="who">' + HC.art.hero(run.hero.costume, { initial: run.hero.heroName }) + '</div></article>' +
+      '<div class="who">' + HC.art.hero(run.hero.costume, { initial: run.hero.heroName, noBg: true }) + '</div></article>' +
       '<div class="timer"><i id="press-timer"></i></div>' +
       '<div class="choices">' + q.answers.map((a, i) => '<button class="choice" data-action="answer" data-i="' + i + '">' + esc(a.text) + '</button>').join('') + '</div>' +
       '<p class="muted">Answer before the timer runs out. Silence reads badly on camera.</p>' +

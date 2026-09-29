@@ -37,10 +37,10 @@ Run from `capes-and-consequences/`:
 ## Conventions
 
 - **No build step, no frameworks.** Each `js/*.js` file is an IIFE that attaches to `globalThis.HC`, so the same files load in the browser (in `index.html` order) and in Node tests via `require`.
-- **Keep the engine DOM-free.** `engine.js`, `events.js`, `press.js`, `obituary.js` and `meta.js` must run in Node. Only `art.js`, `share.js`, `ai.js` and `ui.js` touch the browser.
+- **Keep the engine DOM-free.** `engine.js`, `events.js`, `press.js`, `obituary.js` and `meta.js` must run in Node. Only `ui.js`, `share.js` and `ai.js` touch the browser; `art.js` and `portraits.js` just build SVG strings.
 - **Determinism.** All in-run randomness goes through `HC.makeRng(run)`, which keeps its state in `run.rng`. Never use `Math.random()` in simulation code; seeds and retcons depend on it.
 - **Events are data.** Add content in `js/events.js` using the effect keys documented at its top. Don't hand-write choice tags; `engine.tagsFor` derives them.
 - **Escape user text.** Hero names are user input. `ui.js` runs all engine text through `esc()`.
-- **Design.** Four process inks (red, yellow, cyan, magenta) plus rival purple, black keylines, halftone dots instead of gradients. Bangers for display, Comic Neue for lettering, Barlow Condensed for numbers. Tokens are in `css/style.css`; eras re-ink the page via `body[data-era]`.
+- **Design.** Four process inks (red, yellow, cyan, magenta) plus rival purple, black keylines, halftone dots instead of gradients. Bangers for display, Comic Neue for lettering, Barlow Condensed for numbers. Tokens are in `css/style.css`; eras re-ink the page via `body[data-era]`. Character portraits (`portraits.js`) use a different, cel-shaded animated look: flat fills, one hard violet-leaning shadow tone per color, light from the upper left.
 - When adding files the app needs offline, also add them to `SHELL` in `sw.js` and bump `VERSION`.
 - Run `npm test` and `npm run smoke` before committing gameplay or UI changes.

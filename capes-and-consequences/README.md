@@ -28,6 +28,7 @@ It's a static web app with no build step and no dependencies. Open `index.html` 
 - **The Final Issue.** An obituary, a Hall of Fame plaque or a tabloid piece written from the life log, with a legacy grade. It can be shared as an image.
 - **Optional Claude rewrite.** Add an Anthropic API key in Settings and Claude rewrites the Final Issue in the voice of the era's paper. The key stays on the device.
 - **Daily Issue.** Everyone gets the same seed each day, with best scores kept locally. You can also share any seed with a friend.
+- **Generated portraits.** Every hero and villain gets a procedural portrait in a cel-shaded animated-series look: clean linework, flat color with one hard shadow, lens-eyed masks, and villain types from brutes and armored scientists to sorcerers, crime bosses and monsters.
 - **Trading card, Long Box and Hall of Fame.** A stats card that flips, key issues as covers, and a shelf of finished heroes.
 
 ## Development
@@ -55,7 +56,8 @@ js/press.js             press conference questions and scoring
 js/obituary.js          Final Issue generator (offline)
 js/ai.js                optional Claude rewrite of the Final Issue
 js/meta.js              saves, Hall of Fame, retcons, legacy, sidekick succession
-js/art.js               procedural SVG heroes, villains and scene art
+js/art.js               procedural SVG scene backdrops
+js/portraits.js         procedural hero and villain portraits (cel-shaded animated-series look)
 js/share.js             renders the Final Issue to a PNG for the share sheet
 js/ui.js                screens and input
 sw.js                   offline cache

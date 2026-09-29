@@ -172,7 +172,7 @@
 
     // grade stamp
     ctx.save();
-    ctx.translate(W - 140, py + 40);
+    ctx.translate(px + pw - 20, py + 20);
     ctx.rotate(0.2);
     ctx.fillStyle = '#e4222b';
     ctx.beginPath();

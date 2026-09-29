@@ -45,7 +45,8 @@
 
   function rivalLine(run, r) {
     if (!r) return null;
-    const fights = r.encounters === 1 ? 'once' : r.encounters + ' times';
+    if (!r.encounters) return 'Their great unfinished rivalry was with ' + r.name + ', whom they never managed to face. ' + ({ jailed: r.name + ' is in prison.', reformed: r.name + ' later reformed.', dead: r.name + ' is dead.', retired: r.name + ' retired from villainy.', active: r.name + ' remains at large.' }[r.status] || '');
+    const fights = r.encounters === 1 ? 'once' : r.encounters === 2 ? 'twice' : r.encounters + ' times';
     const ends = {
       jailed: r.name + ' remains behind bars.',
       reformed: r.name + ' later reformed and now runs a youth boxing program.',
@@ -154,7 +155,9 @@
 
     const hl = highlights(run);
     const paras = [lede];
-    if (hl.length) paras.push('Among the moments ' + run.cityName + ' will remember: ' + hl.map((e) => lc(e.text.replace(/\.$/, '')) + ' (' + e.y + ')').join('; ') + '.');
+    const names = [run.hero.heroName, run.hero.name, run.cityName].concat(run.rivals.map((x) => x.name), run.rels.map((x) => x.alias || x.name), run.rels.map((x) => x.name), run.sponsors.map((x) => x.brand));
+    const soft = (t) => (names.some((n) => n && t.startsWith(n)) ? t : lc(t));
+    if (hl.length) paras.push('Among the moments ' + run.cityName + ' will remember: ' + hl.map((e) => soft(e.text.replace(/\.$/, '')) + ' (' + e.y + ')').join('; ') + '.');
     const rl = rivalLine(run, r);
     if (rl) paras.push(rl);
     const ml = moneyLine(run);
