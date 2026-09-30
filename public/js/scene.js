@@ -198,8 +198,8 @@ export async function createScene(canvas) {
   }
 
   /** Mark an object as struck: drives the pulse/squish/glow animation. */
-  function strike(o, t) {
-    o.hitTime = t;
+  function strike(o) {
+    o.hitTime = performance.now() / 1000;
   }
 
   function update(dt, t) {

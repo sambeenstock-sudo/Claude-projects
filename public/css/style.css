@@ -38,3 +38,114 @@ body {
   touch-action: none;
   outline: none;
 }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Start overlay */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at center, rgba(4, 5, 11, 0.6), rgba(4, 5, 11, 0.9));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.6s ease;
+  z-index: 10;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-card {
+  text-align: center;
+  max-width: 320px;
+}
+
+.intro-card h1 {
+  margin: 0 0 12px;
+  font-size: 2.4rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #a0edff, #ffb0e0, #ffe07a, #a8ffb8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.intro-card p {
+  margin: 0 0 28px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.start-btn {
+  min-width: 160px;
+  padding: 16px 40px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(160, 237, 255, 0.14);
+  box-shadow: 0 0 32px rgba(160, 237, 255, 0.35), inset 0 0 16px rgba(160, 237, 255, 0.15);
+  transition: transform 0.15s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+}
+
+.start-btn:active {
+  transform: scale(0.96);
+}
+
+.start-btn:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+.intro-card .hint {
+  margin: 20px 0 0;
+  font-size: 0.8rem;
+}
+
+/* Theme toggle */
+.theme-btn {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  z-index: 5;
+  transition: transform 0.15s ease;
+}
+
+.theme-btn[hidden] {
+  display: none;
+}
+
+.theme-btn:active {
+  transform: scale(0.94);
+}
+
+.theme-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--theme-color, #a0edff);
+  box-shadow: 0 0 10px var(--theme-color, #a0edff);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}

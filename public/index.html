@@ -21,6 +21,22 @@
 </head>
 <body>
   <canvas id="scene" aria-label="Glowing objects that play notes when tapped"></canvas>
+
+  <div id="intro" class="overlay">
+    <div class="intro-card">
+      <h1>Glowtones</h1>
+      <p>Tap the shapes to play notes.<br>Drag to glide. Tilt to drift.</p>
+      <button id="start" class="start-btn" type="button" disabled>Loading&hellip;</button>
+      <p class="hint">Sound on &middot; headphones recommended</p>
+    </div>
+  </div>
+
+  <button id="theme" class="theme-btn" type="button" hidden aria-label="Change sound theme">
+    <span class="theme-dot" aria-hidden="true"></span>
+    <span id="theme-label">Marimba</span>
+  </button>
+
+  <script src="vendor/tone/Tone.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
