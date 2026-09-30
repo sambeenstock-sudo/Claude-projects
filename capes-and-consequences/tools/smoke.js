@@ -83,7 +83,22 @@ const server = http.createServer((req, res) => {
   let pressed = false;
   let sawResult = false;
   let perks = 0;
+  const games = {};
   while (turns < 60) {
+    // Playable issues: make moves until the game is done, then see the result.
+    if (await page.$('[data-action="gamedone"]')) {
+      await click('[data-action="gamedone"]');
+      continue;
+    }
+    if (await page.$('[data-action="gm"]:not([disabled])') || await page.$('[data-action="gamego"]')) {
+      const kind = await page.evaluate(() => document.querySelector('.banner').textContent);
+      if (!games[kind]) await shot('04g-' + kind.replace(/[^A-Z]/g, '').toLowerCase());
+      games[kind] = (games[kind] || 0) + 1;
+      const go = await page.$('[data-action="gamego"]:not([disabled])');
+      if (go) await click('[data-action="gamego"]:not([disabled])');
+      else await click('[data-action="gm"]:not([disabled]):not(.on)');
+      continue;
+    }
     if (await page.$('[data-action="final"]')) break;
     if (await page.$('[data-action="pickperk"]')) {
       if (!perks) await shot('05b-perk');
@@ -115,7 +130,9 @@ const server = http.createServer((req, res) => {
       continue;
     }
     const choices = await page.$$('[data-action="choose"]');
-    await choices[turns % choices.length].click();
+    // Prefer playable choices so the smoke test covers the mini-games.
+    const play = await page.$('.choice.play');
+    await (play || choices[turns % choices.length]).click();
     await page.waitForTimeout(40);
   }
   // Hero name must be escaped, never rendered as HTML.
@@ -128,6 +145,9 @@ const server = http.createServer((req, res) => {
   await click('[data-action="play"]');
   await click('[data-action="longbox"]');
   await shot('07-longbox');
+  await click('[data-action="play"]');
+  await click('[data-action="map"]');
+  await shot('07c-map');
   await click('[data-action="play"]');
   await click('[data-action="hq"]');
   await shot('07b-hq');
@@ -171,7 +191,8 @@ const server = http.createServer((req, res) => {
 
   await browser.close();
   server.close();
-  console.log('played ' + turns + ' turns' + (pressed ? ', a press conference' : '') + (perks ? ', ' + perks + ' perk picks' : ''));
+  console.log('played ' + turns + ' turns' + (pressed ? ', a press conference' : '') + (perks ? ', ' + perks + ' perk picks' : '') + ', games: ' + JSON.stringify(games));
+  if (!Object.keys(games).length) errors.push('no playable issue came up');
   if (errors.length) {
     console.error(errors.join('\n'));
     process.exit(1);

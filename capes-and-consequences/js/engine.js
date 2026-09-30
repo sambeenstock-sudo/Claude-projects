@@ -28,6 +28,7 @@
     'training', 'proposal', 'baby', 'partner_ultimatum', 'rival_kidnap', 'kidnap_rescue', 'sponsor_renewal',
     'sponsor_appearance', 'sponsor_scandal', 'sponsor_logo', 'debt', 'loan_shark', 'nightmares', 'reporter',
     'rival_showdown', 'rival_parley', 'mentor_legacy', 'statue', 'rival_returns', 'fallen_villain', 'jail_visit', 'grief_villain',
+    'chase_rooftops', 'chase_getaway', 'chase_rival', 'gear_workshop',
   ];
   const SUBSET_KEEP = 0.55;
   // Sagas: 2-5 issues in a row with no time passing between them.
@@ -101,6 +102,7 @@
       secret: rng.pick(W.SECRETS).id,
       startYear: 1958 + rng.int(0, 14),
       startAge: rng.int(18, 22),
+      ambitions: rng.shuffle(W.AMBITIONS).slice(0, 3).map((a) => a.id),
     };
   }
 
@@ -166,6 +168,8 @@
     run.nextCrossover = rng.int(9, 12);
     run.wildcardAt = rng.int(9, 16);
     run.nextSaga = rng.int(SAGA_FIRST[0], SAGA_FIRST[1]);
+    run.ambition = pick.ambitionId || null;
+    setupWorld(run, rng);
     // Everyone starts with somebody at home.
     const famRole = rng.pick(['parent', 'grandparent', 'older sibling', 'younger sibling', 'guardian']);
     addRel(run, rng, 'family', { name: rng.pick(HC.data.FIRST) + ' ' + run.hero.name.split(' ').slice(-1)[0], kin: famRole });
@@ -195,10 +199,32 @@
   }
 
   function isGeneral(ev) {
-    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.saga || ev.cast || ev.ending || ev.trait || ev.custom);
+    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.saga || ev.cast || ev.ending || ev.trait || ev.custom || ev.genre || ev.local);
+  }
+  // Districts, townspeople, gear and the schedule for challenges and genre issues.
+  const STARTER_GEAR = { rich: 'drone', military: 'rebreather', lab: 'scanner', legacy: 'cape', time: 'tracker' };
+  function setupWorld(run, rng) {
+    const W = HC.world;
+    run.districts = rng.shuffle(W.DISTRICTS).slice(0, 6).map((name, i) => ({ id: i, name, safety: rng.int(35, 60) }));
+    const firsts = [run.hero.name.split(' ')[0]];
+    run.locals = W.LOCALS.map((l) => {
+      let name = HC.names.person(rng);
+      for (let g = 0; g < 10 && firsts.includes(name.split(' ')[0]); g++) name = HC.names.person(rng);
+      firsts.push(name.split(' ')[0]);
+      return { id: l.id, name, mood: 50, age: l.kid ? rng.int(8, 11) : null, fate: null };
+    });
+    run.gear = [];
+    addGear(run, STARTER_GEAR[run.hero.origin] || rng.pick(['grapple', 'scanner', 'smoke', 'medkit', 'tracker']));
+    run.contract = null;
+    run.contractsDone = 0;
+    run.nextContract = rng.int(6, 9);
+    run.nextGenre = rng.int(7, 12);
+    run.lastAlarm = 0;
+    run.lastGame = -9;
   }
   // Saves from before sagas and the cast systems existed.
   function upgrade(run) {
+    if (!run.districts) setupWorld(run, HC.makeRng(run));
     if (run.nextSaga == null) run.nextSaga = run.issue + 3;
     if (run.nemesis === undefined) run.nemesis = null;
     if (run.team === undefined) run.team = null;
@@ -273,6 +299,44 @@
   const mates = (run) => (teamOn(run) ? run.team.members.filter((m) => m.status === 'ok') : []);
   const nemesisOf = (run) => (run.nemesis ? run.rivals.find((r) => r.id === run.nemesis) || null : null);
 
+  // ---------- gear ----------
+  const gearDef = (id) => HC.world.GEAR.find((g) => g.id === id);
+  const hasGear = (run, id) => (run.gear || []).some((g) => g.id === id && !g.broken && (g.uses == null || g.uses > 0));
+  function addGear(run, id) {
+    const d = gearDef(id);
+    if (!d || (run.gear || []).some((g) => g.id === id)) return false;
+    run.gear.push({ id, broken: false, uses: d.uses != null ? d.uses : null });
+    return true;
+  }
+  // Three items for sale, changing every issue.
+  function armoryStock(run) {
+    const rng = HC.rngFromString('armory:' + run.seed + ':' + run.issue);
+    return rng.shuffle(HC.world.GEAR.filter((g) => !g.gift && !(run.gear || []).some((x) => x.id === g.id))).slice(0, 3).map((g) => g.id);
+  }
+  function buyGear(run, id) {
+    const d = gearDef(id);
+    if (!d || !armoryStock(run).includes(id) || run.cash < d.cost) return false;
+    run.cash -= d.cost;
+    addGear(run, id);
+    logIt(run, 'Bought a ' + d.name.toLowerCase() + '.', 'gear', 1);
+    return true;
+  }
+  function repairGear(run, id) {
+    const g = (run.gear || []).find((x) => x.id === id && x.broken);
+    if (!g || run.cash < 6) return false;
+    run.cash -= 6;
+    g.broken = false;
+    return true;
+  }
+
+  // ---------- districts and townspeople ----------
+  function districtOf(run, place) {
+    if (!run.districts || !place) return null;
+    return HC.hashString(place + ':' + run.seed) % run.districts.length;
+  }
+  const districtWord = (s) => (s >= 65 ? 'Safe' : s >= 45 ? 'Uneasy' : s >= 25 ? 'Dangerous' : 'Lost');
+  const localOf = (run, id) => (run.locals || []).find((l) => l.id === id);
+
   // ---------- rivals ----------
   function makeVillain(run, rng, opts) {
     opts = opts || {};
@@ -310,6 +374,7 @@
     const p = part || rng.pick(PARTS);
     let dmg = s.dmg;
     if (hasPerk(run, 'thick_skin')) dmg = Math.round(dmg * 0.7);
+    if (hasGear(run, 'cape')) dmg = Math.round(dmg * 0.8);
     const inj = { part: p, sev: s.lvl, word: s.word, left: rng.int(s.heal[0], s.heal[1]), chronic: false, turn: run.turn };
     run.injuries.push(inj);
     run.body -= dmg;
@@ -320,6 +385,13 @@
     res.notes.push(cap(s.word) + ' ' + p + '.');
     logIt(run, cap(s.word) + ' ' + p + ' ' + (res.where ? 'at ' + res.where : 'in the line of duty') + '.', 'injury', s.lvl * 2);
     if (s.lvl === 3) markIssue(run, 'HOSPITALIZED!');
+    const kit = (run.gear || []).find((g) => g.id === 'medkit' && !g.broken && g.uses > 0);
+    if (kit && s.lvl >= 2) {
+      kit.uses--;
+      if (!kit.uses) kit.broken = true;
+      run.body += 12;
+      res.notes.push('You patch yourself up with the field med kit' + (kit.uses ? '.' : '. That was the last of it.'));
+    }
   }
   const chronicCount = (run) => run.injuries.filter((i) => i.chronic).length;
   function maxBody(run) {
@@ -373,6 +445,7 @@
     const ctx = Object.assign({}, carry || {});
     ctx.place = ctx.place || rng.pick(HC.data.PLACES);
     ctx.civ = ctx.civ || HC.names.person(rng);
+    if (ctx.district == null) ctx.district = districtOf(run, ctx.place);
     for (const need of ev.needs || []) {
       if (need === 'rival' && ctx.rival) {
         const r = run.rivals.find((x) => x.id === ctx.rival);
@@ -397,6 +470,18 @@
           const n = nemesisOf(run);
           if (!n || n.status !== 'jailed') return null;
           ctx.rival = n.id;
+          break;
+        }
+        case 'hotDistrict': {
+          const d = (run.districts || []).filter((x) => x.safety < 28).sort((a, b) => a.safety - b.safety)[0];
+          if (!d) return null;
+          ctx.district = d.id;
+          break;
+        }
+        case 'safeDistrict': {
+          const d = (run.districts || []).filter((x) => x.safety >= 80)[0];
+          if (!d) return null;
+          ctx.district = d.id;
           break;
         }
         case 'teammate': {
@@ -481,6 +566,12 @@
           break;
         case 'teammate':
           if (!mates(run).length) return false;
+          break;
+        case 'hotDistrict':
+          if (!(run.districts || []).some((x) => x.safety < 28)) return false;
+          break;
+        case 'safeDistrict':
+          if (!(run.districts || []).some((x) => x.safety >= 80)) return false;
           break;
         case 'lostLoved':
           if (!run.rels.some((r) => r.status === 'dead' && ['sidekick', 'partner', 'ally', 'mentor'].includes(r.role))) return false;
@@ -571,11 +662,22 @@
       workplace: job.place || 'work',
       reputation: traitsNow.length ? traitsNow[0].label.toLowerCase() : 'unproven',
       paper: eraFor(run).paper,
+      district: ctx && ctx.district != null && run.districts ? run.districts[ctx.district].name : 'the neighborhood',
+      bodega: (localOf(run, 'bodega') || {}).name ? localOf(run, 'bodega').name.split(' ')[0] : 'the bodega owner',
+      cabbie: (localOf(run, 'cabbie') || {}).name ? localOf(run, 'cabbie').name.split(' ')[0] : 'the cab driver',
+      kid: (localOf(run, 'kid') || {}).name ? localOf(run, 'kid').name.split(' ')[0] : 'the kid',
+      contract: ctx && ctx.contract ? contractLabel(run, ctx.contract, ctx.contractBase) : '',
+      gear: ctx && ctx.gear ? (gearDef(ctx.gear) || {}).name || '' : '',
       cityKind: (HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || {}).short || 'the city',
     };
     return text.replace(/\{(\w+)\}/g, (m, k) => (map[k] != null && map[k] !== '' ? map[k] : m));
   }
 
+  function contractLabel(run, id, base) {
+    const c = HC.world.CONTRACTS.find((x) => x.id === id);
+    if (!c) return '';
+    return c.name ? c.label.replace('your worst district', c.name(run, { base })) : c.label;
+  }
   function mateOf(run, ctx) {
     if (!run.team) return null;
     return (ctx && ctx.mate && run.team.members.find((m) => m.id === ctx.mate)) || run.team.members.find((m) => m.status === 'ok') || null;
@@ -598,7 +700,8 @@
       if (run.age > 40 && !hasPerk(run, 'ageless')) p -= (run.age - 40) * 0.01;
       p += run.hq.gym * 0.05;
     }
-    if (check.stat === 'wits') p += run.hq.lab * 0.05;
+    if (check.stat === 'wits') p += run.hq.lab * 0.05 + (hasGear(run, 'scanner') ? 0.04 : 0);
+    if (check.gearBonus) p += check.gearBonus;
     if (check.stat === 'charm') p += (run.appr.media - 50) / 300;
     p += perkSum(run, 'check_' + check.stat);
     for (const t of tags || []) p += perkSum(run, 'tag_' + t);
@@ -618,6 +721,7 @@
     if (pt && pt.bond >= 70 && check.stat === 'charm') p += 0.03;
     if (relOf(run, 'ally')) p += 0.03;
     if (check.diff === 'rival' && r && r.id === run.nemesis) p -= 0.04;
+    if (check.diff === 'rival' && r && r.tracked) p += 0.08;
     return clamp(p, 0.05, 0.95);
   }
 
@@ -743,6 +847,74 @@
     };
   }
 
+  // A GEAR option: whatever you carry that fits this kind of crisis.
+  function buildGear(run, ev, ctx, rng) {
+    if (!ev.tags || ev.noGear || !run.gear) return null;
+    const owned = rng.shuffle(run.gear.filter((g) => !g.broken).map((g) => gearDef(g.id)).filter((d) => d && d.tags));
+    for (const d of owned) {
+      const tag = ev.tags.find((t) => d.tags.includes(t) && MOVE_BASE[t]);
+      if (!tag) continue;
+      const base = MOVE_BASE[tag];
+      const rival = rivalFor(run, ctx);
+      const ok = Object.assign({}, base.ok, { gearUse: { id: d.id, ok: true } });
+      const fail = Object.assign({}, base.fail, { gearUse: { id: d.id, ok: false } });
+      if (d.id === 'drone') ok.media = (ok.media || 0) + 4;
+      if (tag === 'fight' && rival) {
+        ok.encounter = 1;
+        fail.encounter = 1;
+        if (d.id === 'tracker') ok.tracked = true;
+        else if (ctx.rival && !ev.noJail) ok.rival = 'jailed';
+      }
+      return {
+        label: d.labels[tag],
+        check: { stat: d.stat, diff: tag === 'fight' && rival ? 'rival' : 45, mod: -10, gearBonus: 0.05 },
+        fx: ok,
+        text: d.id === 'tracker' ? 'The dart sticks. Wherever they run now, you’ll know.' : 'The ' + d.name.toLowerCase() + ' does exactly what it was built to do.',
+        fail: { fx: fail, text: 'The ' + d.name.toLowerCase() + ' fails you at the worst possible moment.' },
+        gear: d.id,
+      };
+    }
+    return null;
+  }
+
+  // ---------- two alarms at once ----------
+  const CRISIS = ['fight', 'fire', 'rescue', 'disaster', 'crowd'];
+  const firstSentence = (t) => (t.match(/^.*?[.!?](\s|$)/) || [t])[0].trim();
+  function buildAlarm(run, rng, pool) {
+    const crisis = pool.filter((e) => !e.once && !e.cast && (e.tags || []).some((t) => CRISIS.includes(t)));
+    if (crisis.length < 4) return null;
+    const a = rng.weighted(crisis, (e) => (typeof e.w === 'function' ? 1 : e.w || 1));
+    const b = rng.weighted(crisis.filter((e) => e.id !== a.id), (e) => (typeof e.w === 'function' ? 1 : e.w || 1));
+    if (!a || !b) return null;
+    const ca = bindNeeds(run, rng, a, null);
+    const cb = bindNeeds(run, rng, b, null);
+    if (!ca || !cb) return null;
+    if (cb.place === ca.place) {
+      cb.place = rng.pick(HC.data.PLACES.filter((x) => x !== ca.place));
+      cb.district = districtOf(run, cb.place);
+    }
+    const say = (ev, ctx) => {
+      const title = fill(run, pickText(rng, ev.title, run, ctx), ctx);
+      return { title, desc: firstSentence(fill(run, pickText(rng, ev.text, run, ctx), ctx)), place: ctx.place };
+    };
+    const A = say(a, ca);
+    const B = say(b, cb);
+    const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    const id = 'alarm_' + run.issue;
+    for (const k of Object.keys(run.custom)) if (k.indexOf('alarm_') === 0) delete run.custom[k];
+    const skip = (ev, ctx, S) => ({ id: ev.id, title: S.title, place: S.place, district: ctx.district, tags: ev.tags, rival: ctx.rival || null });
+    run.custom[id] = {
+      id, custom: true, alarm: true, title: 'Two Alarms', scene: 'red', art: 'city', sfx: 'WEEOO WEEOO', cover: 'TWO ALARMS!',
+      text: 'Two calls hit the scanner in the same second, from opposite ends of the city. One: ' + A.desc + ' Two: ' + B.desc + ' You can only be in one place.',
+      choices: [
+        { label: cap1(A.place) + ': ' + A.title, fx: { queue: a.id, queueCtx: ca, noTime: true, alarmSkip: skip(b, cb, B) }, text: 'You go. Behind you, the other call keeps ringing.' },
+        { label: cap1(B.place) + ': ' + B.title, fx: { queue: b.id, queueCtx: cb, noTime: true, alarmSkip: skip(a, ca, A) }, text: 'You go. Behind you, the other call keeps ringing.' },
+      ],
+    };
+    run.lastAlarm = run.issue;
+    return { ev: run.custom[id], ctx: { place: A.place, civ: ca.civ, district: ca.district } };
+  }
+
   // ---------- turn flow ----------
   function arcDue(run) {
     const a = run.arc;
@@ -802,6 +974,17 @@
         if (ctx) return { ev, ctx };
       }
     }
+    // A mid-career challenge, every seven to ten issues.
+    if (!run.contract && run.issue >= run.nextContract && HC.events.byId.contract_offer) {
+      run.nextContract = run.issue + rng.int(7, 10);
+      const defs = HC.world.CONTRACTS.filter((c) => !c.test(run, { base: c.start ? c.start(run) : null }) && (c.id !== 'district' || (run.districts || []).some((d) => d.safety < 65)));
+      if (defs.length) {
+        const c = rng.pick(defs);
+        const ev = HC.events.byId.contract_offer;
+        const ctx = bindNeeds(run, rng, ev, { contract: c.id, contractBase: c.start ? c.start(run) : null });
+        if (ctx) return { ev, ctx };
+      }
+    }
     // A saga: several issues back to back.
     if (run.issue >= run.nextSaga) {
       const done = run.flags.sagasDone || [];
@@ -816,6 +999,20 @@
         }
       }
       run.nextSaga = run.issue + 2;
+    }
+    // Now and then an issue in a completely different genre.
+    if (run.issue >= run.nextGenre) {
+      run.nextGenre = run.issue + rng.int(9, 14);
+      const done = run.flags.genresDone || [];
+      const opts = HC.events.deck.filter((e) => e.genre && !done.includes(e.genre) && !run.seen[e.id] && (!e.when || e.when(run, q)) && needsOk(run, e));
+      if (opts.length) {
+        const ev = rng.pick(opts);
+        const ctx = bindNeeds(run, rng, ev, null);
+        if (ctx) {
+          run.flags.genresDone = done.concat(ev.genre);
+          return { ev, ctx };
+        }
+      }
     }
     // Callbacks whose time has come.
     const dueSeed = run.seeds.find((s) => s.due <= run.issue);
@@ -837,7 +1034,7 @@
     const city = HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || { weights: {} };
     const chaos = run.mods.includes('chaos');
     const pool = HC.events.deck.filter((ev) => {
-      if (ev.forced || ev.chain || ev.seed || ev.crossover || ev.saga || ev.step) return false;
+      if (ev.forced || ev.chain || ev.seed || ev.crossover || ev.saga || ev.step || ev.genre) return false;
       if (run.skip[ev.id]) return false;
       if (ev.power && ev.power !== run.hero.power) return false;
       if (ev.origin && ev.origin !== run.hero.origin) return false;
@@ -853,6 +1050,11 @@
       if (ev.when && !ev.when(run, q)) return false;
       return needsOk(run, ev);
     });
+    // Sometimes two emergencies at once, and you only get to one.
+    if (run.issue >= 3 && run.issue - (run.lastAlarm || 0) >= 5 && !run.over && rng.chance(0.22)) {
+      const alarm = buildAlarm(run, rng, pool);
+      if (alarm) return alarm;
+    }
     for (let tries = 0; tries < 20 && pool.length; tries++) {
       const ev = rng.weighted(pool, (e) => {
         let w = typeof e.w === 'function' ? e.w(run, q) : e.w || 1;
@@ -861,6 +1063,7 @@
         if (e.power) w *= 2.4;
         else if (e.city || e.secret || e.job || e.trait) w *= 1.6;
         else if (e.cast) w *= 4;
+        else if (e.local) w *= 4;
         if (chaos) w *= 0.3 + ((HC.hashString(e.id + run.issue) % 100) / 100) * 2.4;
         return w / (1 + (run.seen[e.id] || 0) * 0.9);
       });
@@ -901,6 +1104,11 @@
       extra[101] = assist;
       base.push({ c: assist, i: 101 });
     }
+    const gear = base.length < 5 ? buildGear(run, ev, ctx, rng) : null;
+    if (gear) {
+      extra[102] = gear;
+      base.push({ c: gear, i: 102 });
+    }
     const rival = rivalFor(run, ctx);
     // Burnout: one option gets shaky hands.
     const shakyIdx = run.burnout >= 70 && base.length > 1 ? rng.pick(base).i : -1;
@@ -912,9 +1120,21 @@
       if (c.check && c.check.diff === 'rival' && rival && rival.adapt && rival.adapt[c.check.stat] > 0 && !hasPerk(run, 'adaptive')) tags.unshift({ text: 'THEY’RE READY', good: false, risk: true });
       if (c.move) tags.unshift({ text: 'SIGNATURE', good: true, move: true });
       if (c.assist) tags.unshift({ text: 'TEAM-UP', good: true, team: true });
+      if (c.gear) tags.unshift({ text: 'GEAR', good: true, gear: true });
       if (shaky) tags.unshift({ text: 'SHAKY', good: false, risk: true });
-      return { i, label: fill(run, c.label, ctx), tags: tags.slice(0, 4), shaky, move: !!c.move, assist: !!c.assist };
+      return { i, label: fill(run, c.label, ctx), tags: tags.slice(0, 4), shaky, move: !!c.move, assist: !!c.assist, gear: c.gear || null, pct: ch != null ? Math.round(ch * 100) : null };
     });
+    // One risky choice may become a playable mini-game instead of a dice roll.
+    if (HC.games && run.issue - (run.lastGame != null ? run.lastGame : -9) >= 1) {
+      const src = (c) => (c.i >= 100 ? extra[c.i] : ev.choices[c.i]);
+      const cands = choices.filter((c) => HC.games.kindFor(run, ev, src(c), ctx));
+      const forced = cands.find((c) => src(c).game);
+      if (cands.length && (forced || rng.chance(0.8))) {
+        const c = forced || cands[0];
+        c.game = HC.games.build(HC.games.kindFor(run, ev, src(c), ctx), run, rng, ev, ctx);
+        if (c.game) c.tags = [{ text: 'PLAY IT', good: true, play: true }].concat(c.tags.filter((t) => !t.risk || t.text === 'SHAKY')).slice(0, 4);
+      }
+    }
     const crossover = ev.crossover ? { name: ev.crossoverName || ev.crossover, beat: ev.beat, of: ev.beats || 3 } : ev.saga ? { name: ev.sagaName || ev.saga, beat: ev.beat, of: ev.beats || 3, saga: true } : null;
     run.current = {
       id: ev.id,
@@ -927,7 +1147,9 @@
       art: ev.art || (ctx.rival || ctx.villain ? 'villain' : 'hero'),
       villain: ctx.villain ? { ...ctx.villain } : rival ? { ...rival } : null,
       kind: ev.step ? 'origin' : ev.crossover ? 'crossover' : ev.saga ? 'saga' : ev.power ? 'power' : ev.seed ? 'callback' : ev.city ? 'city' : ev.secret ? 'secret' : ev.job ? 'job' : ev.ending ? 'ending' : ev.cast ? 'cast' : null,
-      kindText: ev.kindLabel || null,
+      kindText: ev.kindLabel || (ev.alarm ? 'Two alarms' : ev.local ? 'Your block' : null),
+      genre: ev.genre || null,
+      silent: !!ev.silent,
       crossover,
       ctx,
       extra,
@@ -951,7 +1173,8 @@
     return JSON.stringify(copy);
   }
 
-  function choose(run, idx) {
+  // moves: the player's inputs if the choice was played as a mini-game.
+  function choose(run, idx, moves) {
     const cur = run.current;
     if (!cur || run.result) return run.result;
     const ev = evById(run, cur.id);
@@ -966,8 +1189,23 @@
     let text = choice.text;
     const rival = rivalFor(run, ctx);
     if (choice.check) {
-      const p = chanceOf(run, choice.check, ctx, pick.shaky, ev.tags);
-      const ok = rng.chance(p);
+      let p = chanceOf(run, choice.check, ctx, pick.shaky, ev.tags);
+      if (pick.game && Array.isArray(moves)) {
+        const perf = HC.games.score(pick.game, moves);
+        p = HC.games.oddsFor(perf, p);
+        res.game = { kind: pick.game.kind, perf, summary: HC.games.summary(pick.game, perf) };
+        run.lastGame = run.issue;
+        run.counters.games = (run.counters.games || 0) + 1;
+      }
+      let ok = rng.chance(p);
+      if (!ok && hasGear(run, 'coin')) {
+        ok = true;
+        const coin = run.gear.find((g) => g.id === 'coin');
+        coin.uses = 0;
+        coin.broken = true;
+        res.notes.push('You flip the lucky coin. Heads. It never comes up heads again.');
+      }
+      res.roll = { pct: Math.round(p * 100), ok };
       res.outcome = ok ? 'ok' : 'fail';
       if (!ok) {
         fx = (choice.fail && choice.fail.fx) || {};
@@ -995,7 +1233,14 @@
     if (choice.move) run.counters.moves++;
     if (choice.assist) run.counters.teamups++;
     applyFx(run, rng, fx || {}, ctx, res, choice.trait);
+    if (res.game && res.game.kind === 'fight' && res.outcome === 'ok' && res.game.perf < 0.34) {
+      run.body -= 10;
+      res.deltas.body = (res.deltas.body || 0) - 10;
+      res.notes.push('You won, but you took a beating doing it.');
+    }
     res.text = fill(run, typeof text === 'function' ? text(run, ctx, res) : text || '', ctx);
+    if (!run.over) res.echo = echoLine(run, ev, res, ctx, rng);
+    res.headline = headlineFor(run, ev, res, fx || {}, ctx);
     if (fx && fx.log) logIt(run, fill(run, fx.log, ctx), fx.kind || 'event', fx.w || 2);
     // The origin storyline moves forward.
     if (ev.step && run.arc.origin === ev.origin) {
@@ -1035,6 +1280,7 @@
       for (let i = 0; i < jump && !run.over; i++) endSeason(run, rng, res);
       run.lastJump = jump;
       run.issue++;
+      checkContract(run, rng, res);
       const due = PERK_ISSUES.find((n) => run.issue >= n && !run.perkDone.includes(n));
       if (!run.over && due != null && !run.queue.length) {
         run.perkDone.push(due);
@@ -1049,6 +1295,128 @@
   function next(run) {
     run.current = null;
     run.result = null;
+  }
+
+  // ---------- the rest of your life, in one line ----------
+  // A short follow-up that ties the outcome to the people and choices around you.
+  function echoLine(run, ev, res, ctx, rng) {
+    if (ev.alarm || ev.silent || !rng.chance(0.5)) return null;
+    const ok = res.outcome !== 'fail';
+    const out = [];
+    const sk = relOf(run, 'sidekick');
+    const pt = relOf(run, 'partner');
+    const mt = relOf(run, 'mentor');
+    const nem = nemesisOf(run);
+    const bodega = localOf(run, 'bodega');
+    const cabbie = localOf(run, 'cabbie');
+    const kid = localOf(run, 'kid');
+    if (sk) out.push(ok ? '{sidekick}, from the next rooftop: “Show-off.”' : '{sidekick} doesn’t say anything on the way home. They don’t have to.');
+    if (pt) out.push(ok ? 'At home, {partner} has the news on with the sound off, waiting for your key in the door.' : '{partner} cleans the cut on your forehead and doesn’t ask. You love them for not asking.');
+    if (mt) out.push(ok ? '{mentor} would have done it differently. They’ll tell you so on Tuesday.' : '{mentor} calls. “Again tomorrow. Six a.m.”');
+    if (nem && nem.status === 'active' && ctx.rival !== nem.id) out.push('Somewhere across town, {nemesis} watches the footage and takes notes.');
+    if (bodega && ok) out.push('{bodega} tapes the front page to the bodega window, next to the lottery numbers.');
+    if (bodega && !ok) out.push('{bodega} sweeps up the glass outside the store without a word.');
+    if (cabbie) out.push(ok ? '{cabbie} saw the whole thing from the cab rank, and will be telling fares about it for a year.' : '{cabbie} gives you a ride home and won’t take your money.');
+    if (kid && kid.fate == null && ok) out.push('{kid} from your block has drawn a picture of it in crayon, and slips it under your door.');
+    if (ctx.district != null && run.districts && ok) out.push('People in {district} will remember this one.');
+    if (run.flags.motive_protect) out.push(ok ? 'You started this to protect people. Tonight, you did.' : 'You started this to protect people. Tonight it wasn’t enough.');
+    if (run.flags.motive_fame && ok) out.push('The flashbulbs go off, and some part of you still loves it.');
+    if (run.flags.motive_justice && !ok) out.push('The system failed them again. So did you.');
+    if (run.flags.unmasked) out.push('Your neighbors, who all know who you are now, leave a casserole on your step.');
+    if (!out.length) return null;
+    return fill(run, rng.pick(out), ctx);
+  }
+
+  // Tomorrow's front page.
+  function headlineFor(run, ev, res, fx, ctx) {
+    const paper = eraFor(run).paper;
+    const hero = run.hero.heroName.toUpperCase();
+    const rival = rivalFor(run, ctx);
+    const vil = rival ? rivalFull(rival).toUpperCase() : 'VILLAIN';
+    const place = (ctx.place || run.cityName).replace(/^the /i, '').toUpperCase();
+    const ok = res.outcome !== 'fail';
+    const tags = ev.tags || [];
+    const saves = res.deltas.saves || 0;
+    const lost = res.deltas.casualties || 0;
+    let text;
+    if (fx.cover) text = fill(run, fx.cover, ctx).toUpperCase();
+    else if (ev.alarm) text = 'TWO EMERGENCIES, ONE HERO';
+    else if (fx.rival === 'jailed' && rival) text = vil + ' BEHIND BARS';
+    else if (fx.rival === 'reformed' && rival) text = vil + ' TURNS OVER NEW LEAF';
+    else if (fx.rival === 'dead' && rival) text = vil + ' DEAD';
+    else if (fx.relStatus === 'dead') text = 'TRAGEDY STRIKES CLOSE TO HOME';
+    else if (fx.scandal) text = hero + ' IN HOT WATER';
+    else if (tags.includes('fight')) text = ok ? (rival ? hero + ' TROUNCES ' + vil : hero + ' CLEANS UP ' + place) : rival ? vil + ' GETS AWAY' : 'CHAOS AT ' + place;
+    else if (tags.includes('rescue') || tags.includes('fire')) text = ok ? 'MIRACLE AT ' + place : 'TRAGEDY AT ' + place;
+    else if (tags.includes('disaster')) text = ok ? hero + ' HOLDS THE LINE' : 'DISASTER AT ' + place;
+    else if (tags.includes('crowd')) text = ok ? 'CALM RETURNS TO ' + place : 'CITY ON EDGE';
+    else if (tags.includes('mystery')) text = ok ? 'CASE CLOSED' : 'TRAIL GOES COLD';
+    else return null;
+    const bits = [];
+    if (saves) bits.push(saves.toLocaleString('en-US') + ' saved');
+    if (lost) bits.push(lost + ' dead');
+    if (res.districtShift && run.districts) bits.push(run.districts[res.districtShift.id].name + (res.districtShift.d > 0 ? ' safer' : ' more dangerous'));
+    return { paper, text, sub: bits.join(' · ') };
+  }
+
+  // ---------- challenges ----------
+  function checkContract(run, rng, res) {
+    const c = run.contract;
+    if (!c || run.over) return;
+    const def = HC.world.CONTRACTS.find((x) => x.id === c.id);
+    if (!def) {
+      run.contract = null;
+      return;
+    }
+    const pass = def.test(run, c);
+    if (pass && (!def.passAtEnd || run.issue >= c.due)) {
+      run.contract = null;
+      run.contractsDone = (run.contractsDone || 0) + 1;
+      applyFx(run, rng, def.reward, {}, res);
+      if (def.hq) run.hq[def.hq] = Math.min(2, (run.hq[def.hq] || 0) + 1);
+      res.bursts.push({ text: 'CHALLENGE COMPLETE!', kind: 'milestone' });
+      const spare = HC.world.GEAR.filter((g) => !g.gift && !run.gear.some((x) => x.id === g.id));
+      if (spare.length && rng.chance(0.5)) applyFx(run, rng, { gear: rng.pick(spare).id }, {}, res);
+      res.notes.push('Challenge complete: ' + contractLabel(run, def.id, c.base) + '.');
+      logIt(run, 'Met the challenge: ' + contractLabel(run, def.id, c.base).toLowerCase() + '.', 'goal', 3);
+    } else if (run.issue >= c.due) {
+      run.contract = null;
+      applyFx(run, rng, { media: -4, burnout: 4 }, {}, res);
+      res.notes.push('Challenge failed: ' + contractLabel(run, def.id, c.base) + '.');
+      logIt(run, 'Fell short of a challenge.', 'goal', 1);
+    }
+  }
+  const ambitionOf = (run) => (run.ambition ? HC.world.AMBITIONS.find((a) => a.id === run.ambition) : null);
+
+  function cooldownSkip(run, id) {
+    const ev = HC.events.byId[id];
+    if (ev) run.cooldowns[id] = run.issue + cooldownIssues(ev.cd);
+  }
+  // The kid on your block grows up into whoever you taught them to be.
+  function kidGrows(run, rng, res, ctx) {
+    const k = localOf(run, 'kid');
+    if (!k || k.fate) return;
+    if (k.mood >= 65) {
+      k.fate = 'hero';
+      const r = addRel(run, rng, 'ally', { name: k.name, alias: rng.pick(GRAD_NAMES), bond: 70 });
+      r.xp = 1;
+      ctx.rel = r.id;
+      res.bursts.push({ text: 'A NEW HERO!', kind: 'good' });
+      logIt(run, 'The kid from their block, ' + k.name + ', grew up to become the hero ' + r.alias + '.', 'cast', 6);
+    } else if (k.mood >= 40) {
+      k.fate = 'cop';
+      addRel(run, rng, 'contact', { name: k.name, kin: 'police officer', bond: 60 });
+      logIt(run, 'The kid from their block, ' + k.name + ', grew up and joined the police.', 'cast', 4);
+    } else {
+      k.fate = 'villain';
+      const v = makeVillain(run, rng, { style: 'mastermind', realName: k.name, origin: 'the kid from your block', gimmick: 'knows where you live' });
+      v.grudge = 70;
+      v.turned = true;
+      run.rivals.push(v);
+      ctx.rival = v.id;
+      res.bursts.push({ text: 'NEW RIVAL!', kind: 'rival' });
+      logIt(run, 'The kid from their block, ' + k.name + ', grew up to become ' + v.name + '.', 'rival', 6);
+    }
   }
 
   // ---------- nemesis ----------
@@ -1403,6 +1771,7 @@
         logIt(run, rivalFull(rival) + ' ' + verb + '.', 'rival', fx.rival === 'active' ? 2 : 4);
       }
     }
+    if (fx.tracked && rival) rival.tracked = true;
     if (fx.makeNemesis && rival && (rival.status === 'active' || rival.status === 'jailed')) makeNemesis(run, rival, res);
     // Sponsors
     if (fx.sign && ctx.offer) {
@@ -1465,7 +1834,64 @@
     if (fx.flag) [].concat(fx.flag).forEach((f) => (run.flags[f] = true));
     if (fx.unflag) [].concat(fx.unflag).forEach((f) => delete run.flags[f]);
     if (fx.flagAdd) for (const [k, v] of Object.entries(fx.flagAdd)) run.flags[k] = (run.flags[k] || 0) + v;
-    if (fx.queue) run.queue.push({ id: fx.queue, ctx: { ...ctx }, noTime: !!fx.noTime });
+    if (fx.queue) run.queue.push({ id: fx.queue, ctx: fx.queueCtx ? { ...fx.queueCtx } : { ...ctx }, noTime: !!fx.noTime });
+    // The emergency you didn't answer plays out without you.
+    if (fx.alarmSkip) {
+      const sk = fx.alarmSkip;
+      const t = sk.tags || [];
+      const lost = t.includes('disaster') ? rng.int(12, 40) : t.includes('fire') || t.includes('rescue') ? rng.int(3, 12) : t.includes('fight') ? rng.int(1, 4) : 0;
+      const dfx = { city: -5, casualties: lost };
+      if (t.includes('crowd')) dfx.gov = -4;
+      if (t.includes('fight')) dfx.media = -3;
+      applyFx(run, rng, dfx, { district: sk.district }, res);
+      if (sk.district != null && run.districts) run.districts[sk.district].safety = clamp(run.districts[sk.district].safety - 8, 0, 100);
+      const r = sk.rival && run.rivals.find((x) => x.id === sk.rival);
+      if (r) r.grudge = clamp(r.grudge + 8, 0, 100);
+      res.notes.push('Meanwhile at ' + sk.place + ': ' + sk.title + (lost ? ' — ' + lost + ' dead, and nobody came.' : ' went badly without you.'));
+      logIt(run, 'Chose one emergency over another. At ' + sk.place + ', ' + (lost ? lost + ' died.' : 'nobody came.'), 'alarm', 3);
+      cooldownSkip(run, sk.id);
+    }
+    if (fx.contract && ctx.contract) {
+      const def = HC.world.CONTRACTS.find((x) => x.id === ctx.contract);
+      if (def) run.contract = { id: def.id, base: ctx.contractBase, due: run.issue + 1 + def.by };
+    }
+    if (fx.gear && addGear(run, fx.gear)) {
+      res.bursts.push({ text: 'NEW GEAR!', kind: 'good' });
+      res.notes.push('New gear: ' + gearDef(fx.gear).name + '.');
+      logIt(run, 'Picked up a ' + gearDef(fx.gear).name.toLowerCase() + '.', 'gear', 1);
+    }
+    if (fx.gearUse) {
+      const g = run.gear.find((x) => x.id === fx.gearUse.id);
+      run.counters.gearUses = (run.counters.gearUses || 0) + 1;
+      if (g && !fx.gearUse.ok && rng.chance(0.35)) {
+        g.broken = true;
+        res.notes.push('Your ' + gearDef(g.id).name.toLowerCase() + ' broke. You can repair it at HQ.');
+      }
+    }
+    if (fx.local) {
+      for (const [id, v] of Object.entries(fx.local)) {
+        const l = localOf(run, id);
+        if (l) l.mood = clamp(l.mood + v, 0, 100);
+      }
+    }
+    if (fx.kidGrow) kidGrows(run, rng, res, ctx);
+    // Where it happened gets safer or worse.
+    if (ctx.district != null && run.districts && run.districts[ctx.district] && !fx.alarmSkip) {
+      let d = 0;
+      if (fx.saves > 0) d += Math.min(10, 3 + Math.log10(fx.saves) * 2.5);
+      if (fx.win) d += 5;
+      if (fx.rival === 'jailed') d += 5;
+      if (fx.casualties > 0) d -= Math.min(10, 2 + fx.casualties / 4);
+      if (fx.loss) d -= 4;
+      if (fx.districtSafety) d += fx.districtSafety;
+      d = Math.round(d);
+      if (d) {
+        const D = run.districts[ctx.district];
+        const before = districtWord(D.safety);
+        D.safety = clamp(D.safety + d, 0, 100);
+        res.districtShift = { id: ctx.district, d, word: districtWord(D.safety), changed: before !== districtWord(D.safety) };
+      }
+    }
     if (fx.seed) {
       for (const s of [].concat(fx.seed)) {
         const spec = typeof s === 'string' ? { id: s } : s;
@@ -1578,6 +2004,12 @@
     run.cash += whole;
     run.cashAcc -= whole;
     run.counters.earned += income;
+    // Neighborhoods slide back without you, and the city notices how safe it feels.
+    if (run.districts) {
+      for (const D of run.districts) D.safety = clamp(D.safety + (45 - D.safety) * 0.012, 0, 100);
+      const avg = run.districts.reduce((a, D) => a + D.safety, 0) / run.districts.length;
+      run.appr.city = clamp(run.appr.city + (avg - 50) * 0.02, 0, 100);
+    }
     // Approval drifts toward what the era thinks of heroes.
     for (const k of APPR) run.appr[k] = Math.round(run.appr[k] + (era.drift[k] - run.appr[k]) * 0.06);
     run.counters.peakAppr = Math.max(run.counters.peakAppr, apprAvg(run));
@@ -1738,6 +2170,9 @@
       Math.sqrt(Math.min(c.saves, 20000)) * 2.2 + Math.log10(1 + Math.max(0, c.saves - 20000)) * 15 + years * 9 + avg * 2 + c.peakAppr * 1.5 + c.rivalsJailed * 25 +
       c.rivalsReformed * 55 + bonds * 0.6 - c.scandals * 30 - c.casualties * 0.5 - c.rivalsKilled * 20 - c.sponsorsBroken * 10 +
       (run.arc.done ? 60 : run.arc.step * 10) + c.crossovers * 25 + (c.sagas || 0) * 12 + (c.teamups || 0) * 3;
+    const amb = ambitionOf(run);
+    if (amb && run.over && amb.test(run)) score += 150;
+    score += (run.contractsDone || 0) * 20;
     const nem = nemesisOf(run);
     if (nem) score += { jailed: 40, reformed: 90, dead: 20, retired: 10 }[nem.status] || 0;
     const fate = run.over && run.over.fate;
@@ -1772,6 +2207,7 @@
     retire, endRun, canRetcon, retcon, scoreRun, retconsEarned, maxBody, chronicCount, apprAvg, activeRivals,
     relOf, relLabel, fill, makeVillain, addRel, helpers, logIt, markIssue, rollCostume, pickPerk, buyHq, perkDef,
     traitLabels, wildcardDue, addWildcard, wearOf, rivalFull, evById, isGeneral, nemesisOf, mates, teamOn, makeTeam, upgrade,
+    assistCandidates, gearDef, hasGear, addGear, armoryStock, buyGear, repairGear, districtWord, ambitionOf, contractLabel, localOf,
     _applyFx: applyFx,
   };
   HC.eraOf = eraOf;

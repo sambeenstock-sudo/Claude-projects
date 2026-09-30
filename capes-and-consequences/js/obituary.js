@@ -75,6 +75,12 @@
     if (lost.length) line += ' They never fully recovered from the loss of ' + lost.map((r) => r.name).join(' and ') + '.';
     if (sidekick) line += ' Former partner ' + (sidekick.alias || sidekick.name) + (sidekick.status === 'ok' ? ' was at their side to the end.' : ' went on to a career of their own.');
     if (mentor && mentor.alias) line += ' They trained under the legendary ' + mentor.alias + '.';
+    const kid = (run.locals || []).find((l) => l.id === 'kid' && l.fate);
+    if (kid) line += ' ' + kid.name + ', a kid from their block, ' + ({ hero: 'grew up to become a hero', cop: 'grew up to join the police', villain: 'grew up to become a villain' }[kid.fate]) + '.';
+    const amb = run.ambition && HC.world.AMBITIONS.find((x) => x.id === run.ambition);
+    if (amb) line += amb.test(run) ? ' They set out to ' + amb.obit + ', and they did.' : ' They set out to ' + amb.obit + ', and never quite got there.';
+    const gear = (run.gear || []).filter((g) => !g.broken).map((g) => HC.world.GEAR.find((x) => x.id === g.id)).filter(Boolean);
+    if (gear.length) line += ' They were buried with their ' + gear[0].name.toLowerCase() + '.';
     return line;
   }
 

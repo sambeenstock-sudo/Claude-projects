@@ -5,18 +5,27 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'sagas', 'cast', 'press', 'obituary', 'meta']) {
+for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'sagas', 'cast', 'city', 'genres', 'games', 'press', 'obituary', 'meta']) {
   require(path.join(__dirname, '..', 'js', f + '.js'));
 }
 const HC = globalThis.HC;
 const ALL_UNLOCKS = { origins: ['time', 'reformed'], powers: ['necro', 'size'] };
+
+// Plays a mini-game spec with made-up moves.
+function randomMoves(spec, rng) {
+  if (spec.kind === 'fight') return spec.rounds.map(() => rng.pick(['strike', 'block', 'dodge', 'sig', 'team', 'smoke']));
+  if (spec.kind === 'triage') return rng.shuffle(spec.people.map((_, i) => i)).slice(0, spec.picks);
+  if (spec.kind === 'clues') return rng.shuffle([0, 1, 2, 3, 4]).slice(0, spec.picks).concat(['accuse:' + rng.int(0, 2)]);
+  return spec.steps.map(() => rng.int(-1, 1));
+}
 
 function playCareer(seed, policy, opts) {
   opts = opts || {};
   const setup = HC.engine.rollSetup(seed, ALL_UNLOCKS);
   const meta = opts.meta || HC.meta.freshMeta();
   const world = opts.world || HC.meta.worldFor(meta, setup);
-  const pick = Object.assign({ originId: setup.origins[0].id, powerId: setup.powers[0].id, jobId: setup.jobs[0].id }, opts.pick || {});
+  const pick = Object.assign({ originId: setup.origins[0].id, powerId: setup.powers[0].id, jobId: setup.jobs[0].id, ambitionId: setup.ambitions[0] }, opts.pick || {});
+  const moveRng = HC.rngFromString('moves:' + seed);
   let run = HC.engine.createRun(setup, pick, world);
   const texts = [];
   let guard = 0;
@@ -24,8 +33,10 @@ function playCareer(seed, policy, opts) {
     const cur = HC.engine.startTurn(run);
     texts.push(cur.title, cur.caption, cur.text, cur.say || '', ...cur.choices.map((c) => c.label));
     const pick = policy(run, cur);
-    const res = HC.engine.choose(run, pick);
-    texts.push(res.text, ...res.notes);
+    const chosen = cur.choices.find((c) => c.i === pick);
+    const res = opts.play && chosen && chosen.game ? HC.engine.choose(run, pick, randomMoves(chosen.game, moveRng)) : HC.engine.choose(run, pick);
+    texts.push(res.text, ...res.notes, res.echo || '', res.headline ? res.headline.text + ' ' + res.headline.sub : '');
+    if (chosen && chosen.game) texts.push(...JSON.stringify(chosen.game).match(/"(text|tell|label)":"[^"]*"/g) || []);
     if (run.pendingPress) {
       const qs = HC.press.generate(run, run.pendingPress.topic);
       qs.forEach((q) => texts.push(q.q, ...q.answers.map((a) => a.text)));
@@ -51,7 +62,7 @@ test('many random careers finish cleanly', () => {
   const fates = {};
   let turns = 0;
   for (let i = 0; i < 300; i++) {
-    const { run, texts, guard } = playCareer('T' + i, randomPolicy);
+    const { run, texts, guard } = playCareer('T' + i, randomPolicy, { play: i % 2 === 0 });
     assert.ok(run.over, 'run ' + i + ' did not end (turns ' + guard + ')');
     for (const t of texts) {
       assert.ok(!/\{\w+\}/.test(t), 'unfilled token in run ' + i + ': ' + t);
@@ -272,4 +283,90 @@ test('portraits draw every species and face shape', () => {
       }
     }
   }
+});
+
+test('mini-games score perfect play as perfect and are playable end to end', () => {
+  const setup = HC.engine.rollSetup('GAMES', ALL_UNLOCKS);
+  const run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id }, {});
+  const rng = HC.rngFromString('g');
+  const villain = HC.engine.makeVillain(run, rng, {});
+  for (const kind of ['fight', 'triage', 'clues', 'chase']) {
+    for (let k = 0; k < 20; k++) {
+      const spec = HC.games.build(kind, run, rng, { tags: [kind === 'triage' ? 'fire' : 'fight'] }, { villain });
+      let best;
+      if (kind === 'fight') best = spec.rounds.map((r) => Object.keys(HC.games.COUNTER[r.actual]).find((m) => HC.games.COUNTER[r.actual][m] === 'great'));
+      if (kind === 'triage') best = spec.people.map((p, i) => [p.urg, i]).sort((a, b) => b[0] - a[0]).slice(0, spec.picks).map((x) => x[1]);
+      if (kind === 'clues') best = spec.clues.map((c, i) => (c.elim != null || c.point != null ? i : -1)).filter((i) => i >= 0).slice(0, spec.picks).concat(['accuse:' + spec.culprit]);
+      if (kind === 'chase') best = spec.steps.map((st) => st.options.findIndex((o) => o.good));
+      assert.ok(HC.games.score(spec, best) >= 0.99, kind + ' perfect play scored ' + HC.games.score(spec, best));
+      assert.ok(HC.games.score(spec, randomMoves(spec, rng)) <= 1);
+      assert.ok(HC.games.oddsFor(1, 0.3) > HC.games.oddsFor(0, 0.7), kind + ': skill should beat stats');
+    }
+  }
+  // Careers where every offered game is played.
+  let played = 0;
+  for (let i = 0; i < 30; i++) {
+    const { run: r } = playCareer('PLAY' + i, (run, cur) => (cur.choices.find((c) => c.game) || { i: careful(run, cur) }).i, { play: true });
+    played += r.counters.games || 0;
+    assert.ok(r.over);
+  }
+  console.log('games played per career', (played / 30).toFixed(1));
+  assert.ok(played / 30 >= 2, 'too few playable issues');
+});
+
+test('two alarms, genres, challenges, gear and districts all show up', () => {
+  const seen = { alarm: 0, genre: 0, contract: 0, gearOpt: 0, local: 0, headline: 0, echo: 0, shift: 0 };
+  const genres = new Set();
+  for (let i = 0; i < 40; i++) {
+    const setup = HC.engine.rollSetup('W' + i, ALL_UNLOCKS);
+    let run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id, jobId: setup.jobs[0].id, ambitionId: setup.ambitions[0] }, {});
+    for (let g = 0; g < 200 && !run.over; g++) {
+      const cur = HC.engine.startTurn(run);
+      if (cur.id.indexOf('alarm_') === 0) {
+        seen.alarm++;
+        assert.strictEqual(cur.choices.length, 2);
+      }
+      if (cur.genre) { seen.genre++; genres.add(cur.genre); }
+      if (cur.id === 'contract_offer') seen.contract++;
+      if (cur.choices.some((c) => c.gear)) seen.gearOpt++;
+      if (cur.kindText === 'Your block') seen.local++;
+      const alarm = cur.id.indexOf('alarm_') === 0;
+      const res = HC.engine.choose(run, careful(run, cur));
+      if (alarm) {
+        assert.ok(res.notes.some((n) => n.indexOf('Meanwhile') === 0), 'skipped alarm has no consequence');
+        assert.strictEqual(run.lastJump, 0, 'alarm follow-up skipped time');
+      }
+      if (res.headline) seen.headline++;
+      if (res.echo) seen.echo++;
+      if (res.districtShift) seen.shift++;
+      run.pendingPress = null;
+      if (run.pendingPerk) HC.engine.pickPerk(run, run.pendingPerk.options[0]);
+      run = JSON.parse(JSON.stringify(run));
+      HC.engine.next(run);
+    }
+    for (const a of HC.world.AMBITIONS) {
+      assert.strictEqual(typeof a.test(run), 'boolean');
+      assert.ok(typeof a.progress(run) === 'string' && !/undefined|NaN/.test(a.progress(run)), a.id);
+    }
+    const doc = HC.obituary.generate(run);
+    assert.ok(!/undefined|NaN|\{\w+\}/.test(doc.paragraphs.join(' ')), doc.paragraphs.join(' '));
+  }
+  console.log('per 40 careers', JSON.stringify(seen), 'genres', [...genres].join(','));
+  assert.ok(seen.alarm >= 15 && seen.genre >= 40 && seen.contract >= 60 && seen.gearOpt >= 30 && seen.local >= 20, JSON.stringify(seen));
+  assert.ok(seen.headline >= 200 && seen.echo >= 300 && seen.shift >= 200, JSON.stringify(seen));
+  assert.strictEqual(genres.size, 5);
+});
+
+test('gear can be bought, broken and repaired', () => {
+  const setup = HC.engine.rollSetup('GEAR', ALL_UNLOCKS);
+  const run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id }, {});
+  assert.strictEqual(run.gear.length, 1);
+  run.cash = 100;
+  const id = HC.engine.armoryStock(run)[0];
+  assert.ok(HC.engine.buyGear(run, id));
+  assert.ok(!HC.engine.buyGear(run, id), 'bought the same gear twice');
+  run.gear[0].broken = true;
+  assert.ok(!HC.engine.hasGear(run, run.gear[0].id));
+  assert.ok(HC.engine.repairGear(run, run.gear[0].id));
+  assert.ok(HC.engine.hasGear(run, run.gear[0].id));
 });

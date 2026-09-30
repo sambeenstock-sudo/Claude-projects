@@ -68,6 +68,7 @@
       powerId: ui.setup.powers[0].id,
       originId: ui.setup.origins[0].id,
       jobId: ui.setup.jobs[0].id,
+      ambitionId: ui.setup.ambitions[0],
       mods: ui.pick && !daily ? ui.pick.mods || [] : [],
       heroEdited: false,
     };
@@ -116,6 +117,9 @@
       '</div>' +
       '<span class="label">Day job</span><div class="options two">' +
       s.jobs.map((j) => '<button class="option" data-action="job" data-id="' + j.id + '" aria-pressed="' + (j.id === p.jobId) + '"><strong>' + esc(j.label) + '</strong><small>' + esc(j.blurb) + '</small></button>').join('') +
+      '</div>' +
+      '<span class="label">Your ambition (+150 score if you pull it off)</span><div class="options">' +
+      s.ambitions.map((id) => HC.world.AMBITIONS.find((a) => a.id === id)).map((a) => '<button class="option" data-action="ambition" data-id="' + a.id + '" aria-pressed="' + (a.id === p.ambitionId) + '"><strong>' + esc(a.label) + '</strong><small>' + esc(a.desc) + '</small></button>').join('') +
       '</div>' +
       (!ui.daily && modes.length ? '<span class="label">Challenge modes (+20% score each)</span><div class="options two">' + modes.map((m) => '<button class="option" data-action="mode" data-id="' + m.id + '" aria-pressed="' + p.mods.includes(m.id) + '"><strong>' + esc(m.label) + '</strong><small>' + esc(m.desc) + '</small></button>').join('') + '</div>' : '') +
       (legacyBits.length ? '<div class="panel legacy-box ht-paper"><span class="label">What the world remembers</span><ul>' + legacyBits.map((b) => '<li>' + b + '</li>').join('') + '</ul></div>' : '') +
@@ -166,6 +170,9 @@
   const ROLE_TAG = { sidekick: 'Student', ally: 'Ally', mentor: 'Mentor', partner: 'Partner', contact: 'Contact', child: 'Kid', family: 'Family' };
   function castStrip(run) {
     const out = [];
+    const amb = E.ambitionOf(run);
+    if (amb) out.push('<span class="cast goal"><i>Goal</i>' + esc(amb.label) + (amb.test(run) ? ' ✔' : '') + '</span>');
+    if (run.contract) out.push('<span class="cast deal"><i>Challenge</i>' + esc(E.contractLabel(run, run.contract.id, run.contract.base)) + ' · ' + Math.max(0, run.contract.due - run.issue) + ' left</span>');
     const nem = E.nemesisOf(run);
     if (nem && (nem.status === 'active' || nem.status === 'jailed')) out.push('<span class="cast nem"><i>Nemesis</i>' + esc(E.rivalFull(nem)) + (nem.status === 'jailed' ? ' (jailed)' : '') + '</span>');
     if (E.teamOn(run)) out.push('<span class="cast team"><i>Team</i>' + esc(run.team.name.replace(/^the /, 'The ')) + ' · ' + E.mates(run).length + '</span>');
@@ -230,18 +237,26 @@
     const cur = run.current || (res && ui.lastCur) || null;
     if (run.current) ui.lastCur = run.current;
     document.body.dataset.era = E.eraFor(run).id;
+    if (cur && cur.genre) document.body.dataset.genre = cur.genre;
+    else delete document.body.dataset.genre;
     const anim = ui.turnAnim && !motionOff();
     ui.turnAnim = false;
     let body = '';
     if (res) {
-      const outcome = res.outcome === 'ok' ? '<span class="outcome ok">SUCCESS!</span>' : res.outcome === 'fail' ? '<span class="outcome fail">IT GOES WRONG!</span>' : '';
+      const pct = res.roll ? '<span class="roll">' + res.roll.pct + '%</span>' : '';
+      const outcome = res.outcome === 'ok' ? '<span class="outcome ok">' + pct + 'SUCCESS!</span>' : res.outcome === 'fail' ? '<span class="outcome fail">' + pct + 'IT GOES WRONG!</span>' : '';
+      const h = res.headline;
       body =
+        (h ? '<div class="headline pop-in"><span class="paper">' + esc(h.paper) + '</span><strong>' + esc(h.text) + '</strong>' + (h.sub ? '<small>' + esc(h.sub) + '</small>' : '') + '</div>' : '') +
         '<div class="panel narration pop-in">' +
         '<div class="picked">▸ ' + esc(res.choice) + '</div>' + outcome +
+        (res.game ? '<div class="game-sum">' + esc(res.game.summary) + '</div>' : '') +
         '<p>' + esc(res.text) + '</p>' +
+        (res.echo ? '<p class="echo">' + esc(res.echo) + '</p>' : '') +
         (res.notes.length ? '<div class="notes">' + res.notes.map((n) => '<span>' + esc(n) + '</span>').join('') + '</div>' : '') +
         '</div>' +
-        '<div class="deltas">' + deltaChips(res.deltas) + (res.traits || []).map((t) => '<span class="tag sig">' + esc(t.toUpperCase()) + '</span>').join('') + '</div>' +
+        '<div class="deltas">' + deltaChips(res.deltas) + (res.traits || []).map((t) => '<span class="tag sig">' + esc(t.toUpperCase()) + '</span>').join('') +
+        (res.districtShift && run.districts ? '<span class="tag ' + (res.districtShift.d > 0 ? 'good' : 'bad') + '">' + esc(run.districts[res.districtShift.id].name.toUpperCase()) + (res.districtShift.changed ? ': ' + esc(res.districtShift.word.toUpperCase()) : res.districtShift.d > 0 ? ' SAFER' : ' WORSE') + '</span>' : '') + '</div>' +
         (run.over
           ? '<button class="btn block purple" data-action="final">THE FINAL ISSUE ▸</button>'
           : run.pendingPress
@@ -251,11 +266,11 @@
               : '<button class="btn block" data-action="next">NEXT ISSUE ▸</button>');
     } else if (cur) {
       body =
-        '<div class="panel narration"><p>' + esc(cur.text) + '</p></div>' +
+        '<div class="panel narration">' + (cur.silent ? '<p class="silent-dots">·&nbsp;&nbsp;·&nbsp;&nbsp;·</p>' : '<p>' + esc(cur.text) + '</p>') + '</div>' +
         '<div class="choices">' +
         cur.choices.map((c) =>
-          '<button class="choice' + (c.shaky ? ' shaky' : '') + (c.move ? ' sig' : '') + (c.assist ? ' team' : '') + '" data-action="choose" data-i="' + c.i + '"' + (c.move ? ' style="--pc:' + powerColor(run) + '"' : '') + '><span>' + esc(c.label) + '</span>' +
-          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.move ? 'sig' : t.team ? 'team' : t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
+          '<button class="choice' + (c.shaky ? ' shaky' : '') + (c.move ? ' sig' : '') + (c.assist ? ' team' : '') + (c.gear ? ' gear' : '') + (c.game ? ' play' : '') + '" data-action="choose" data-i="' + c.i + '"' + (c.move ? ' style="--pc:' + powerColor(run) + '"' : '') + '><span>' + esc(c.label) + '</span>' +
+          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.move ? 'sig' : t.team ? 'team' : t.play ? 'play' : t.gear ? 'gearT' : t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
           '</button>').join('') +
         '</div>';
     }
@@ -264,7 +279,8 @@
       '<section class="screen">' + hud(run) + (cur ? sceneHtml(run, cur, anim) : '') + body +
       '<nav class="toolbar">' +
       '<button class="tool" data-action="card">CARD<small>Stats</small></button>' +
-      '<button class="tool" data-action="longbox">LONG BOX<small>' + Object.keys(run.issues).length + ' covers</small></button>' +
+      '<button class="tool" data-action="map">MAP<small>City</small></button>' +
+      '<button class="tool" data-action="longbox">BOX<small>' + Object.keys(run.issues).length + ' covers</small></button>' +
       '<button class="tool" data-action="hq">HQ<small>$' + Math.max(0, run.cash) + 'k</small></button>' +
       '<button class="tool retcon" data-action="retcon"' + (canRetcon ? '' : ' disabled') + '>RETCON<small>' + (run.daily ? 'Off today' : run.retconUsed ? 'Used' : ui.meta.retcons + ' left') + '</small></button>' +
       '<button class="tool" data-action="menu">MENU<small>Retire · Save</small></button>' +
@@ -276,11 +292,13 @@
     return (HC.data.POWERS.find((p) => p.id === run.hero.power) || {}).color || '#1a9fd8';
   }
 
-  function choose(i) {
+  function choose(i, moves) {
     const run = ui.run;
     if (!run.current || run.result) return;
+    const c = run.current.choices.find((x) => x.i === i);
+    if (c && c.game && moves === undefined) return startGame(c);
     ui.lastCur = run.current;
-    const res = E.choose(run, i);
+    const res = E.choose(run, i, moves || undefined);
     saveRun();
     render();
     window.scrollTo(0, 0);
@@ -370,9 +388,209 @@
           (lvl >= 2 ? '<span class="tag good">MAXED</span>' : '<button class="btn small' + (run.cash >= cost ? '' : ' white') + '" data-action="buyhq" data-id="' + h.id + '"' + (run.cash >= cost ? '' : ' disabled') + '>' + (lvl ? 'UPGRADE' : 'BUILD') + ' \u00B7 $' + cost + 'k</button>') +
           '</div>';
       }).join('') +
-      '</div></section>'
+      '</div>' + armoryHtml(run) + '</section>'
     );
   }
+  function armoryHtml(run) {
+    const own = (run.gear || []).map((g) => {
+      const d = E.gearDef(g.id);
+      return '<div class="panel hq-item"><div class="hq-head"><strong>' + esc(d.name) + '</strong>' + (g.broken ? '<span class="tag bad">' + (g.uses === 0 ? 'USED UP' : 'BROKEN') + '</span>' : '<span class="tag good">READY</span>') + '</div><small>' + esc(d.desc) + '</small>' +
+        (g.broken && g.uses !== 0 ? '<button class="btn small' + (run.cash >= 6 ? '' : ' white') + '" data-action="fixgear" data-id="' + g.id + '"' + (run.cash >= 6 ? '' : ' disabled') + '>REPAIR · $6k</button>' : '') + '</div>';
+    });
+    const stock = E.armoryStock(run).map((id) => {
+      const d = E.gearDef(id);
+      return '<div class="panel hq-item"><div class="hq-head"><strong>' + esc(d.name) + '</strong></div><small>' + esc(d.desc) + '</small><button class="btn small' + (run.cash >= d.cost ? '' : ' white') + '" data-action="buygear" data-id="' + id + '"' + (run.cash >= d.cost ? '' : ' disabled') + '>BUY · $' + d.cost + 'k</button></div>';
+    });
+    return '<h2 class="banner" style="margin-top:6px">ARMORY</h2><span class="label">Your gear</span><div class="hq-list">' + (own.join('') || '<p class="muted">Nothing yet.</p>') + '</div>' +
+      '<span class="label">For sale this issue</span><div class="hq-list">' + (stock.join('') || '<p class="muted">Sold out.</p>') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- playable issues
+  function startGame(c) {
+    ui.game = { i: c.i, label: c.label, spec: c.game, moves: [], used: [], log: [], sel: [], started: performance.now() };
+    ui.screen = 'game';
+    const layer = document.querySelector('.bursts');
+    if (layer) layer.innerHTML = '';
+    render();
+    window.scrollTo(0, 0);
+    if (c.game.kind === 'chase') tickChase();
+  }
+  const CHASE_SECONDS = 5;
+  function tickChase() {
+    cancelAnimationFrame(ui.chaseRaf);
+    const g = ui.game;
+    if (!g || g.spec.kind !== 'chase') return;
+    g.started = performance.now();
+    const step = () => {
+      if (ui.screen !== 'game' || ui.game !== g || gameDone(g)) return;
+      const t = (performance.now() - g.started) / 1000;
+      const bar = document.getElementById('chase-timer');
+      if (bar) bar.style.transform = 'scaleX(' + Math.max(0, 1 - t / CHASE_SECONDS) + ')';
+      if (t >= CHASE_SECONDS) return gameMove('-1');
+      ui.chaseRaf = requestAnimationFrame(step);
+    };
+    ui.chaseRaf = requestAnimationFrame(step);
+  }
+  function gameDone(g) {
+    const sp = g.spec;
+    if (sp.kind === 'fight') return g.moves.length >= sp.rounds.length;
+    if (sp.kind === 'triage') return g.moves.length >= sp.picks;
+    if (sp.kind === 'clues') return g.moves.some((m) => typeof m === 'string');
+    if (sp.kind === 'chase') return g.moves.length >= sp.steps.length;
+    return true;
+  }
+  function gameMove(v) {
+    const g = ui.game;
+    if (!g || gameDone(g)) return;
+    const sp = g.spec;
+    if (sp.kind === 'fight') {
+      const r = HC.games.step(sp, g.moves.length, v, g.used);
+      g.log.push(r);
+      g.moves.push(v);
+      if (['sig', 'team', 'smoke'].includes(v)) g.used.push(v);
+      buzz(r.quality === 'bad' ? [40, 30, 60] : 25);
+    } else if (sp.kind === 'triage') {
+      const n = Number(v);
+      g.sel = g.sel.includes(n) ? g.sel.filter((x) => x !== n) : g.sel.length < sp.picks ? g.sel.concat(n) : g.sel;
+    } else if (sp.kind === 'clues') {
+      if (v.indexOf('accuse:') === 0) {
+        g.log.push(HC.games.step(sp, 0, v));
+        g.moves.push(v);
+      } else {
+        const n = Number(v);
+        const picked = g.moves.filter((m) => typeof m === 'number');
+        if (picked.includes(n) || picked.length >= sp.picks) return;
+        g.moves.push(n);
+      }
+    } else if (sp.kind === 'chase') {
+      const n = Number(v);
+      const r = HC.games.step(sp, g.moves.length, n);
+      g.log.push(r);
+      g.moves.push(n);
+      buzz(r.quality === 'bad' ? [40, 30, 60] : 20);
+      render();
+      if (!gameDone(g)) tickChase();
+      return;
+    }
+    render();
+  }
+  function gameCommit() {
+    const g = ui.game;
+    if (!g || g.spec.kind !== 'triage' || g.sel.length < g.spec.picks) return;
+    g.moves = g.sel.slice();
+    g.log = g.moves.map((m) => HC.games.step(g.spec, 0, m));
+    render();
+  }
+  function gameFinish(played) {
+    const g = ui.game;
+    if (!g) return;
+    cancelAnimationFrame(ui.chaseRaf);
+    ui.game = null;
+    ui.screen = 'play';
+    ui.turnAnim = false;
+    choose(g.i, played ? g.moves : null);
+  }
+  const GAME_TITLE = { fight: 'FIGHT!', triage: 'WHO DO YOU SAVE?', clues: 'THE INVESTIGATION', chase: 'THE CHASE' };
+  const GAME_HINT = {
+    fight: 'Read the tell. Dodge big swings, hit grapplers first, block blasts. Villains who know you may fake it.',
+    triage: 'You can only reach some of them. Pick who needs you most.',
+    clues: 'Follow a few leads, then accuse one suspect. Choose your leads well.',
+    chase: 'Choose fast. Hesitate and they’re gone.',
+  };
+  function gameScreen() {
+    const run = ui.run;
+    const g = ui.game;
+    if (!g) return playScreen();
+    const sp = g.spec;
+    const cur = run.current;
+    const done = gameDone(g);
+    const q = (x) => '<span class="q ' + x.quality + '">' + (x.quality === 'great' ? '✔' : x.quality === 'ok' ? '~' : '✘') + '</span>';
+    const b = (v, label, cls, dis) => '<button class="choice' + (cls ? ' ' + cls : '') + '" data-action="gm" data-v="' + esc(v) + '"' + (dis ? ' disabled' : '') + '><span>' + esc(label) + '</span></button>';
+    let bodyHtml = '';
+    if (sp.kind === 'fight') {
+      const r = g.moves.length;
+      const who = cur && cur.villain ? HC.art.villain(cur.villain, { noBg: true, label: cur.villain.name }) : '';
+      bodyHtml += '<article class="panel scene ht-red game-scene">' + HC.art.scene('city', run, cur || { id: 'g' }) + (who ? '<div class="who">' + who + '</div>' : '') +
+        '<div class="caption">Round ' + Math.min(r + 1, sp.rounds.length) + ' of ' + sp.rounds.length + '</div>' +
+        (!done ? '<div class="balloon' + (who ? ' left' : '') + '">' + esc(sp.rounds[r].tell) + '</div>' : '') + '</article>';
+      bodyHtml += g.log.map((x, k) => '<div class="glog">' + q(x) + '<b>R' + (k + 1) + '</b> ' + esc(x.text) + '</div>').join('');
+      if (!done) {
+        bodyHtml += '<div class="choices fight-moves">' + b('strike', 'STRIKE') + b('block', 'BLOCK') + b('dodge', 'DODGE') +
+          (sp.sig && !g.used.includes('sig') ? b('sig', 'SIGNATURE: ' + sp.sig, 'sig') : '') +
+          (sp.team && !g.used.includes('team') ? b('team', 'TEAM-UP: ' + sp.team, 'team') : '') +
+          (sp.smoke && !g.used.includes('smoke') ? b('smoke', 'SMOKE PELLET', 'gear') : '') + '</div>';
+      }
+    } else if (sp.kind === 'triage') {
+      const committed = g.moves.length > 0;
+      bodyHtml += '<p class="muted">' + (committed ? 'You made your choices.' : 'Pick ' + sp.picks + '. ' + g.sel.length + ' chosen.') + '</p><div class="triage">' +
+        sp.people.map((p, k) => {
+          const picked = committed ? g.moves.includes(k) : g.sel.includes(k);
+          const reveal = committed ? '<small class="urg u' + p.urg + '">' + (p.urg === 3 ? 'CRITICAL' : p.urg === 2 ? 'IN DANGER' : 'WAS FINE') + '</small>' : '';
+          return '<button class="person' + (picked ? ' on' : '') + '" data-action="gm" data-v="' + k + '"' + (committed ? ' disabled' : '') + '><span>' + esc(p.text) + '</span>' + reveal + '</button>';
+        }).join('') + '</div>' +
+        (!committed ? '<button class="btn block" data-action="gamego"' + (g.sel.length < sp.picks ? ' disabled' : '') + '>GO! ▸</button>' : '');
+    } else if (sp.kind === 'clues') {
+      const picked = g.moves.filter((m) => typeof m === 'number');
+      bodyHtml += '<p class="muted">' + (picked.length < sp.picks ? 'Follow ' + (sp.picks - picked.length) + ' more lead' + (sp.picks - picked.length === 1 ? '' : 's') + '.' : 'Now make your accusation.') + '</p><div class="clues">' +
+        sp.clues.map((c, k) => '<button class="clue' + (picked.includes(k) ? ' on' : '') + '" data-action="gm" data-v="' + k + '"' + (picked.includes(k) || picked.length >= sp.picks || done ? ' disabled' : '') + '><strong>' + esc(c.label) + '</strong>' + (picked.includes(k) ? '<small>' + esc(c.text) + '</small>' : '') + '</button>').join('') + '</div>';
+      if (picked.length >= sp.picks || done) {
+        bodyHtml += '<span class="label">Accuse</span><div class="choices">' + sp.suspects.map((x, k) => b('accuse:' + k, x.name + ', ' + x.role, '', done)).join('') + '</div>';
+      }
+      bodyHtml += g.log.map((x) => '<div class="glog">' + q(x) + esc(x.text) + '</div>').join('');
+    } else if (sp.kind === 'chase') {
+      const st = sp.steps[g.moves.length];
+      bodyHtml += g.log.map((x, k) => '<div class="glog">' + q(x) + esc(sp.steps[k].text) + ' ' + esc(x.text) + '</div>').join('');
+      if (!done) {
+        bodyHtml += '<div class="panel narration chase-step"><p>' + esc(st.text) + '</p></div><div class="timer"><i id="chase-timer"></i></div>' +
+          '<div class="choices">' + st.options.map((o, k) => b(k, o.label)).join('') + '</div>';
+      }
+    }
+    return (
+      '<section class="screen">' + hud(run) +
+      '<div class="back-row"><h2 class="banner">' + GAME_TITLE[sp.kind] + '</h2>' + (!done ? '<button class="chip-btn" data-action="gameskip">Roll dice</button>' : '') + '</div>' +
+      '<div class="caption">▸ ' + esc(g.label) + '</div>' +
+      (!g.moves.length ? '<p class="muted">' + esc(GAME_HINT[sp.kind]) + '</p>' : '') +
+      bodyHtml +
+      (done ? '<button class="btn block" data-action="gamedone">SEE HOW IT ENDS ▸</button>' : '') +
+      '</section>'
+    );
+  }
+
+  // ---------------------------------------------------------------- the city
+  const SAFE_COLOR = (v) => (v >= 65 ? 'var(--cyan)' : v >= 45 ? 'var(--yellow)' : v >= 25 ? '#ff7a1a' : 'var(--red)');
+  function mapScreen() {
+    const run = ui.run;
+    const ds = run.districts || [];
+    const cells = [[8, 8], [104, 8], [200, 8], [8, 104], [104, 104], [200, 104]];
+    let svg = '<svg class="citymap" viewBox="0 0 296 200" role="img" aria-label="Map of ' + esc(run.cityName) + '">';
+    ds.forEach((d, k) => {
+      const [x, y] = cells[k];
+      svg += '<rect x="' + x + '" y="' + y + '" width="88" height="88" fill="' + SAFE_COLOR(d.safety) + '" stroke="#16120f" stroke-width="3"/>';
+      for (let bl = 0; bl < 4; bl++) svg += '<rect x="' + (x + 10 + bl * 18) + '" y="' + (y + 62 - (bl % 2) * 8) + '" width="12" height="' + (24 + (bl % 2) * 8) + '" fill="#16120f" opacity=".25"/>';
+      svg += '<text x="' + (x + 44) + '" y="' + (y + 22) + '" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="12" fill="#16120f"' + (d.name.length > 9 ? ' textLength="78" lengthAdjust="spacingAndGlyphs"' : '') + '>' + esc(d.name.toUpperCase()) + '</text>';
+      svg += '<text x="' + (x + 44) + '" y="' + (y + 40) + '" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11" fill="#16120f">' + esc(E.districtWord(d.safety).toUpperCase()) + '</text>';
+    });
+    svg += '<path d="M0 100 Q60 90 150 100 T296 98" fill="none" stroke="#1a9fd8" stroke-width="6" opacity=".8"/></svg>';
+    const hearts = (v) => (v >= 75 ? '♥♥♥' : v >= 50 ? '♥♥' : v >= 25 ? '♥' : '♡');
+    const locals = (run.locals || []).map((l) => {
+      const def = HC.world.LOCALS.find((x) => x.id === l.id) || {};
+      const years = l.age != null ? l.age + Math.floor(run.turn / 4) : null;
+      const role = years != null && years >= 18 ? 'grew up on your block' : def.role || '';
+      const age = years != null ? ', age ' + years : '';
+      const fate = l.fate === 'hero' ? ' · grew up to be a hero' : l.fate === 'cop' ? ' · joined the police' : l.fate === 'villain' ? ' · turned to crime' : '';
+      return '<div><span>' + esc(l.name) + ' · ' + esc(role) + esc(age + fate) + '</span><span class="status ok">' + hearts(l.mood) + '</span></div>';
+    });
+    return (
+      '<section class="screen">' +
+      '<div class="back-row"><h2 class="banner">' + esc(run.cityName.toUpperCase()) + '</h2><button class="chip-btn" data-action="play">Back</button></div>' +
+      '<div class="panel map-panel">' + svg + '</div>' +
+      '<p class="muted">Districts get safer when you save people and win fights there, and slide back when you’re busy elsewhere. A safe city raises your City rating. A lost district fights back.</p>' +
+      '<div class="roster">' + ds.map((d) => '<div><span>' + esc(d.name) + '</span><span class="dbar"><i style="width:' + Math.round(d.safety) + '%;background:' + SAFE_COLOR(d.safety) + '"></i></span></div>').join('') + '</div>' +
+      '<span class="label">People on your block</span><div class="roster">' + locals.join('') + '</div>' +
+      '</section>'
+    );
+  }
+
 
   function doRetcon() {
     const run = ui.run;
@@ -497,6 +715,8 @@
         .map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') +
       '</div>' +
       '<span class="label">Reputation</span>' + (traits.length ? '<div class="tags">' + traits.map((t) => '<span class="tag sig">' + esc(t.label) + '</span>').join('') + '</div>' : '<p class="muted">Still finding out who you are.</p>') +
+      (E.ambitionOf(run) ? '<span class="label">Ambition</span><div class="roster"><div><span>' + esc(E.ambitionOf(run).label) + ': ' + esc(E.ambitionOf(run).progress(run)) + '</span><span class="status ' + (E.ambitionOf(run).test(run) ? 'ok' : 'active') + '">' + (E.ambitionOf(run).test(run) ? 'on track' : 'not yet') + '</span></div></div>' : '') +
+      '<span class="label">Gear</span>' + roster((run.gear || []).map((g) => '<div><span>' + esc(E.gearDef(g.id).name) + '</span><span class="status ' + (g.broken ? 'dead' : 'ok') + '">' + (g.broken ? (g.uses === 0 ? 'used up' : 'broken') : 'ready') + '</span></div>')) +
       '<span class="label">Perks</span>' + roster(perks) +
       '<span class="label">Life</span>' + roster(life) +
       '<span class="label">Rogues gallery</span>' + roster(rivals) +
@@ -763,6 +983,9 @@
     '<p><b>Villains learn.</b> Beat one the same way twice and they\u2019ll be <span class="tag risk">READY</span> for it. Villains who beat you get stronger.</p>' +
     '<p><b>Sagas.</b> Every six to nine issues a saga begins: two to five issues in a row with no time passing between them, inspired by the great comic book storylines. What you choose in one part changes the next.</p>' +
     '<p><b>Your cast matters.</b> Early on you pick who is in your corner. A student, mentor, ally, team or police contact can offer a <span class="tag team">TEAM-UP</span> in a crisis, and the closer you are (the hearts), the better it goes. Neglected students can turn on you. The rival who keeps coming back becomes your <b>nemesis</b>: they escape more, fight harder and go after the people you love.</p>' +
+    '<p><b>Some choices are playable.</b> A choice tagged <span class="tag play">PLAY IT</span> becomes a quick fight, rescue, investigation or chase. How well you play sets your odds. You can always just roll the dice instead.</p>' +
+    '<p><b>Two alarms.</b> Sometimes two emergencies hit at once and you can only answer one. The other plays out without you, and it makes the paper.</p>' +
+    '<p><b>Goals.</b> Pick an ambition when you create your hero, and take on challenges mid-career for rewards. Gear from the workshop and the HQ armory adds <span class="tag gearT">GEAR</span> options, and can break. The MAP shows how safe each district is and the people on your block, who grow and change with you.</p>' +
     '<p><b>Level up.</b> A few times per career you pick one of three perks. Spend money on your hideout (HQ). About every twelve issues, a three-part crossover event hits the city.</p>' +
     '<p><b>Nothing heals completely.</b> Bad breaks can become permanent. Sponsors pay, but read the clause.</p>' +
     '<p><b>Retcons</b> undo your last choice, once per hero. Earn more with a good legacy grade.</p>' +
@@ -805,7 +1028,8 @@
   // ---------------------------------------------------------------- routing
   function render() {
     const scr = ui.screen;
-    if (!['play', 'press', 'card', 'longbox', 'perk', 'hq'].includes(scr)) document.body.dataset.era = ui.final ? E.eraOf(ui.final.rec.endYear).id : 'golden';
+    if (scr !== 'play' && scr !== 'game') delete document.body.dataset.genre;
+    if (!['play', 'press', 'card', 'longbox', 'perk', 'hq', 'map', 'game'].includes(scr)) document.body.dataset.era = ui.final ? E.eraOf(ui.final.rec.endYear).id : 'golden';
     const html =
       scr === 'title' ? titleScreen()
         : scr === 'setup' ? setupScreen()
@@ -814,6 +1038,8 @@
               : scr === 'card' ? cardScreen()
                 : scr === 'perk' ? perkScreen()
                 : scr === 'hq' ? hqScreen()
+                : scr === 'map' ? mapScreen()
+                : scr === 'game' ? gameScreen()
                 : scr === 'longbox' ? longboxScreen()
                   : scr === 'final' ? finalScreen()
                     : scr === 'hall' ? hallScreen()
@@ -857,6 +1083,18 @@
       }
       case 'origin': ui.pick.originId = el.dataset.id; return render();
       case 'job': ui.pick.jobId = el.dataset.id; return render();
+      case 'ambition': ui.pick.ambitionId = el.dataset.id; return render();
+      case 'gm': return gameMove(el.dataset.v);
+      case 'gamego': return gameCommit();
+      case 'gamedone': return gameFinish(true);
+      case 'gameskip': return gameFinish(false);
+      case 'map': return go('map');
+      case 'buygear':
+        if (E.buyGear(ui.run, el.dataset.id)) { saveRun(); buzz(30); render(); showBursts([{ text: 'NEW GEAR!', kind: 'money' }]); }
+        return;
+      case 'fixgear':
+        if (E.repairGear(ui.run, el.dataset.id)) { saveRun(); render(); }
+        return;
       case 'mode': {
         const id = el.dataset.id;
         ui.pick.mods = ui.pick.mods.includes(id) ? ui.pick.mods.filter((m) => m !== id) : ui.pick.mods.concat(id);

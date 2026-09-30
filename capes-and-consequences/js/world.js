@@ -101,5 +101,60 @@
     { id: 'signature', name: 'Signature Move', desc: 'Use your signature power move ten times.', test: (r) => r.counters.moves >= 10 },
   ];
 
-  HC.world = { CITY_TYPES, SECRETS, JOBS, PERKS, MODES, ACHIEVEMENTS };
+  // ---------------------------------------------------------------- ambitions
+  // Picked at setup. Checked when the career ends; progress shows on the card.
+  const nemOf = (r) => r.nemesis && r.rivals.find((v) => v.id === r.nemesis);
+  const AMBITIONS = [
+    { id: 'nemesis', obit: 'end their nemesis', label: 'End your nemesis', desc: 'Finish your career with your nemesis in prison, reformed or dead.', test: (r) => { const n = nemOf(r); return !!n && ['jailed', 'reformed', 'dead'].includes(n.status); }, progress: (r) => { const n = nemOf(r); return n ? rivalName(n) + ': ' + n.status : 'No nemesis yet'; } },
+    { id: 'saves', obit: 'save ten thousand people', label: 'Save ten thousand', desc: 'Save 10,000 people over your career.', test: (r) => r.counters.saves >= 10000, progress: (r) => r.counters.saves.toLocaleString('en-US') + ' of 10,000' },
+    { id: 'mask', obit: 'keep their mask on', label: 'Keep the mask on', desc: 'Last at least 25 issues and never get unmasked.', test: (r) => !r.flags.unmasked && r.issue >= 25, progress: (r) => (r.flags.unmasked ? 'Unmasked' : 'Issue ' + r.issue + ' of 25, still masked') },
+    { id: 'redeemer', obit: 'prove anyone can change', label: 'Everyone can change', desc: 'Reform two villains.', test: (r) => r.counters.rivalsReformed >= 2, progress: (r) => r.counters.rivalsReformed + ' of 2 reformed' },
+    { id: 'successor', obit: 'raise a successor', label: 'Raise a successor', desc: 'Train a student until they become a hero in their own right.', test: (r) => r.rels.some((x) => x.role === 'ally' && x.status === 'ok' && x.xp > 0), progress: (r) => (r.rels.some((x) => x.role === 'ally' && x.xp > 0) ? 'Done' : r.rels.some((x) => x.role === 'sidekick' && x.status === 'ok') ? 'Training a student' : 'No student yet') },
+    { id: 'clean', obit: 'keep their hands clean', label: 'No blood on your hands', desc: 'Never kill a villain, and lose fewer than 60 people.', test: (r) => r.counters.rivalsKilled === 0 && r.counters.casualties < 60, progress: (r) => r.counters.casualties + ' lost, ' + r.counters.rivalsKilled + ' killed' },
+    { id: 'beloved', obit: 'be loved by their city', label: 'Beloved', desc: 'End your career with average approval of 70 or more.', test: (r) => HC.engine.apprAvg(r) >= 70, progress: (r) => 'Approval ' + HC.engine.apprAvg(r) + ' of 70' },
+    { id: 'family', obit: 'have it all', label: 'Have it all', desc: 'Get married and raise a child without quitting the cape.', test: (r) => !!r.flags.married && r.rels.some((x) => x.role === 'child' && x.status === 'ok'), progress: (r) => (r.flags.married ? 'Married' : 'Single') + ', ' + (r.rels.some((x) => x.role === 'child') ? 'a child' : 'no children') },
+    { id: 'safe', obit: 'clean up the city', label: 'Clean up the city', desc: 'End your career with four of the six districts Safe.', test: (r) => (r.districts || []).filter((d) => d.safety >= 65).length >= 4, progress: (r) => (r.districts || []).filter((d) => d.safety >= 65).length + ' of 4 districts safe' },
+    { id: 'long', obit: 'wear the mask for thirty years', label: 'Thirty years', desc: 'Stay behind the mask for thirty years.', test: (r) => r.turn >= 120, progress: (r) => Math.floor(r.turn / 4) + ' of 30 years' },
+    { id: 'rich', obit: 'die rich', label: 'Die rich', desc: 'End your career with $150k or more.', test: (r) => r.cash >= 150, progress: (r) => '$' + r.cash + 'k of $150k' },
+  ];
+  const rivalName = (n) => n.name + (n.epithet ? ' ' + n.epithet : '');
+
+  // ---------------------------------------------------------------- mid-career challenges
+  // Offered every seven to ten issues. `start` snapshots what's needed; `test` passes/fails it.
+  const CONTRACTS = [
+    { id: 'press', label: 'Get Press to 65 within four issues', by: 4, reward: { cash: 20, media: 4 }, pitch: 'A network wants you for a prime-time special, if your press numbers are good enough.', test: (r) => r.appr.media >= 65 },
+    { id: 'city', label: 'Get City to 70 within four issues', by: 4, reward: { gov: 6, cash: 10 }, pitch: 'The mayor will fund your hideout if the city loves you.', test: (r) => r.appr.city >= 70, hq: 'gym' },
+    { id: 'jail', label: 'Put a villain behind bars within four issues', by: 4, reward: { gov: 8, cash: 12 }, pitch: 'The district attorney needs a conviction before the election.', start: (r) => r.counters.rivalsJailed, test: (r, c) => r.counters.rivalsJailed > c.base },
+    { id: 'saves', label: 'Save 200 more people within four issues', by: 4, reward: { city: 6, cash: 10 }, pitch: 'A charity will match every life you save with a donation to the children’s hospital.', start: (r) => r.counters.saves, test: (r, c) => r.counters.saves - c.base >= 200 },
+    { id: 'calm', label: 'Get Stress under 35 within three issues', by: 3, reward: { body: 15, charm: 2 }, pitch: 'Your doctor has given you an ultimatum.', test: (r) => r.burnout < 35 },
+    { id: 'unhurt', label: 'Go three issues without a new injury', by: 3, reward: { cash: 15, media: 3 }, pitch: 'An insurance company will cover you, if you can stay in one piece.', start: (r) => r.counters.bones + r.injuries.length, test: (r, c) => r.counters.bones + r.injuries.filter((i) => !i.chronic).length <= c.base, passAtEnd: true },
+    { id: 'bond', label: 'Get someone close to three hearts within four issues', by: 4, reward: { burnout: -10, charm: 2 }, pitch: 'Someone you love told you they feel like a stranger.', test: (r) => r.rels.some((x) => x.status === 'ok' && x.bond >= 75) },
+    { id: 'district', label: 'Make your worst district Safe within five issues', by: 5, reward: { city: 8, gov: 4 }, pitch: 'The neighborhood association has asked for you by name.', start: (r) => { const d = (r.districts || []).slice().sort((a, b) => a.safety - b.safety)[0]; return d ? d.id : null; }, test: (r, c) => { const d = (r.districts || []).find((x) => x.id === c.base); return !!d && d.safety >= 65; }, name: (r, c) => { const d = (r.districts || []).find((x) => x.id === c.base); return d ? d.name : 'your worst district'; } },
+  ];
+
+  // ---------------------------------------------------------------- gear
+  // Active gear adds a GEAR option to crises with matching tags. Passive gear
+  // works in the background. Gear can break when a gear move fails.
+  const GEAR = [
+    { id: 'grapple', name: 'Grapple line', desc: 'A GEAR option in rescues, fires and fights. Lets you reach one more person in rescues.', cost: 18, tags: ['rescue', 'fire', 'fight'], stat: 'power', labels: { rescue: 'Swing in on the grapple line', fire: 'Grapple across from the next roof', fight: 'Grapple line: yank them off their feet' } },
+    { id: 'scanner', name: 'Police scanner', desc: 'Better odds on every Wits check, a GEAR option in mysteries, and one extra clue in investigations.', cost: 12, tags: ['mystery', 'crowd'], stat: 'wits', labels: { mystery: 'You heard it on the scanner first', crowd: 'Scanner: get ahead of the police lines' } },
+    { id: 'cape', name: 'Armored cape', desc: 'Injuries hurt 20% less.', cost: 22, passive: true },
+    { id: 'smoke', name: 'Smoke pellets', desc: 'A GEAR option in fights and riots, and a free reset once per fight.', cost: 10, tags: ['fight', 'crowd'], stat: 'wits', labels: { fight: 'Smoke pellets: vanish and hit from behind', crowd: 'Smoke pellets: scatter the crowd without a fight' } },
+    { id: 'medkit', name: 'Field med kit', desc: 'Patches you up after your next two injuries.', cost: 10, passive: true, uses: 2 },
+    { id: 'rebreather', name: 'Rebreather', desc: 'A GEAR option in fires and disasters.', cost: 14, tags: ['fire', 'disaster'], stat: 'power', labels: { fire: 'Rebreather on. Straight through the smoke.', disaster: 'Rebreather on. Into the gas.' } },
+    { id: 'tracker', name: 'Tracker darts', desc: 'A GEAR option in fights: tag a villain so they can’t hide.', cost: 12, tags: ['fight'], stat: 'wits', labels: { fight: 'Tag them with a tracker dart and follow them home' } },
+    { id: 'boots', name: 'Jet boots', desc: 'Better chases and faster rescues.', cost: 26, passive: true },
+    { id: 'drone', name: 'Camera drone', desc: 'A GEAR option in crowds and mysteries. The press loves the footage.', cost: 16, tags: ['crowd', 'mystery'], stat: 'wits', labels: { crowd: 'Put the drone up and read the whole crowd', mystery: 'Fly the drone through the crime scene' } },
+    { id: 'coin', name: 'Lucky coin', desc: 'Turns your next failed roll into a success, once.', cost: 0, passive: true, uses: 1, gift: true },
+  ];
+
+  // ---------------------------------------------------------------- districts and townspeople
+  const DISTRICTS = ['Old Harbor', 'Midtown', 'The Heights', 'Southside', 'The Narrows', 'Riverside', 'Iron Row', 'Cathedral Hill', 'Eastgate', 'Neon Mile'];
+  const LOCALS = [
+    { id: 'bodega', role: 'runs the corner bodega' },
+    { id: 'cabbie', role: 'drives a night cab' },
+    { id: 'kid', role: 'a kid on your block', kid: true },
+  ];
+
+  HC.world = { CITY_TYPES, SECRETS, JOBS, PERKS, MODES, ACHIEVEMENTS, AMBITIONS, CONTRACTS, GEAR, DISTRICTS, LOCALS };
 })((globalThis.HC = globalThis.HC || {}));

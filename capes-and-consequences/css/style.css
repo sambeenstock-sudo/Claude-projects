@@ -209,7 +209,7 @@ p { margin: 0; }
 .legacy-box ul { margin: 0; padding-left: 18px; }
 
 /* ---------- play ---------- */
-.hud { display: flex; justify-content: space-between; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-family: var(--data); font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; }
+.hud { display: flex; justify-content: flex-start; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-family: var(--data); font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; }
 .hud .pill { border: 2px solid var(--ink); padding: 1px 7px; background: var(--white); white-space: nowrap; }
 .hud .age { background: var(--red); color: var(--white); }
 .hud .era { background: var(--ink); color: var(--yellow); }
@@ -517,3 +517,66 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-
 .species .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .species .chip-btn { padding: 4px 8px; font-size: 13px; }
 .species .chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--yellow); }
+
+/* ---- playable issues, headlines, map, gear, genres ---- */
+.toolbar { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.tool { font-size: 14px; padding: 6px 1px 4px; }
+.tool small { font-size: 10px; }
+.tag.play { background: var(--magenta); color: var(--white); }
+.tag.gearT { background: var(--cyan); color: var(--ink); }
+.choice.play, .choice.gear { position: relative; }
+.choice.play::before, .choice.gear::before { content: ""; position: absolute; left: -3px; top: -3px; bottom: -3px; width: 8px; border-right: 3px solid var(--ink); }
+.choice.play::before { background: var(--magenta); }
+.choice.gear::before { background: var(--cyan); }
+.choice.play > span:first-child, .choice.play .tags, .choice.gear > span:first-child, .choice.gear .tags { padding-left: 8px; }
+
+.headline { background: #f6f1e3; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 6px 10px 7px; display: grid; gap: 2px; text-align: center; transform: rotate(-0.6deg); }
+.headline .paper { font-family: var(--data); font-weight: 800; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+.headline strong { font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.05; letter-spacing: .02em; }
+.headline small { font-family: var(--data); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+.roll { display: inline-block; background: var(--ink); color: var(--yellow); font-family: var(--data); font-weight: 800; font-size: .7em; padding: 0 5px; margin-right: 6px; vertical-align: middle; -webkit-text-stroke: 0; }
+.game-sum { font-family: var(--data); font-weight: 800; text-transform: uppercase; font-size: 13px; color: var(--magenta); }
+.narration .echo { font-style: italic; opacity: .85; border-top: 2px dashed rgba(22, 18, 15, .25); padding-top: 6px; margin-top: 6px; }
+
+.game-scene { min-height: 190px; }
+.glog { font-size: 14px; font-weight: 700; padding: 6px 8px; background: var(--white); border: 2px solid var(--ink); display: flex; gap: 6px; align-items: baseline; }
+.q { display: inline-grid; place-items: center; min-width: 20px; height: 20px; font-weight: 800; border: 2px solid var(--ink); flex: none; }
+.q.great { background: var(--good); color: var(--white); }
+.q.ok { background: var(--yellow); }
+.q.bad { background: var(--red); color: var(--white); }
+.fight-moves { grid-template-columns: repeat(3, 1fr); }
+.fight-moves .choice { text-align: center; justify-items: center; font-family: var(--display); font-size: 20px; letter-spacing: .04em; }
+.fight-moves .choice.sig, .fight-moves .choice.team, .fight-moves .choice.gear { grid-column: 1 / -1; font-family: inherit; font-size: 15px; }
+.triage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.person, .clue { border: 3px solid var(--ink); background: var(--white); box-shadow: 3px 3px 0 var(--ink); padding: 8px; text-align: left; font-weight: 700; font-size: 14px; display: grid; gap: 4px; cursor: pointer; }
+.person.on, .clue.on { background: var(--yellow); }
+.person:disabled, .clue:disabled { cursor: default; opacity: 1; }
+.urg { font-family: var(--data); font-weight: 800; font-size: 11px; padding: 0 4px; justify-self: start; border: 2px solid var(--ink); }
+.urg.u3 { background: var(--red); color: var(--white); }
+.urg.u2 { background: var(--yellow); }
+.urg.u1 { background: var(--white); }
+.clues { display: grid; gap: 8px; }
+.clue small { font-weight: 400; font-size: 14px; }
+.chase-step p { font-size: 17px; font-weight: 700; }
+
+.cast.goal i { background: var(--good); color: var(--white); }
+.cast.deal i { background: var(--magenta); color: var(--white); }
+.map-panel { padding: 8px; background: #efe7d4; }
+.citymap { width: 100%; height: auto; display: block; }
+.dbar { flex: 0 0 45%; height: 12px; border: 2px solid var(--ink); background: var(--white); position: relative; align-self: center; }
+.dbar i { position: absolute; left: 0; top: 0; bottom: 0; }
+
+/* Genre issues re-ink the page for one issue. */
+body[data-genre="horror"] .scene { filter: grayscale(1) contrast(1.35) brightness(.8); }
+body[data-genre="horror"] .narration { background: #111; color: #eee; border-color: #000; }
+body[data-genre="horror"] .scene .title-tab { background: #8a0f14; }
+body[data-genre="noir"] .scene { filter: grayscale(1) contrast(1.2); }
+body[data-genre="noir"] .narration { background: #fbf7ea; }
+body[data-genre="noir"] .narration p { font-family: "Courier New", Courier, monospace; font-size: 15px; }
+body[data-genre="romance"] .scene { filter: saturate(1.3) hue-rotate(-20deg); }
+body[data-genre="romance"] .narration { background: #ffe3f1; font-style: italic; }
+body[data-genre="romance"] .choice { background: #fff4fa; }
+body[data-genre="whatif"] .scene { outline: 4px dashed var(--villain); outline-offset: 3px; }
+body[data-genre="whatif"] .narration { background: #efe6fb; }
+body[data-genre="silent"] .scene .caption, body[data-genre="silent"] .scene .balloon { display: none; }
+.silent-dots { text-align: center; font-size: 32px; letter-spacing: .3em; font-weight: 800; }

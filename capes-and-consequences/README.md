@@ -18,6 +18,12 @@ It's a static web app with no build step and no dependencies. Open `index.html` 
 - **City, secret, day job.** Every run rolls a city type (mob port, tech boomtown, company town, media capital, rust belt) and a personal secret (illness, gambling, a child you never met, a villain twin, a stolen name), and you pick a day job (reporter, ER doctor, cop, teacher, grad student or full-time hero). Each brings its own events.
 - **Reputation.** Choices build four traits: merciful/ruthless, honest/scheming, showboat/shadow, team player/lone wolf. They open and close options, unlock events and perks, and show up in your obituary.
 
+**Every issue plays differently**
+- **Playable issues.** About five times a career, a risky choice turns into a quick mini-game instead of a dice roll: a three-round fight where you read the villain's tell (villains who know you fake it), a rescue where you pick who to reach first, an investigation where you follow leads and accuse a suspect, or a timed chase. How well you play sets the odds, and you can always just roll the dice.
+- **Two alarms.** Sometimes two emergencies hit at once and you can only answer one. The other plays out without you: people die, the district gets worse, the villain holds a grudge, and it makes the paper.
+- **Genre issues.** A few times a career the comic changes genre for one issue: a black-and-white horror story, a hard-boiled noir with typewriter narration, a silent issue with no words, a romance comic, or a What If? where you imagine being the villain.
+- **Front pages and follow-ups.** Big outcomes get a newspaper headline. Results show the odds you rolled against, and often end with a line that ties them back to your people, your block, your nemesis or why you started.
+
 **Every run is different**
 - **Callbacks.** About 35 choices come back years later: the thug you spared, the kid you ignored, the reporter you lied to, the sponsor you betrayed.
 - **Villains who adapt.** Beat a villain the same way twice and they're READY for it. Villains who beat you get stronger and earn titles, auras and crowns; you leave scars on them.
@@ -26,7 +32,11 @@ It's a static web app with no build step and no dependencies. Open `index.html` 
 - **Crossover events.** About every 12 issues, a three-part set piece hits the city (an alien armada, a supervillain syndicate, the Big One, a hero civil war) with no time passing between parts.
 - **More endings.** Death, retirement, prison, a heel turn, faking your death, leaving Earth, losing your powers, or getting elected mayor. Each has its own Final Issue format: obituary, Hall of Fame plaque, tabloid, WANTED poster, election night or missing-person special.
 
-**The career**
+**The city and the career**
+- **Ambitions and challenges.** Pick one of three ambitions at setup (end your nemesis, save ten thousand, never get unmasked, raise a successor, clean up the city...) for a big score bonus. Every seven to ten issues someone offers a short challenge with a deadline and a reward.
+- **Districts and a map.** The city has six districts that get safer when you work there and slide back when you don't. A safe city lifts your City rating; a lost one fights back. The MAP shows them all.
+- **Your block.** A bodega owner, a night cab driver and a kid who grows up across your career, into a hero, a cop or a villain, depending on how you treated them.
+- **Gear.** A grapple line, police scanner, armored cape, smoke pellets, med kit, rebreather, tracker darts, jet boots, camera drone and a lucky coin. Active gear adds GEAR options to matching crises and helps in the mini-games; it can break. Buy and repair it in the HQ armory.
 - **Issues that skip ahead.** Each issue is one choice and jumps a year or two, except inside sagas. A good career is about 30 to 40 choices.
 - **Three approval ratings** (city, press, government), persistent injuries, burnout, sponsors with clauses and a secret identity.
 - **A cast that matters.** Early on you choose who is in your corner: a student, a mentor, a police contact, or nobody. Students, allies, mentors, contacts and teams offer a TEAM-UP option in crises that gets easier the closer you are, and can get hurt or killed when it fails. Students grow up and take their own hero name, or turn on you if neglected. Teams have named members, morale, votes, traitors and losses. The rival who keeps coming back becomes your nemesis: they escape more often, fight harder, go after the people you love and get their own storylines. Your cast shows under the meters, with hearts for bond.
@@ -69,6 +79,9 @@ js/stories.js           callbacks, reputation events, rare endings
 js/worldevents.js       crossover events, city, secret and day-job events
 js/sagas.js             multi-issue sagas inspired by classic storylines
 js/cast.js              nemesis, team, mentor, student, ally and contact events
+js/city.js              townspeople, district, chase, gear and challenge events
+js/genres.js            horror, noir, silent, romance and What If? issues
+js/games.js             playable issues: fight, rescue triage, investigation, chase (DOM-free)
 js/press.js             press conference questions and scoring
 js/obituary.js          Final Issue generator (offline)
 js/ai.js                optional Claude rewrite of the Final Issue
