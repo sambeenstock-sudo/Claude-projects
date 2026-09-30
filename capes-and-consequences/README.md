@@ -22,19 +22,22 @@ It's a static web app with no build step and no dependencies. Open `index.html` 
 - **Callbacks.** About 35 choices come back years later: the thug you spared, the kid you ignored, the reporter you lied to, the sponsor you betrayed.
 - **Villains who adapt.** Beat a villain the same way twice and they're READY for it. Villains who beat you get stronger and earn titles, auras and crowns; you leave scars on them.
 - **Event sampling and variants.** Each run uses only about half of the general deck, and common events have alternate text. On average two careers share about 14% of their events.
+- **Sagas.** Every six to nine issues a saga begins: two to five issues played back to back with no time passing, each one an original story shaped like a classic comic storyline (the hero hitting rock bottom, a power that starts to consume them, being buried alive by a rival, a student kidnapped by the nemesis, a mole on the team, a visitor from a ruined future, a cosmic being snapping half the city away, and 17 more). Choices in one part change the next, and a few can end the career. About three or four sagas per career.
 - **Crossover events.** About every 12 issues, a three-part set piece hits the city (an alien armada, a supervillain syndicate, the Big One, a hero civil war) with no time passing between parts.
 - **More endings.** Death, retirement, prison, a heel turn, faking your death, leaving Earth, losing your powers, or getting elected mayor. Each has its own Final Issue format: obituary, Hall of Fame plaque, tabloid, WANTED poster, election night or missing-person special.
 
 **The career**
-- **Issues that skip ahead.** Each issue is one choice and jumps a year or two. A good career is about 30 choices.
-- **Three approval ratings** (city, press, government), persistent injuries, burnout, sponsors with clauses, a secret identity, and relationships (family, partner, kids, sidekick, mentor).
+- **Issues that skip ahead.** Each issue is one choice and jumps a year or two, except inside sagas. A good career is about 30 to 40 choices.
+- **Three approval ratings** (city, press, government), persistent injuries, burnout, sponsors with clauses and a secret identity.
+- **A cast that matters.** Early on you choose who is in your corner: a student, a mentor, a police contact, or nobody. Students, allies, mentors, contacts and teams offer a TEAM-UP option in crises that gets easier the closer you are, and can get hurt or killed when it fails. Students grow up and take their own hero name, or turn on you if neglected. Teams have named members, morale, votes, traitors and losses. The rival who keeps coming back becomes your nemesis: they escape more often, fight harder, go after the people you love and get their own storylines. Your cast shows under the meters, with hearts for bond.
 - **Perk drafts.** Three times per career you pick one of three perks, including one signature perk per power and perks unlocked by your reputation.
 - **Headquarters.** Spend money on a medical bay, crime lab, training room, PR office and safehouse vault.
-- **Press conferences, retcons, eras** (Golden Age, Grim 'n' Gritty, Cinematic Universe) and **legacy between runs**: statues, mentors, returning villains, a former hero turned villain, and sidekick succession.
+- **Press conferences** with about 80 questions drawn from your career (your nemesis, your student, your origin, your city, your reputation, the era) and never repeated back to back.
+- **Retcons, eras** (Golden Age, Grim 'n' Gritty, Cinematic Universe) and **legacy between runs**: statues, mentors, returning villains, a former hero turned villain, and sidekick succession.
 
 **Replay**
 - **Achievements and unlocks.** 16 achievements unlock two more origins (Time-Displaced, Reformed Villain), two more powers (Undying, Size-shifting) and four challenge modes (No Mask, Broke, Grim Era Only, Chaos).
-- **Detailed, aging portraits.** Procedural cel-shaded portraits for every hero and villain. Your hero visibly ages: gray hair, wrinkles, scars from real injuries, a cracked lens after a near-death, costume redesigns across eras. The Final Issue shows rookie and veteran side by side.
+- **Detailed, aging portraits.** Procedural cel-shaded portraits for every hero and villain, with ten face shapes, several eye and nose shapes, freckles, and three alien species (Verdant, Azure, Umbral) you can pick in setup. Your hero visibly ages: gray hair, wrinkles, scars from real injuries, a cracked lens after a near-death, costume redesigns across eras. The Final Issue shows rookie and veteran side by side.
 - **Optional Claude features.** With your own Anthropic API key: Claude rewrites the Final Issue in the era's newspaper voice, and once per career writes a one-off wildcard issue about your hero.
 - **Daily issue, shareable seeds, Final Issue share image, trading card, Long Box, Hall of Fame.**
 
@@ -64,6 +67,8 @@ js/powers.js            per-power signature moves, drawbacks and power-only even
 js/origins.js           origin storylines
 js/stories.js           callbacks, reputation events, rare endings
 js/worldevents.js       crossover events, city, secret and day-job events
+js/sagas.js             multi-issue sagas inspired by classic storylines
+js/cast.js              nemesis, team, mentor, student, ally and contact events
 js/press.js             press conference questions and scoring
 js/obituary.js          Final Issue generator (offline)
 js/ai.js                optional Claude rewrite of the Final Issue

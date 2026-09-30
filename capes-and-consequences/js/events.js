@@ -268,17 +268,17 @@
       id: 'hero_team', title: 'Assemble!', scene: 'red', art: 'hero', sfx: 'SHAZAM!', w: 1.5, once: true, minAge: 24, when: (run, q) => q.appr > 45,
       text: 'The Vanguard Six, the country’s top super-team, has an open seat and wants you. They have a satellite base.',
       choices: [
-        { label: 'Join the Vanguard', fx: { flag: 'team', media: 8, city: 3, burnout: -8, power: 3, log: 'Joined the Vanguard Six.', w: 5, cover: 'THE TEAM-UP!', trait: { team: 12 } }, text: 'Your locker is between a talking gorilla and a Norse god.' },
+        { label: 'Join the Vanguard', fx: { flag: 'team', teamName: 'the Vanguard Six', media: 8, city: 3, burnout: -8, power: 3, log: 'Joined the Vanguard Six.', w: 5, cover: 'THE TEAM-UP!', trait: { team: 12 } }, text: 'Your locker is between a talking gorilla and a Norse god.' },
         { label: 'Stay a solo act', fx: { city: 4, media: -2, trait: { team: -10 } }, text: '{city} needs you on the ground, not in orbit.' },
       ],
     },
     {
       id: 'team_drama', title: 'Trouble on the Satellite', scene: 'purple', art: 'hero', sfx: 'SLAM!', w: 2, cd: 20, when: (run, q) => q.flag('team'),
-      text: 'Vanguard Six members are fighting over leadership. They need a swing vote, and they’re both looking at you.',
+      text: 'Members of {team} are fighting over leadership. They need a swing vote, and they’re both looking at you.',
       choices: [
         { label: 'Back the veteran', fx: { gov: 4, burnout: 3 }, text: 'Stability wins. The losing side sulks for a year.' },
-        { label: 'Run for leader yourself', check: { stat: 'charm', diff: 60 }, fx: { media: 8, burnout: 8, flag: 'team_leader', log: 'Elected leader of the Vanguard Six.', w: 4 }, text: 'You win five to one, with one abstention from the gorilla.', fail: { fx: { burnout: 8, media: -3 }, text: 'You come third out of two.' } },
-        { label: 'Quit the team', fx: { unflag: 'team', burnout: -3, media: -4, log: 'Quit the Vanguard Six.', w: 2 }, text: 'You leave your badge on the conference table.' },
+        { label: 'Run for leader yourself', check: { stat: 'charm', diff: 60 }, fx: { media: 8, burnout: 8, flag: 'team_leader', teamMorale: 6, log: 'Elected leader of {team}.', w: 4 }, text: 'You win five to one, with one abstention from the gorilla.', fail: { fx: { burnout: 8, media: -3 }, text: 'You come third out of two.' } },
+        { label: 'Quit the team', fx: { unflag: 'team', burnout: -3, media: -4, log: 'Quit {team}.', w: 2 }, text: 'You leave your badge on the conference table.' },
       ],
     },
     {
@@ -415,7 +415,7 @@
     },
     {
       id: 'rival_strike', tags: ['fight'], title: '{rival} Strikes!', scene: 'purple', art: 'villain', sfx: 'KRA-KOOM!', w: (run, q) => q.rivals * 2.2, cd: 3, needs: ['rival'],
-      text: ['{rival} is tearing up {place} with {gimmick}. Civilians are running, and the police are pinned down.', '{rival} has taken {place}, and they brought {gimmick}. They’re asking for you by name.', 'The news helicopter shows {rival} at {place}. Their {gimmick} has already put six cops in the hospital.'],
+      text: ['{rival} is tearing up {place} with {gimmick}. Civilians are running, and the police are pinned down.', '{rival} has poisoned the city’s water supply, and the only antidote is at {place}, guarded by them personally.', '{rival} is on the roof of {place}, holding a hostage over the edge by one hand, just to see what you’ll do.', '{rival} has taken {place}, and they brought {gimmick}. They’re asking for you by name.', 'The news helicopter shows {rival} at {place}. Their {gimmick} has already put six cops in the hospital.'],
       say: ['Come out and play, {hero}!', 'Miss me, {hero}?', 'This time, {hero}, I came prepared.', 'You taught me a lot last time, {hero}. Let me show you.'],
       choices: [
         { label: 'Fight', check: { stat: 'power', diff: 'rival' }, fx: { encounter: 1, win: 1, rival: 'jailed', city: 6, media: 4, saves: 15, rivalGrudge: 12, burnout: 4 }, text: '{rival} goes down hard and leaves in handcuffs.', fail: { fx: { encounter: 1, loss: 1, injury: 'random', city: -3, casualties: 2, rivalGrudge: 5, burnout: 6 }, text: '{rival} wins this round and vanishes into the smoke.' } },
@@ -443,7 +443,7 @@
     },
     {
       id: 'rival_parley', title: 'Coffee With the Enemy', scene: 'paper', art: 'villain', sfx: 'SIP.', w: 1.2, cd: 20, needs: ['rival'], rivalFilter: (r) => r.encounters >= 2,
-      text: '{rival} sends a note asking to meet at a diner, unarmed. You’ve fought each other enough times to know each other’s tells.',
+      text: ['{rival} sends a note asking to meet at a diner, unarmed. You’ve fought each other enough times to know each other’s tells.', 'You find {rival} on a rooftop, not fighting, just watching the sunrise. They don’t run. “Sit down,” they say. “Just for a minute.”', 'It’s snowing, it’s Christmas Eve, and you and {rival} are the only two people in an all-night laundromat.'],
       choices: [
         { label: 'Offer them a way out', trait: { mercy: 6 }, check: { stat: 'charm', diff: 'rival' }, fx: { rival: 'reformed', city: 6, media: 6, log: 'Convinced {rival} to go straight.', w: 6, cover: 'REDEMPTION!' }, text: '{rival} is quiet for a long time, then asks what community service looks like.', fail: { fx: { rivalGrudge: 10, burnout: 3 }, text: '"You almost had me." {rival} leaves a tip and walks out.' } },
         { label: 'It’s a trap. Ambush them.', check: { stat: 'power', diff: 'rival', mod: -15 }, fx: { rival: 'jailed', win: 1, encounter: 1, media: -3 }, text: 'It was a genuine peace offering. {rival} goes to jail knowing that.', fail: { fx: { injury: 'minor', rivalGrudge: 25 }, text: 'You attack first, and lose anyway.' } },
@@ -452,7 +452,7 @@
     },
     {
       id: 'rival_showdown', tags: ['fight'], title: 'The Final Confrontation', scene: 'red', art: 'villain', sfx: 'KRA-KA-THOOM!', w: 4, cd: 16, needs: ['rival'], rivalFilter: (r) => r.encounters >= 4 && r.grudge >= 60, cover: 'THE SHOWDOWN!',
-      text: 'This has gone on long enough. {rival} has you on the roof of {place} in the rain, and one of you isn’t walking away.',
+      text: ['This has gone on long enough. {rival} has you on the roof of {place} in the rain, and one of you isn’t walking away.', 'Every fight, every scar, every year: it all comes down to tonight. {rival} is waiting at {place}, alone, the way they always said it would end.', '{rival} has sent a single card to every paper in {city}: a time, a place, and your name. The whole city is watching {place}.'],
       choices: [
         { label: 'End it forever', trait: { mercy: -10 }, check: { stat: 'power', diff: 'rival', mod: 5 }, fx: { rival: 'dead', win: 1, city: 4, gov: 2, media: -4, burnout: 20, log: 'Killed {rival} on a rooftop in the rain.', w: 7 }, text: '{rival} falls. You don’t look down, and you’ll never be sure it was right.', fail: { fx: { injury: 'severe', loss: 1, rivalGrudge: 10, deathCause: 'died in a final battle with {rival}' }, text: '{rival} wins.' } },
         { label: 'Beat them, then spare them', check: { stat: 'power', diff: 'rival' }, fx: { rival: 'jailed', win: 1, city: 8, media: 8, rivalGrudge: -20, log: 'Defeated {rival} for good and spared their life.', w: 6 }, text: 'You stand over {rival}. "Not like this." The handcuffs close.', fail: { fx: { injury: 'severe', loss: 1, deathCause: 'died in a final battle with {rival}' }, text: 'Mercy leaves you open.' } },
@@ -512,7 +512,7 @@
     },
     {
       id: 'training', title: 'Montage', scene: 'yellow', art: 'hero', sfx: 'HNNNG!', w: 2, cd: 8,
-      text: ['A quiet stretch of months. You could spend it getting stronger or getting smarter.', 'A long winter with nothing on the scanner. Time to work on yourself.'],
+      text: ['A quiet stretch of months. You could spend it getting stronger or getting smarter.', 'A long winter with nothing on the scanner. Time to work on yourself.', 'You lost a fight you should have won. You watch the news footage forty times, then you go back to the gym.', 'An old master in the mountains agrees to teach you, if you can find the monastery. You find it.'],
       choices: [
         { label: 'Train until you drop', fx: { power: 3, burnout: 5, body: -5 }, text: 'You bench-press a cement mixer. Twice.' },
         { label: 'Study criminology and chemistry', fx: { wits: 3, burnout: 2 }, text: 'Your hideout is stacked with library books.' },
@@ -687,7 +687,7 @@
     // ------------------------------------------------------------------ identity
     {
       id: 'reporter', title: 'Nosy Reporter', scene: 'magenta', art: 'press', sfx: 'CLICK', w: (run) => (run.exposure > 45 ? 3 : 0.4), cd: 10,
-      text: 'A Pulitzer-winning journalist named {civ} leaves a note on your civilian car: "I know. Let’s talk."',
+      text: ['A Pulitzer-winning journalist named {civ} leaves a note on your civilian car: "I know. Let’s talk."', 'A photographer named {civ} has spent a year following you with a long lens. They have a folder of pictures, and one of them shows your face.', 'A young reporter named {civ} walks into your {workplace} and asks for {first} by name. They’re smiling like they’ve won the lottery.'],
       choices: [
         { label: 'Meet and appeal to their ethics', check: { stat: 'charm', diff: 55 }, fx: { exposure: -15, media: 5, trait: { honesty: 6 } }, text: 'They agree to sit on it, in exchange for exclusive interviews.', fail: { fx: { exposure: 15, media: -3 }, text: 'They take notes the whole time.' } },
         { label: 'Plant evidence that points elsewhere', check: { stat: 'wits', diff: 55 }, fx: { exposure: -25, trait: { honesty: -12 }, seed: 'lied_reporter' }, text: 'Your "twin brother" is very convincing.', fail: { fx: { exposure: 20, scandal: 1 }, text: 'They catch the lie. Now it’s a better story.' } },
@@ -696,7 +696,7 @@
     },
     {
       id: 'close_call', title: 'Close Call', scene: 'cyan', art: 'home', sfx: 'GULP!', w: 1.5, cd: 12,
-      text: 'Your neighbor catches you climbing in your window at 4 a.m. with a bloody lip and part of the costume showing.',
+      text: ['Your neighbor catches you climbing in your window at 4 a.m. with a bloody lip and part of the costume showing.', 'Your landlord lets themself in to fix the sink and finds a cape drying on the shower rail.', 'At a birthday party, you catch a falling toddler faster than any human could move. Twelve parents saw it.'],
       choices: [
         { label: 'Tell them it was a costume party', check: { stat: 'charm', diff: 45 }, fx: { exposure: 2 }, text: '"Must’ve been some party." They buy it.', fail: { fx: { exposure: 15 }, text: 'They don’t buy it.' } },
         { label: 'Trust them with the truth', fx: { exposure: 8, burnout: -4 }, text: 'Mrs. Castellano starts leaving soup on your windowsill.' },
@@ -756,7 +756,7 @@
     // ------------------------------------------------------------------ filler
     {
       id: 'quiet_season', forced: true, title: 'Quiet Years', scene: 'paper', art: 'city', sfx: '…', cd: 0,
-      text: 'For once, {city} is quiet. For months the scanner crackles with nothing but traffic.',
+      text: ['For once, {city} is quiet. For months the scanner crackles with nothing but traffic.', 'A strange, peaceful stretch. You help an old man with his groceries and nobody asks for an autograph. It might be the best day of your year.', 'Nothing happens. You spend a whole season learning the names of the people on your block.'],
       choices: [
         { label: 'Rest', fx: { burnout: -8, body: 10 }, text: 'You sleep eleven hours.' },
         { label: 'Patrol anyway', fx: { saves: 4, burnout: 2, city: 1 }, text: 'A few purse-snatchers. Nothing major.' },
@@ -764,7 +764,7 @@
     },
     {
       id: 'patrol', tags: ['fight'], title: 'Night Patrol', scene: 'night', art: 'city', sfx: 'THWIP!', w: 2.5, cd: 3,
-      text: ['A regular night: a stolen car, a mugging, a jumper on the {place} ledge.', 'The scanner won’t shut up: a bar fight, a car on fire, and someone on the ledge at {place}.', 'Full moon, so everyone’s wild tonight: a street race, a break-in, and a jumper at {place}.'],
+      text: ['A regular night: a stolen car, a mugging, a jumper on the {place} ledge.', 'The kid who tries to steal your tires tonight is about twelve. Then a real fight breaks out down the block.', 'The scanner won’t shut up: a bar fight, a car on fire, and someone on the ledge at {place}.', 'Full moon, so everyone’s wild tonight: a street race, a break-in, and a jumper at {place}.'],
       choices: [
         { label: 'Take all three', fx: { saves: 5, burnout: 5, city: 2 }, text: 'Home by five a.m.' },
         { label: 'Talk down the jumper, leave the rest', check: { stat: 'charm', diff: 40 }, fx: { saves: 1, burnout: -2, charm: 1, seed: 'saved_jumper' }, text: 'Two hours on a ledge, and they climb back in.', fail: { fx: { casualties: 1, burnout: 12 }, text: 'You said the wrong thing.' } },

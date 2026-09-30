@@ -1,6 +1,6 @@
 // Offline support: cache the app shell on install, serve it cache-first, and
 // keep a runtime copy of the Google Fonts files after the first visit.
-const VERSION = 'cnc-v4';
+const VERSION = 'cnc-v5';
 const SHELL = [
   './',
   'index.html',
@@ -15,6 +15,8 @@ const SHELL = [
   'js/origins.js',
   'js/stories.js',
   'js/worldevents.js',
+  'js/sagas.js',
+  'js/cast.js',
   'js/press.js',
   'js/obituary.js',
   'js/meta.js',

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'press', 'obituary', 'meta']) {
+for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'sagas', 'cast', 'press', 'obituary', 'meta']) {
   require(path.join(__dirname, '..', 'js', f + '.js'));
 }
 const HC = globalThis.HC;
@@ -75,13 +75,13 @@ const careful = (run, cur) => {
   return (safe[0] || pool[0]).i;
 };
 
-test('a full career takes about 30 choices', () => {
+test('a full career takes about 30 to 40 choices', () => {
   const counts = [];
   for (let i = 0; i < 60; i++) counts.push(playCareer('P' + i, careful).run.issue);
   counts.sort((a, b) => a - b);
   const median = counts[counts.length >> 1];
   console.log('issues per careful career', counts[0], median, counts[counts.length - 1]);
-  assert.ok(median >= 20 && median <= 40, 'median issues ' + median);
+  assert.ok(median >= 24 && median <= 46, 'median issues ' + median);
 });
 
 test('same seed and same choices replay identically', () => {
@@ -186,4 +186,90 @@ test('every seed planted has a payoff event', () => {
   planted.add('betrayed_sponsor');
   const payoffs = new Set(HC.events.deck.filter((e) => e.seed).map((e) => e.seed));
   for (const id of planted) assert.ok(payoffs.has(id), 'seed ' + id + ' has no payoff');
+});
+
+test('sagas are wired together and play back to back', () => {
+  const deck = HC.events.deck;
+  const byId = HC.events.byId;
+  // Every queued follow-up exists, and saga follow-ups are chain events.
+  const queued = (fx) => (fx && fx.queue ? [fx.queue] : []);
+  for (const ev of deck) {
+    for (const c of ev.choices) {
+      for (const id of queued(c.fx).concat(queued(c.fail && c.fail.fx))) {
+        assert.ok(byId[id], ev.id + ' queues missing event ' + id);
+        if (ev.saga) assert.ok(byId[id].chain && byId[id].saga === ev.saga, ev.id + ' queues ' + id + ' outside its saga');
+      }
+    }
+  }
+  const sagas = new Set(deck.filter((e) => e.saga).map((e) => e.saga));
+  assert.ok(sagas.size >= 20, 'only ' + sagas.size + ' sagas');
+  for (const s of sagas) assert.ok(deck.some((e) => e.saga === s && e.beat === 1 && !e.chain), 'saga ' + s + ' has no opening');
+  // In play, later saga parts never skip time, and careers see several sagas.
+  let seen = 0;
+  for (let i = 0; i < 40; i++) {
+    const setup = HC.engine.rollSetup('SG' + i, ALL_UNLOCKS);
+    let run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id, jobId: setup.jobs[0].id }, {});
+    for (let g = 0; g < 200 && !run.over; g++) {
+      const age = run.turn;
+      const cur = HC.engine.startTurn(run);
+      if (cur.crossover && cur.crossover.saga) {
+        if (cur.crossover.beat === 1) seen++;
+        else assert.strictEqual(run.lastJump, 0, cur.id + ' skipped time');
+      }
+      HC.engine.choose(run, careful(run, cur));
+      run.pendingPress = null;
+      if (run.pendingPerk) HC.engine.pickPerk(run, run.pendingPerk.options[0]);
+      HC.engine.next(run);
+      assert.ok(run.turn >= age);
+    }
+  }
+  console.log('sagas per career', (seen / 40).toFixed(1));
+  assert.ok(seen / 40 >= 2, 'too few sagas');
+});
+
+test('the cast shows up: nemesis, allies and team-ups', () => {
+  let nem = 0;
+  let cast = 0;
+  let offers = 0;
+  for (let i = 0; i < 40; i++) {
+    const setup = HC.engine.rollSetup('C' + i, ALL_UNLOCKS);
+    let run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id, jobId: setup.jobs[0].id }, {});
+    for (let g = 0; g < 200 && !run.over; g++) {
+      const cur = HC.engine.startTurn(run);
+      if (cur.choices.some((c) => c.assist)) offers++;
+      HC.engine.choose(run, careful(run, cur));
+      run.pendingPress = null;
+      if (run.pendingPerk) HC.engine.pickPerk(run, run.pendingPerk.options[0]);
+      HC.engine.next(run);
+    }
+    if (run.nemesis) nem++;
+    if (run.rels.some((r) => r.role !== 'family')) cast++;
+  }
+  console.log('nemesis', nem, 'cast', cast, 'team-up offers per career', (offers / 40).toFixed(1));
+  assert.ok(nem >= 25, 'nemesis in only ' + nem + ' of 40');
+  assert.ok(cast >= 36, 'cast in only ' + cast + ' of 40');
+  assert.ok(offers / 40 >= 3, 'too few team-up offers');
+});
+
+test('press conferences do not repeat questions back to back', () => {
+  const setup = HC.engine.rollSetup('PRESS', ALL_UNLOCKS);
+  const run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id }, {});
+  const asked = [];
+  for (let i = 0; i < 4; i++) asked.push(...HC.press.generate(run, 'general').map((q) => q.topic));
+  assert.strictEqual(new Set(asked).size, asked.length, 'repeated: ' + asked.join(', '));
+  assert.ok(HC.press.QUESTIONS.length >= 60);
+});
+
+test('portraits draw every species and face shape', () => {
+  for (const f of ['art', 'portraits']) require(path.join(__dirname, '..', 'js', f + '.js'));
+  for (const sp of HC.engine.SPECIES) {
+    for (let face = 0; face < HC.art.FACES.length; face++) {
+      const c = HC.engine.rollCostume(HC.rngFromString(sp + face), sp);
+      c.face = face;
+      for (const mask of [0, 1, 2, 3]) {
+        const svg = HC.art.hero(Object.assign({}, c, { mask }), { wear: { age: 60, scars: 2, crack: true, redesign: 1 } });
+        assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg), sp + ' face ' + face + ' mask ' + mask);
+      }
+    }
+  }
 });

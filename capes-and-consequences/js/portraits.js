@@ -31,28 +31,38 @@
   const line = (w, color, op) => 'fill="none" stroke="' + (color || LINE) + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"' + (op != null ? ' opacity="' + op + '"' : '');
 
   // ---------------------------------------------------------------- anatomy
+  // Face shapes. cw: cheek half-width, jw: jaw half-width, chin: chin y,
+  // top: crown y, cy: where the cheek turns into the jaw, jy: jaw corner y,
+  // sq: how rounded the jaw corner is, cx: chin half-width, co: cheekbone flare.
+  const FACE_BASE = { top: 42, cy: 104, jy: 137, sq: 7, cx: 6, co: 0 };
   const FACES = [
-    { cw: 29, jw: 13, chin: 146 },
-    { cw: 32, jw: 17, chin: 145 },
-    { cw: 35, jw: 22, chin: 144 },
-    { cw: 38, jw: 27, chin: 143 },
-  ];
+    { cw: 29, jw: 13, chin: 146 }, // narrow oval
+    { cw: 32, jw: 17, chin: 145 }, // oval
+    { cw: 35, jw: 22, chin: 144 }, // strong
+    { cw: 38, jw: 27, chin: 143 }, // broad
+    { cw: 37, jw: 24, chin: 141, jy: 132, sq: 12, cx: 10, cy: 106 }, // round
+    { cw: 35, jw: 29, chin: 141, jy: 138, sq: 3, cx: 14, cy: 108 }, // square
+    { cw: 30, jw: 17, chin: 152, top: 38, jy: 142, sq: 7 }, // long
+    { cw: 38, jw: 12, chin: 147, jy: 134, sq: 10, cx: 4, cy: 100 }, // heart
+    { cw: 33, jw: 15, chin: 146, cy: 100, co: 4 }, // diamond
+    { cw: 31, jw: 30, chin: 142, jy: 138, sq: 5, cx: 12, cy: 110 }, // pear, wide jaw
+  ].map((f) => Object.assign({}, FACE_BASE, f));
   function headPath(f) {
-    const { cw, jw, chin } = f;
+    const { cw, jw, chin, top, cy, jy, sq, cx, co } = f;
     return (
-      'M' + (100 - cw) + ' 84 Q' + (100 - cw - 1) + ' 44 100 42 Q' + (100 + cw + 1) + ' 44 ' + (100 + cw) + ' 84 ' +
-      'L' + (100 + cw - 2) + ' 104 Q' + (100 + jw + 7) + ' 130 ' + (100 + jw) + ' 137 Q106 ' + chin + ' 100 ' + chin + ' Q94 ' + chin + ' ' + (100 - jw) + ' 137 ' +
-      'Q' + (100 - jw - 7) + ' 130 ' + (100 - cw + 2) + ' 104 Z'
+      'M' + (100 - cw) + ' 84 Q' + (100 - cw - 1) + ' ' + (top + 2) + ' 100 ' + top + ' Q' + (100 + cw + 1) + ' ' + (top + 2) + ' ' + (100 + cw) + ' 84 ' +
+      'L' + (100 + cw - 2 + co) + ' ' + cy + ' Q' + (100 + jw + sq) + ' ' + (jy - 7) + ' ' + (100 + jw) + ' ' + jy + ' Q' + (100 + cx) + ' ' + chin + ' 100 ' + chin + ' Q' + (100 - cx) + ' ' + chin + ' ' + (100 - jw) + ' ' + jy + ' ' +
+      'Q' + (100 - jw - sq) + ' ' + (jy - 7) + ' ' + (100 - cw + 2 - co) + ' ' + cy + ' Z'
     );
   }
   function faceShadow(f) {
-    const { cw, jw, chin } = f;
+    const { cw, jw, chin, cy, jy, sq, cx, co } = f;
     return (
-      'M' + (100 + cw - 7) + ' 66 Q' + (100 + cw) + ' 74 ' + (100 + cw) + ' 84 L' + (100 + cw - 2) + ' 104 Q' + (100 + jw + 7) + ' 130 ' + (100 + jw) + ' 137 ' +
-      'Q106 ' + chin + ' 100 ' + chin + ' Q' + (100 + jw) + ' 126 ' + (100 + cw - 11) + ' 106 Q' + (100 + cw - 5) + ' 88 ' + (100 + cw - 7) + ' 66Z'
+      'M' + (100 + cw - 7) + ' 66 Q' + (100 + cw) + ' 74 ' + (100 + cw) + ' 84 L' + (100 + cw - 2 + co) + ' ' + cy + ' Q' + (100 + jw + sq) + ' ' + (jy - 7) + ' ' + (100 + jw) + ' ' + jy + ' ' +
+      'Q' + (100 + cx) + ' ' + chin + ' 100 ' + chin + ' Q' + (100 + jw) + ' ' + (jy - 11) + ' ' + (100 + cw - 11) + ' ' + (cy + 2) + ' Q' + (100 + cw - 5) + ' 88 ' + (100 + cw - 7) + ' 66Z'
     );
   }
-  function faceDetail(f, skin, age, tired) {
+  function faceDetail(f, skin, age, tired, freckles) {
     const { cw, jw, chin } = f;
     const sh = shadow(skin);
     let s = '';
@@ -67,6 +77,10 @@
     if (age >= 45) s += '<path ' + line(1.1, sh) + ' d="M69 94 L64 92 M69 98 L64 99"/><path ' + line(1.1, sh) + ' d="M131 94 L136 92 M131 98 L136 99"/>';
     if (age >= 52) s += '<path ' + line(1.2, sh) + ' d="M84 64 Q100 60 116 64 M88 70 Q100 67 112 70"/>';
     if (tired || age >= 58) s += '<path ' + line(1.3, sh) + ' d="M77 102 Q84 105 91 102"/><path ' + line(1.3, sh) + ' d="M109 102 Q116 105 123 102"/>';
+    if (freckles) {
+      const fc = mix(shade(skin, -0.25), '#8a4a2a', 0.3);
+      for (const [x, y] of [[76, 106], [80, 109], [84, 105], [88, 108], [112, 108], [116, 105], [120, 109], [124, 106], [98, 104], [102, 105]]) s += '<circle cx="' + x + '" cy="' + y + '" r="0.9" fill="' + fc + '" opacity=".8"/>';
+    }
     return s;
   }
   function ears(f, skin, earring) {
@@ -90,11 +104,34 @@
       '<path ' + line(1.3, deep(skin)) + ' d="M' + (100 - w + 5) + ' 140 L94 164"/><path ' + line(1.3, deep(skin)) + ' d="M' + (100 + w - 5) + ' 140 L106 164"/>'
     );
   }
-  function eyes(eyeColor, mood, lashes) {
+  function eyes(eyeColor, mood, lashes, shape) {
+    if (shape === 'void') return alienEyes('void', eyeColor);
+    if (shape === 'glow') return alienEyes('glow', eyeColor);
     let s = '';
+    const narrow = shape === 1;
+    const round = shape === 2;
     for (const x of [84, 116]) {
       const d = x < 100 ? -1 : 1;
       const ix = x + d * 0.5;
+      if (narrow) {
+        s += '<path ' + flat('#fdfbf6') + ' d="M' + (x - 9) + ' 96 Q' + x + ' 91.5 ' + (x + 9) + ' 95 Q' + x + ' 98.5 ' + (x - 9) + ' 96Z"/>';
+        s += '<circle cx="' + ix + '" cy="95.3" r="2.6" fill="' + eyeColor + '"/><circle cx="' + ix + '" cy="95.3" r="1.2" fill="' + LINE + '"/><circle cx="' + (ix - 0.9) + '" cy="94.5" r="0.7" fill="#fff"/>';
+        s += '<path ' + line(2.8) + ' d="M' + (x - 10) + ' 96 Q' + x + ' 90 ' + (x + 10) + ' 94"/>';
+        s += '<path ' + line(1.1, LINE, 0.5) + ' d="M' + (x - 7) + ' 97.5 Q' + x + ' 99 ' + (x + 7) + ' 97"/>';
+        if (lashes) s += '<path ' + line(1.6) + ' d="M' + (x + d * 10) + ' ' + (d > 0 ? 94 : 96) + ' l' + d * 3 + ' -2"/>';
+        if (mood === 'angry') s += '<path ' + line(1.3) + ' d="M' + (x - 7) + ' 98 Q' + x + ' 99.5 ' + (x + 7) + ' 97.5"/>';
+        continue;
+      }
+      if (round) {
+        s += '<ellipse ' + flat('#fdfbf6') + ' cx="' + x + '" cy="95" rx="8.5" ry="6"/>';
+        s += '<circle cx="' + ix + '" cy="95.5" r="4.2" fill="' + shade(eyeColor, -0.35) + '"/><circle cx="' + ix + '" cy="95.5" r="3.3" fill="' + eyeColor + '"/>';
+        s += '<circle cx="' + ix + '" cy="95.5" r="1.6" fill="' + LINE + '"/><circle cx="' + (ix - 1.3) + '" cy="94" r="1.1" fill="#fff"/>';
+        s += '<path ' + line(2.8) + ' d="M' + (x - 10) + ' 95 Q' + x + ' 86 ' + (x + 10) + ' 94"/>';
+        s += '<path ' + line(1.1, LINE, 0.55) + ' d="M' + (x - 7) + ' 99.5 Q' + x + ' 102 ' + (x + 7) + ' 99"/>';
+        if (lashes) s += '<path ' + line(1.6) + ' d="M' + (x + d * 10) + ' ' + (d > 0 ? 93 : 95) + ' l' + d * 3 + ' -3"/>';
+        if (mood === 'angry') s += '<path ' + line(1.3) + ' d="M' + (x - 7) + ' 100 Q' + x + ' 102 ' + (x + 7) + ' 99"/>';
+        continue;
+      }
       s += '<path ' + flat('#fdfbf6') + ' d="M' + (x - 9) + ' 96 Q' + x + ' 89 ' + (x + 9) + ' 95 Q' + x + ' 100 ' + (x - 9) + ' 96Z"/>';
       s += '<path ' + flat('#d9d3e6') + ' d="M' + (x - 9) + ' 96 Q' + x + ' 91 ' + (x + 9) + ' 95 Q' + x + ' 93 ' + (x - 9) + ' 96Z"/>';
       s += '<circle cx="' + ix + '" cy="95" r="3.6" fill="' + shade(eyeColor, -0.35) + '"/><circle cx="' + ix + '" cy="95" r="2.8" fill="' + eyeColor + '"/>';
@@ -113,8 +150,22 @@
     if (mood === 'smug') return '<path ' + flat(c) + ' d="M73 86 Q84 81 95 85 L94 88 Q84 85 74 89Z"/><path ' + flat(c) + ' d="M105 81 Q117 74 128 79 L127 82 Q117 78 106 85Z"/>';
     return '<path ' + flat(c) + ' d="M73 86 Q84 79 96 84 L95 87.5 Q84 83.5 74 89Z"/><path ' + flat(c) + ' d="M104 84 Q116 79 127 86 L126 89 Q116 83.5 105 87.5Z"/>';
   }
-  function nose(skin) {
+  function nose(skin, kind) {
     const sh = shadow(skin);
+    if (kind === 'slits') return '<path ' + line(1.6) + ' d="M96 108 Q97 111 98 112 M104 108 Q103 111 102 112"/><path ' + flat(sh, 0.6) + ' d="M100 98 L104 110 L100 110Z"/>';
+    if (kind === 1)
+      return (
+        '<path ' + flat(sh) + ' d="M102 104 Q108 110 104 113 Q101 114 100 112Z"/>' +
+        '<path ' + line(1.8) + ' d="M99 102 Q96 110 99 113 Q102 115 105 112"/>' +
+        '<path ' + line(1.3) + ' d="M95 110 Q95 113 98 113"/><circle cx="97" cy="108" r="1.6" fill="' + shade(skin, 0.3) + '"/>'
+      );
+    if (kind === 2)
+      return (
+        '<path ' + flat(sh) + ' d="M101 94 L109 110 Q106 116 100 115Z"/>' +
+        '<path ' + line(1.4, shade(skin, 0.3)) + ' d="M98 96 L95 108"/>' +
+        '<path ' + line(1.9) + ' d="M100 92 Q98 100 94 110 Q93 115 97 115 Q100 117 104 115 Q108 115 107 110"/>' +
+        '<path ' + line(1.3) + ' d="M91 110 Q91 114 95 114"/><path ' + line(1.3) + ' d="M109 110 Q109 114 105 114"/>'
+      );
     return (
       '<path ' + flat(sh) + ' d="M101 97 L107 112 Q104 115 100 114Z"/>' +
       '<path ' + line(1.4, shade(skin, 0.3)) + ' d="M98 98 L96 108"/>' +
@@ -268,6 +319,82 @@
     return s;
   }
 
+  // ---------------------------------------------------------------- alien species
+  // Three spacefaring peoples, for alien and cosmic heroes (or anyone who
+  // picks them). Each changes the skin, ears, eyes, nose and adds markings.
+  const SPECIES = {
+    human: { label: 'Human' },
+    verdant: { label: 'Verdant', skins: ['#7fbf6a', '#5fa860', '#9ccf7a', '#6fb08a'], eyes: '#e8b32a', ears: 'fins', mark: 'ridges' },
+    azure: { label: 'Azure', skins: ['#6fa8dc', '#5b8fd6', '#84c3e0', '#4f7fc4'], eyes: 'void', ears: 'none', nose: 'slits', mark: 'stripes', bald: true, antennae: true },
+    umbral: { label: 'Umbral', skins: ['#9a6fc0', '#b36fb0', '#7d5fa8', '#c283b8'], eyes: 'glow', ears: 'points', mark: 'crest', bald: true },
+  };
+  function alienEyes(kind, color) {
+    let s = '';
+    for (const x of [84, 116]) {
+      if (kind === 'void') {
+        s += '<path ' + ink('#16121f', 2) + ' d="M' + (x - 10) + ' 97 Q' + (x - 2) + ' 84 ' + (x + 10) + ' 92 Q' + (x + 4) + ' 104 ' + (x - 10) + ' 97Z"/>';
+        s += '<ellipse cx="' + (x - 3) + '" cy="92" rx="2.6" ry="1.8" fill="#fff"/><circle cx="' + (x + 3) + '" cy="97" r="1" fill="#8fe0f0"/>';
+      } else {
+        const c = color || '#8fe0f0';
+        s += '<path ' + flat(c, 0.35) + ' d="M' + (x - 12) + ' 96 Q' + x + ' 86 ' + (x + 12) + ' 94 Q' + x + ' 103 ' + (x - 12) + ' 96Z"/>';
+        s += '<path ' + ink(c, 1.8) + ' d="M' + (x - 9) + ' 96 Q' + x + ' 90 ' + (x + 9) + ' 94 Q' + x + ' 99 ' + (x - 9) + ' 96Z"/>';
+        s += '<path ' + line(1.6, '#ffffff') + ' d="M' + (x - 5) + ' 94 L' + (x + 3) + ' 93"/>';
+      }
+    }
+    return s;
+  }
+  function alienEars(kind, f, skin) {
+    const { cw } = f;
+    const l = 100 - cw;
+    const r = 100 + cw;
+    const sh = shadow(skin);
+    if (kind === 'fins')
+      return (
+        '<path ' + ink(skin) + ' d="M' + (l + 2) + ' 88 L' + (l - 22) + ' 70 L' + (l - 14) + ' 88 L' + (l - 20) + ' 100 L' + (l + 2) + ' 108Z"/>' +
+        '<path ' + line(1.3, sh) + ' d="M' + (l - 2) + ' 90 L' + (l - 16) + ' 76 M' + (l - 2) + ' 98 L' + (l - 14) + ' 96"/>' +
+        '<path ' + ink(sh) + ' d="M' + (r - 2) + ' 88 L' + (r + 22) + ' 70 L' + (r + 14) + ' 88 L' + (r + 20) + ' 100 L' + (r - 2) + ' 108Z"/>' +
+        '<path ' + line(1.3, deep(skin)) + ' d="M' + (r + 2) + ' 90 L' + (r + 16) + ' 76 M' + (r + 2) + ' 98 L' + (r + 14) + ' 96"/>'
+      );
+    if (kind === 'points')
+      return (
+        '<path ' + ink(skin) + ' d="M' + (l + 1) + ' 90 Q' + (l - 8) + ' 88 ' + (l - 14) + ' 76 Q' + (l - 6) + ' 100 ' + (l + 2) + ' 108Z"/>' +
+        '<path ' + ink(sh) + ' d="M' + (r - 1) + ' 90 Q' + (r + 8) + ' 88 ' + (r + 14) + ' 76 Q' + (r + 6) + ' 100 ' + (r - 2) + ' 108Z"/>'
+      );
+    return '';
+  }
+  function alienMarks(kind, f, skin, accent) {
+    const { cw, jw, chin, top } = f;
+    const hi = shade(skin, 0.3);
+    const sh = shadow(skin);
+    if (kind === 'ridges') {
+      let s = '<path ' + line(1.6, sh) + ' d="M86 74 Q100 68 114 74 M88 80 Q100 75 112 80"/>';
+      for (const [x, y] of [[74, 104], [78, 110], [126, 104], [122, 110], [100, 64]]) s += '<circle cx="' + x + '" cy="' + y + '" r="1.8" fill="' + shade(skin, -0.25) + '"/>';
+      return s;
+    }
+    if (kind === 'stripes')
+      return (
+        '<path ' + line(2.2, hi) + ' d="M' + (100 - cw + 6) + ' 102 L' + (100 - cw + 14) + ' 106 M' + (100 - cw + 6) + ' 108 L' + (100 - cw + 14) + ' 112"/>' +
+        '<path ' + line(2.2, hi) + ' d="M' + (100 + cw - 6) + ' 102 L' + (100 + cw - 14) + ' 106 M' + (100 + cw - 6) + ' 108 L' + (100 + cw - 14) + ' 112"/>' +
+        '<path ' + line(1.6, hi) + ' d="M100 ' + (top + 6) + ' L100 80"/>'
+      );
+    if (kind === 'crest')
+      return (
+        '<path ' + ink(shade(skin, -0.12), 2) + ' d="M92 ' + (top + 4) + ' Q100 ' + (top - 14) + ' 108 ' + (top + 4) + ' Q104 70 100 76 Q96 70 92 ' + (top + 4) + 'Z"/>' +
+        '<path ' + line(1.3, sh) + ' d="M' + (100 - cw + 6) + ' 62 Q' + (100 - cw + 12) + ' 54 90 50 M' + (100 + cw - 6) + ' 62 Q' + (100 + cw - 12) + ' 54 110 50"/>' +
+        '<path ' + line(1.8, accent || '#8fe0f0', 0.9) + ' d="M' + (100 - jw) + ' ' + (chin - 12) + ' L' + (100 - jw + 6) + ' ' + (chin - 6) + ' M' + (100 + jw) + ' ' + (chin - 12) + ' L' + (100 + jw - 6) + ' ' + (chin - 6) + ' M100 ' + (chin - 8) + ' L100 ' + (chin - 2) + '"/>'
+      );
+    return '';
+  }
+  function antennae(f, skin, masked) {
+    const top = f.top - (masked ? 4 : 0);
+    return (
+      '<path ' + line(2.6) + ' d="M88 ' + (top + 6) + ' Q80 ' + (top - 14) + ' 70 ' + (top - 22) + '"/><path ' + line(1.2, skin) + ' d="M88 ' + (top + 6) + ' Q80 ' + (top - 14) + ' 70 ' + (top - 22) + '"/>' +
+      '<path ' + line(2.6) + ' d="M112 ' + (top + 6) + ' Q120 ' + (top - 14) + ' 130 ' + (top - 22) + '"/><path ' + line(1.2, shadow(skin)) + ' d="M112 ' + (top + 6) + ' Q120 ' + (top - 14) + ' 130 ' + (top - 22) + '"/>' +
+      '<circle ' + ink(shade(skin, 0.2), 1.8) + ' cx="69" cy="' + (top - 23) + '" r="4.5"/><circle cx="67.5" cy="' + (top - 24.5) + '" r="1.4" fill="#fff"/>' +
+      '<circle ' + ink(shadow(skin), 1.8) + ' cx="131" cy="' + (top - 23) + '" r="4.5"/>'
+    );
+  }
+
   // ---------------------------------------------------------------- torso and costume
   function torso(suit, trim, pattern, cape, build, redesign) {
     const sw = build ? 8 : 0;
@@ -361,11 +488,13 @@
     const wear = opts.wear || {};
     const age = wear.age || 22;
     const h = HC.hashString(JSON.stringify([c.suit, c.trim, c.skin, c.hair, c.hairStyle, c.emblem, c.mask]));
-    const face = FACES[c.face != null ? c.face : h % 3];
+    const face = FACES[(c.face != null ? c.face : h % 3) % FACES.length];
+    const sp = SPECIES[c.species] || SPECIES.human;
     const pattern = c.pattern != null ? c.pattern : (h >>> 3) % 4;
     const cape = c.cape != null ? c.cape : ((h >>> 6) & 1) === 1;
-    const eyeColor = c.eyes || ['#5a3a1e', '#2f6f9f', '#3f7a4a', '#6b4a2a'][(h >>> 8) % 4];
-    const hairStyle = c.hairStyle % 6;
+    const eyeColor = sp.eyes && sp.eyes[0] === '#' ? sp.eyes : c.eyes || ['#5a3a1e', '#2f6f9f', '#3f7a4a', '#6b4a2a', '#7a8a96', '#4a3a6a'][(h >>> 8) % 6];
+    const eyeShape = sp.eyes && sp.eyes[0] !== '#' ? sp.eyes : c.eyeShape || 0;
+    const hairStyle = sp.bald ? 3 : c.hairStyle % 6;
     const gray = Math.max(0, Math.min(0.85, (age - 40) / 26));
     const hairC = gray > 0 ? mix(c.hair, '#c9c9ce', gray) : c.hair;
     const beard = c.beard != null ? c.beard : 0;
@@ -375,18 +504,21 @@
     g += torso(c.suit, c.trim, pattern, cape, false, wear.redesign || 0);
     g += emblem(c.emblem % 6, c.trim, initial);
     g += neck(c.skin, false);
-    if (maskKind !== 2) g += hair(hairStyle, hairC, face, true, gray);
-    g += ears(face, c.skin, c.earring && maskKind !== 2);
+    if (maskKind !== 2 && !sp.bald) g += hair(hairStyle, hairC, face, true, gray);
+    if (sp.ears) g += alienEars(sp.ears, face, c.skin);
+    else g += ears(face, c.skin, c.earring && maskKind !== 2);
     g += '<path ' + ink(c.skin) + ' d="' + headPath(face) + '"/>';
     g += '<path ' + flat(shadow(c.skin)) + ' d="' + faceShadow(face) + '"/>';
-    g += faceDetail(face, c.skin, age, wear.tired);
-    if (maskKind === 3) g += eyes(eyeColor, opts.mood, c.lashes) + brows(hairC);
-    else if (maskKind !== 2) g += brows(hairC);
-    g += nose(c.skin) + mouth(c.skin, opts.mood || 'calm');
-    g += facialHair(beard, hairC, face);
+    g += faceDetail(face, c.skin, age, wear.tired, c.freckles && !sp.mark);
+    if (sp.mark) g += alienMarks(sp.mark, face, c.skin, c.trim);
+    if (maskKind === 3) g += eyes(eyeColor, opts.mood, c.lashes, eyeShape) + (sp.bald ? '' : brows(hairC));
+    else if (maskKind !== 2 && !sp.bald) g += brows(hairC);
+    g += nose(c.skin, sp.nose || c.nose || 0) + mouth(c.skin, opts.mood || 'calm');
+    if (!sp.bald) g += facialHair(beard, hairC, face);
     g += scars(wear.scars || 0, c.skin);
     g += mask(maskKind, c.suit, c.trim, face, !!wear.crack);
-    if (maskKind !== 2) g += hair(hairStyle, hairC, face, false, gray);
+    if (maskKind !== 2 && !sp.bald) g += hair(hairStyle, hairC, face, false, gray);
+    if (sp.antennae) g += antennae(face, c.skin, maskKind === 2);
     return frame('p' + uid++, opts.bg || shade(c.trim, -0.05), g, opts);
   }
 
@@ -410,7 +542,7 @@
     if (rank >= 1) g += '<circle cx="100" cy="100" r="' + (70 + rank * 8) + '" fill="' + accent + '" opacity="' + Math.min(0.35, 0.12 + rank * 0.07) + '"/>';
     if (style === 'brute') {
       const skin = rng.chance(0.5) ? rng.pick(EXOTIC) : rng.pick(HUMAN);
-      const f = FACES[3];
+      const f = FACES[rng.pick([3, 5, 9, 2])];
       g += '<path ' + ink(skin) + ' d="M-10 240 L-4 196 Q6 168 52 160 L76 152 Q100 164 124 152 L148 160 Q194 168 204 196 L210 240Z"/>';
       g += '<path ' + flat(shadow(skin)) + ' d="M124 152 L148 160 Q194 168 204 196 L208 238 L150 238 Q156 200 128 166Z"/>';
       g += '<path ' + line(1.8, shadow(skin)) + ' d="M20 214 Q30 186 56 174 M180 214 Q170 186 144 174 M60 200 Q78 210 96 204 M104 204 Q122 210 140 200"/>';
@@ -422,7 +554,7 @@
       g += '<path ' + ink(skin) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(skin)) + ' d="' + faceShadow(f) + '"/>';
       g += faceDetail(f, skin, 45);
       g += '<path ' + ink(shade(skin, -0.12), 2) + ' d="M66 86 Q100 74 134 86 L130 92 Q100 84 70 92Z"/>';
-      g += eyes(accent, 'angry') + brows(LINE, 'angry') + nose(skin) + mouth(skin, 'sneer');
+      g += eyes(accent, 'angry', false, rng.pick([0, 1])) + brows(LINE, 'angry') + nose(skin, rng.pick([0, 2])) + mouth(skin, 'sneer');
       g += '<path ' + line(2, shadow(skin)) + ' d="M118 104 L128 124"/><path ' + line(1.4, shadow(skin)) + ' d="M120 110 L126 108 M122 116 L128 114"/>';
       if (rng.chance(0.5)) g += hair(3, hairC, f, false);
       else g += '<path ' + line(1.4, shade(skin, -0.3)) + ' d="M80 56 L84 52 L88 56 L92 52 L96 56 L100 52"/>';
@@ -445,7 +577,7 @@
       if (nScars) g += '<path ' + line(1.6, LINE) + ' d="M112 50 L118 60 L114 66 L120 74"/>';
     } else if (style === 'mystic') {
       const skin = rng.pick(['#d9d3c6', '#b8a99a', '#8fa3a8']);
-      const f = FACES[0];
+      const f = FACES[rng.pick([0, 6, 7, 8])];
       g += '<path ' + ink(suit) + ' d="M-4 240 L4 196 Q16 168 60 160 L100 176 L140 160 Q184 168 196 196 L204 240Z"/>';
       g += '<path ' + flat(shadow(suit)) + ' d="M110 170 L140 160 Q184 168 196 196 L202 238 L150 238 Q146 200 118 176Z"/>';
       g += '<path ' + line(1.4, shade(suit, 0.3)) + ' d="M30 200 Q40 220 36 240 M60 180 Q66 210 60 240 M170 200 Q160 220 164 240"/>';
@@ -462,7 +594,7 @@
       g += mouth(skin, 'smug');
     } else if (style === 'mastermind') {
       const skin = rng.pick(HUMAN);
-      const f = FACES[1];
+      const f = FACES[rng.pick([1, 2, 4, 6, 8])];
       const jacket = '#23222b';
       g += '<path ' + ink(jacket) + ' d="M4 240 L9 200 Q16 176 50 169 L81 159 L100 200 L119 159 L150 169 Q184 176 191 200 L196 240Z"/>';
       g += '<path ' + flat(shadow(jacket)) + ' d="M119 160 L150 170 Q184 177 190 200 L194 238 L146 238 Q150 206 124 172Z"/>';
@@ -475,7 +607,7 @@
       g += neck(skin, false) + ears(f, skin);
       g += '<path ' + ink(skin) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(skin)) + ' d="' + faceShadow(f) + '"/>';
       g += faceDetail(f, skin, 50);
-      g += eyes('#3a2a1a') + brows(hairC, 'smug') + nose(skin) + mouth(skin, 'smug');
+      g += eyes('#3a2a1a', null, false, rng.pick([0, 1, 2])) + brows(hairC, 'smug') + nose(skin, rng.pick([0, 1, 2])) + mouth(skin, 'smug');
       g += '<path ' + ink(hairC, 2) + ' d="M92 134 Q100 150 108 134 Q100 140 92 134Z"/>';
       g += '<circle ' + line(2.4, '#c9a14a') + ' cx="116" cy="95" r="11"/><circle ' + flat('#e8f0ff', 0.35) + ' cx="116" cy="95" r="9.5"/><path ' + line(1.4, '#c9a14a') + ' d="M127 98 Q134 130 128 160"/>';
       g += '<path ' + ink(hairC) + ' d="M' + (100 - f.cw) + ' 80 Q' + (100 - f.cw - 2) + ' 38 100 36 Q' + (100 + f.cw + 4) + ' 38 ' + (100 + f.cw) + ' 80 Q' + (100 + f.cw - 6) + ' 56 100 54 Q80 54 ' + (100 - f.cw) + ' 80Z"/>';
@@ -513,5 +645,5 @@
     return frame('v' + uid++, opts.bg || rng.pick(['#3b2458', '#2a3346', '#3a1e24', '#1f3a33', '#2e2440']), g, opts);
   }
 
-  HC.art = Object.assign(HC.art || {}, { hero, villain, shade, mix });
+  HC.art = Object.assign(HC.art || {}, { hero, villain, shade, mix, SPECIES, FACES });
 })((globalThis.HC = globalThis.HC || {}));

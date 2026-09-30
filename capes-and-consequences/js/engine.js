@@ -6,6 +6,8 @@
 //   events.js    general event deck        powers.js   power moves, drawbacks, power events
 //   origins.js   origin storylines          world.js    cities, secrets, jobs, perks, modes, achievements
 //   stories.js   callbacks, trait events, crossovers, endings, city/secret/job events
+//   sagas.js     multi-issue sagas played back to back, no time passing between parts
+//   cast.js      nemesis, team, mentor, student and ally events
 (function (HC) {
   'use strict';
 
@@ -28,6 +30,14 @@
     'rival_showdown', 'rival_parley', 'mentor_legacy', 'statue', 'rival_returns', 'fallen_villain', 'jail_visit', 'grief_villain',
   ];
   const SUBSET_KEEP = 0.55;
+  // Sagas: 2-5 issues in a row with no time passing between them.
+  const SAGA_FIRST = [4, 7];
+  const SAGA_GAP = [6, 9];
+  const TEAM_NAMES = ['the Vanguard Six', 'the Sentinels', 'the Nightwatch', 'the Liberty Legion', 'the Unbreakables', 'the Midnight Circle', 'the Paragon Guard'];
+  const MATE_POWERS = ['a speedster', 'a telepath', 'an armored genius', 'a shapeshifter', 'a sorcerer', 'a flying brick', 'an archer', 'a living shadow', 'a weather witch', 'a talking gorilla', 'a Norse exile', 'a robot who wants to be human'];
+  const MATE_NAMES = ['Quicksilver Kate', 'Mindfire', 'Ironclad', 'Changeling', 'Doctor Solace', 'Titan', 'Longbow', 'Umbra', 'Stormcrow', 'Professor Grodd-ish', 'Valka', 'Unit Seven', 'Halcyon', 'Mariner', 'Brightblade', 'Cipher'];
+  const GRAD_NAMES = ['Nightwing', 'Starling', 'Red Comet', 'Kestrel', 'Afterburn', 'Wildfire', 'Paladin', 'Solstice', 'Vesper', 'Ricochet'];
+  const TURNED_NAMES = ['the Hood', 'the Prodigal', 'Reckoner', 'the Wraith', 'Blackbird', 'Hollow', 'Ashfall', 'the Understudy'];
 
   // ---------- eras ----------
   const ERAS = [
@@ -52,12 +62,21 @@
   const SKINS = ['#f2c7a5', '#e0a878', '#c68652', '#8d5a36', '#5e3a22', '#f7d9c4'];
   const HAIRS = ['#16120f', '#5a3a1e', '#c9a14a', '#b8401f', '#e8e2d4', '#3a2a1a'];
 
-  function rollCostume(rng) {
+  // Most heroes are human; about one in eight is from somewhere else.
+  const SPECIES = ['human', 'verdant', 'azure', 'umbral'];
+  const ALIEN_SKINS = {
+    verdant: ['#7fbf6a', '#5fa860', '#9ccf7a', '#6fb08a'],
+    azure: ['#6fa8dc', '#5b8fd6', '#84c3e0', '#4f7fc4'],
+    umbral: ['#9a6fc0', '#b36fb0', '#7d5fa8', '#c283b8'],
+  };
+  function rollCostume(rng, species) {
+    const sp = species || (rng.chance(0.12) ? rng.pick(SPECIES.slice(1)) : 'human');
     return {
-      suit: rng.pick(SUITS), trim: rng.pick(TRIMS), skin: rng.pick(SKINS), hair: rng.pick(HAIRS),
-      hairStyle: rng.int(0, 5), emblem: rng.int(0, 5), mask: rng.pick([0, 0, 1, 1, 2, 3]),
-      face: rng.int(0, 2), pattern: rng.int(0, 3), cape: rng.chance(0.5),
+      suit: rng.pick(SUITS), trim: rng.pick(TRIMS), skin: sp === 'human' ? rng.pick(SKINS) : rng.pick(ALIEN_SKINS[sp]), hair: rng.pick(HAIRS),
+      hairStyle: rng.int(0, 5), emblem: rng.int(0, 5), mask: rng.pick([0, 0, 1, 1, 2, 3, 3]),
+      face: rng.int(0, 9), pattern: rng.int(0, 3), cape: rng.chance(0.5),
       beard: rng.pick([0, 0, 0, 1, 2, 3]), lashes: rng.chance(0.5), earring: rng.chance(0.25),
+      species: sp, nose: rng.pick([0, 0, 1, 2]), eyeShape: rng.pick([0, 0, 1, 2]), freckles: rng.chance(0.2),
     };
   }
 
@@ -124,13 +143,13 @@
       perks: [], perkDone: [], pendingPerk: null,
       hq: { med: 0, lab: 0, gym: 0, pr: 0, vault: 0 },
       seeds: [], custom: {}, skip: {},
-      injuries: [], rels: [], rivals: [], sponsors: [],
+      injuries: [], rels: [], rivals: [], sponsors: [], nemesis: null, team: null,
       flags: {}, cooldowns: {}, seen: {}, queue: [],
       counters: {
         saves: 0, casualties: 0, fightsWon: 0, fightsLost: 0, bones: 0, scandals: 0, nearDeaths: 0,
         press: 0, rivalsJailed: 0, rivalsReformed: 0, rivalsKilled: 0, sponsorsSigned: 0,
         sponsorsBroken: 0, kidnappings: 0, surgeries: 0, peakAppr: 50, earned: 0, moves: 0, crossovers: 0,
-        callbacks: 0,
+        callbacks: 0, sagas: 0, teamups: 0,
       },
       log: [], issues: {},
       current: null, result: null, pendingPress: null,
@@ -146,6 +165,7 @@
     }
     run.nextCrossover = rng.int(9, 12);
     run.wildcardAt = rng.int(9, 16);
+    run.nextSaga = rng.int(SAGA_FIRST[0], SAGA_FIRST[1]);
     // Everyone starts with somebody at home.
     const famRole = rng.pick(['parent', 'grandparent', 'older sibling', 'younger sibling', 'guardian']);
     addRel(run, rng, 'family', { name: rng.pick(HC.data.FIRST) + ' ' + run.hero.name.split(' ').slice(-1)[0], kin: famRole });
@@ -175,7 +195,16 @@
   }
 
   function isGeneral(ev) {
-    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.ending || ev.trait || ev.custom);
+    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.saga || ev.cast || ev.ending || ev.trait || ev.custom);
+  }
+  // Saves from before sagas and the cast systems existed.
+  function upgrade(run) {
+    if (run.nextSaga == null) run.nextSaga = run.issue + 3;
+    if (run.nemesis === undefined) run.nemesis = null;
+    if (run.team === undefined) run.team = null;
+    if (run.counters.sagas == null) run.counters.sagas = 0;
+    if (run.counters.teamups == null) run.counters.teamups = 0;
+    if (run.issue > 3) run.flags.castPicked = true;
   }
 
   // ---------- lookups ----------
@@ -217,13 +246,32 @@
       status: 'ok',
       since: run.turn,
       legacyId: opts.legacyId || null,
+      xp: 0,
+      out: 0,
     };
     run.rels.push(rel);
     return rel;
   }
   const alive = (run) => run.rels.filter((r) => r.status === 'ok' || r.status === 'kidnapped');
   const relOf = (run, role) => run.rels.find((r) => r.role === role && r.status === 'ok');
-  const relLabel = (rel) => (rel ? (rel.role === 'sidekick' && rel.alias ? rel.alias : rel.name.split(' ')[0]) : 'them');
+  const relLabel = (rel) => (rel ? ((rel.role === 'sidekick' || rel.role === 'ally') && rel.alias ? rel.alias : rel.name.split(' ')[0]) : 'them');
+
+  // ---------- the team ----------
+  function makeTeam(run, rng, name) {
+    const used = new Set();
+    const members = [];
+    for (let i = 0; i < 4; i++) {
+      let alias = rng.pick(MATE_NAMES);
+      for (let g = 0; g < 8 && used.has(alias); g++) alias = rng.pick(MATE_NAMES);
+      used.add(alias);
+      members.push({ id: 'm' + i + '_' + rng.int(100, 999), alias, name: HC.names.person(rng), power: rng.pick(MATE_POWERS), status: 'ok', bond: rng.int(40, 60) });
+    }
+    run.team = { name: name || rng.pick(TEAM_NAMES), members, morale: 60, since: run.turn, active: true };
+    return run.team;
+  }
+  const teamOn = (run) => !!(run.flags.team && run.team && run.team.active);
+  const mates = (run) => (teamOn(run) ? run.team.members.filter((m) => m.status === 'ok') : []);
+  const nemesisOf = (run) => (run.nemesis ? run.rivals.find((r) => r.id === run.nemesis) || null : null);
 
   // ---------- rivals ----------
   function makeVillain(run, rng, opts) {
@@ -310,6 +358,10 @@
       origin: run.hero.origin,
       job: run.job.status === 'ok' ? run.job.id : 'none',
       hq: (k) => run.hq[k] || 0,
+      nemesis: nemesisOf(run),
+      team: teamOn(run),
+      mates: mates(run).length,
+      bond: (role) => { const r = relOf(run, role); return r ? r.bond : 0; },
     };
   }
   function apprAvg(run) {
@@ -332,7 +384,31 @@
         case 'rival': {
           const act = activeRivals(run).filter(ev.rivalFilter || (() => true));
           if (!act.length) return null;
-          ctx.rival = rng.weighted(act, (r) => 10 + r.grudge).id;
+          ctx.rival = rng.weighted(act, (r) => (10 + r.grudge) * (r.id === run.nemesis ? 3 : 1)).id;
+          break;
+        }
+        case 'nemesis': {
+          const n = nemesisOf(run);
+          if (!n || n.status !== 'active') return null;
+          ctx.rival = n.id;
+          break;
+        }
+        case 'nemesisJailed': {
+          const n = nemesisOf(run);
+          if (!n || n.status !== 'jailed') return null;
+          ctx.rival = n.id;
+          break;
+        }
+        case 'teammate': {
+          const m = mates(run);
+          if (!m.length) return null;
+          ctx.mate = ctx.mate && m.some((x) => x.id === ctx.mate) ? ctx.mate : rng.pick(m).id;
+          break;
+        }
+        case 'lostLoved': {
+          const l = run.rels.filter((r) => r.status === 'dead' && ['sidekick', 'partner', 'ally', 'mentor'].includes(r.role));
+          if (!l.length) return null;
+          ctx.rel = rng.pick(l).id;
           break;
         }
         case 'jailedRival': {
@@ -397,6 +473,18 @@
         case 'rival':
           if (!activeRivals(run).filter(ev.rivalFilter || (() => true)).length) return false;
           break;
+        case 'nemesis':
+          if (!nemesisOf(run) || nemesisOf(run).status !== 'active') return false;
+          break;
+        case 'nemesisJailed':
+          if (!nemesisOf(run) || nemesisOf(run).status !== 'jailed') return false;
+          break;
+        case 'teammate':
+          if (!mates(run).length) return false;
+          break;
+        case 'lostLoved':
+          if (!run.rels.some((r) => r.status === 'dead' && ['sidekick', 'partner', 'ally', 'mentor'].includes(r.role))) return false;
+          break;
         case 'jailedRival':
           if (!run.rivals.some((r) => r.status === 'jailed')) return false;
           break;
@@ -455,6 +543,14 @@
       relFull: rel ? rel.name : '',
       kin: rel ? rel.kin || rel.role : '',
       sidekick: relLabel(relOf(run, 'sidekick')),
+      ally: relLabel(relOf(run, 'ally')),
+      contact: relLabel(relOf(run, 'contact')),
+      nemesis: nemesisOf(run) ? rivalFull(nemesisOf(run)) : 'your nemesis',
+      team: run.team ? run.team.name : 'the team',
+      Team: run.team ? cap(run.team.name) : 'The team',
+      teammate: mateLabel(run, ctx),
+      mateTeam: run.team ? run.team.name : 'the team',
+      mateJob: (mateOf(run, ctx) || {}).power || 'a hero',
       partner: relLabel(relOf(run, 'partner')),
       mentor: relLabel(relOf(run, 'mentor')),
       family: relLabel(relOf(run, 'family')),
@@ -474,10 +570,17 @@
       job: job.label ? job.label.toLowerCase() : 'day job',
       workplace: job.place || 'work',
       reputation: traitsNow.length ? traitsNow[0].label.toLowerCase() : 'unproven',
+      paper: eraFor(run).paper,
       cityKind: (HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || {}).short || 'the city',
     };
     return text.replace(/\{(\w+)\}/g, (m, k) => (map[k] != null && map[k] !== '' ? map[k] : m));
   }
+
+  function mateOf(run, ctx) {
+    if (!run.team) return null;
+    return (ctx && ctx.mate && run.team.members.find((m) => m.id === ctx.mate)) || run.team.members.find((m) => m.status === 'ok') || null;
+  }
+  const mateLabel = (run, ctx) => (mateOf(run, ctx) || {}).alias || 'a teammate';
 
   // ---------- choice odds ----------
   function rivalFor(run, ctx) {
@@ -488,7 +591,7 @@
     const r = rivalFor(run, ctx);
     if (diff === 'rival') diff = r ? r.power + (check.mod || 0) : 60;
     const stat = run.stats[check.stat] || 50;
-    let p = 0.55 + (stat - diff) / 80;
+    let p = 0.55 + (stat - diff - (check.flat || 0)) / 80;
     if (check.stat === 'power') {
       p += (run.body - 60) / 250;
       p += chronicCount(run) * (hasPerk(run, 'old_wounds') ? 0.04 : -0.04);
@@ -506,7 +609,15 @@
     }
     if (run.burnout >= 70 && !hasPerk(run, 'iron_will')) p -= 0.08;
     if (shaky) p -= 0.12;
-    if (run.flags.team && check.stat === 'power') p += 0.06;
+    if (run.flags.team && check.stat === 'power') p += 0.04 + Math.max(0, (run.team ? run.team.morale : 50) - 50) / 500;
+    // The people in your corner make you better.
+    const sk = relOf(run, 'sidekick');
+    if (sk && sk.bond >= 60 && check.stat === 'power') p += 0.03;
+    if (relOf(run, 'mentor')) p += check.stat === 'wits' ? 0.04 : 0.02;
+    const pt = relOf(run, 'partner');
+    if (pt && pt.bond >= 70 && check.stat === 'charm') p += 0.03;
+    if (relOf(run, 'ally')) p += 0.03;
+    if (check.diff === 'rival' && r && r.id === run.nemesis) p -= 0.04;
     return clamp(p, 0.05, 0.95);
   }
 
@@ -529,7 +640,7 @@
     if (fx.sign) out.push({ text: 'CONTRACT', good: true, mag: 20 });
     if (fx.addRival) out.push({ text: 'ENEMY', good: false, mag: 18 });
     if (fx.addRel) out.push({ text: 'ALLY', good: true, mag: 18 });
-    if (fx.retire || fx.end) out.push({ text: 'ENDS CAREER', good: false, mag: 99 });
+    if (fx.retire || fx.end || fx.die) out.push({ text: 'ENDS CAREER', good: false, mag: 99 });
     // Keep the three that matter most and avoid duplicate labels.
     const seen = {};
     return out
@@ -572,6 +683,63 @@
       text: m.text,
       fail: { fx: fail, text: m.fail || 'Your {power} misfires at the worst moment.' },
       move: true,
+    };
+  }
+
+  // A team-up option: whoever is in your corner can take a share of the work,
+  // and the risk. Bond makes it easier; failure can cost them.
+  const ASSIST_LABEL = {
+    fight: ['Tag in {X}. Two on one.', 'Let {X} flank while you hit high', 'Back to back with {X}'],
+    fire: ['{X} clears the floors while you fight the fire', 'Send {X} up the stairwell, you take the roof'],
+    rescue: ['Split the rescue with {X}', '{X} takes the east side, you take the west'],
+    disaster: ['Coordinate it with {X}', 'You hold it, {X} gets people out'],
+    crowd: ['Let {X} work the crowd with you', '{X} talks, you keep the peace'],
+    mystery: ['Work the case with {X}', 'Put {X} on the paper trail'],
+  };
+  const ASSIST_STAT = { fight: 'power', fire: 'power', rescue: 'power', disaster: 'wits', crowd: 'charm', mystery: 'wits' };
+  function assistCandidates(run) {
+    const out = [];
+    for (const r of run.rels) {
+      if (r.status !== 'ok' || (r.out || 0) > run.issue) continue;
+      if (r.role === 'sidekick' || r.role === 'ally') out.push({ kind: 'rel', id: r.id, label: relLabel(r), bond: r.bond + (r.role === 'ally' ? 10 : 0), role: r.role });
+      if (r.role === 'contact') out.push({ kind: 'rel', id: r.id, label: relLabel(r), bond: r.bond, role: 'contact', only: ['mystery', 'crowd'] });
+      if (r.role === 'mentor' && run.age < 40) out.push({ kind: 'rel', id: r.id, label: relLabel(r), bond: r.bond - 5, role: 'mentor', only: ['mystery', 'fight'] });
+    }
+    if (teamOn(run) && mates(run).length) out.push({ kind: 'team', id: 'team', label: run.team.name, bond: run.team.morale + 5, role: 'team' });
+    return out;
+  }
+  function buildAssist(run, ev, ctx, rng) {
+    if (!ev.tags || ev.noAssist) return null;
+    const tag = ev.tags.find((t) => ASSIST_LABEL[t]);
+    if (!tag) return null;
+    // Events that already give the cast a part don't need a second one.
+    if (ev.choices.some((c) => /\{(sidekick|mentor|ally|team|teammate)\}/.test(c.label || ''))) return null;
+    const cands = assistCandidates(run).filter((c) => !c.only || c.only.includes(tag));
+    if (!cands.length) return null;
+    const who = cands.slice().sort((a, b) => b.bond - a.bond)[0];
+    const base = MOVE_BASE[tag];
+    const rival = rivalFor(run, ctx);
+    const ok = Object.assign({}, base.ok, { assist: { id: who.id, ok: true } });
+    if (ok.media) ok.media = Math.ceil(ok.media / 2);
+    const fail = Object.assign({}, base.fail, { assist: { id: who.id, ok: false } });
+    delete fail.injury;
+    if (tag === 'fight' && rival) {
+      ok.encounter = 1;
+      fail.encounter = 1;
+      if (ctx.rival && !ev.noJail) ok.rival = 'jailed';
+    }
+    const name = who.kind === 'team' ? cap(who.label) : who.label;
+    const label = rng.pick(ASSIST_LABEL[tag]).replace('{X}', name);
+    const stat = ASSIST_STAT[tag];
+    const diff = tag === 'fight' && rival ? 'rival' : 50;
+    const mod = -Math.round((who.bond - 50) / 3) - (who.role === 'team' ? 6 : who.role === 'ally' ? 4 : 0);
+    return {
+      label,
+      check: { stat, diff, mod: diff === 'rival' ? mod : 0, assist: true, flat: diff === 'rival' ? 0 : mod },
+      fx: ok,
+      text: who.kind === 'team' ? cap(who.label) + ' hits the scene like a freight train. It’s over in minutes, and it’s a team photo on the front page.' : name + ' is exactly where you need them, exactly when you need them. You don’t even have to say anything anymore.',
+      fail: { fx: fail, text: who.kind === 'team' ? 'Too many cooks. {Team} trips over each other and somebody pays for it.' : name + ' zigs when you zag. They pay for it.' },
+      assist: true,
     };
   }
 
@@ -619,8 +787,35 @@
       if (opts.length) {
         const ev = rng.pick(opts);
         const ctx = bindNeeds(run, rng, ev, null);
+        if (ctx) {
+          run.nextSaga = Math.max(run.nextSaga, run.issue + 4);
+          return { ev, ctx };
+        }
+      }
+    }
+    // Early on, everyone picks who is in their corner.
+    if (run.issue >= 2 && !run.flags.castPicked) {
+      run.flags.castPicked = true;
+      const ev = HC.events.byId.cast_first;
+      if (ev) {
+        const ctx = bindNeeds(run, rng, ev, null);
         if (ctx) return { ev, ctx };
       }
+    }
+    // A saga: several issues back to back.
+    if (run.issue >= run.nextSaga) {
+      const done = run.flags.sagasDone || [];
+      const opts = HC.events.deck.filter((e) => e.saga && e.beat === 1 && !done.includes(e.saga) && (!e.minAge || run.age >= e.minAge) && (!e.maxAge || run.age <= e.maxAge) &&
+        (!e.minIssue || run.issue >= e.minIssue) && (!e.eras || e.eras.includes(q.era)) && (!e.when || e.when(run, q)) && needsOk(run, e));
+      if (opts.length) {
+        const ev = rng.weighted(opts, (e) => (typeof e.w === 'function' ? e.w(run, q) : e.w || 1) * (e.needs && e.needs.includes('nemesis') ? 1.6 : 1));
+        const ctx = bindNeeds(run, rng, ev, null);
+        if (ctx) {
+          run.flags.sagasDone = done.concat(ev.saga);
+          return { ev, ctx };
+        }
+      }
+      run.nextSaga = run.issue + 2;
     }
     // Callbacks whose time has come.
     const dueSeed = run.seeds.find((s) => s.due <= run.issue);
@@ -642,7 +837,7 @@
     const city = HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || { weights: {} };
     const chaos = run.mods.includes('chaos');
     const pool = HC.events.deck.filter((ev) => {
-      if (ev.forced || ev.chain || ev.seed || ev.crossover || ev.step) return false;
+      if (ev.forced || ev.chain || ev.seed || ev.crossover || ev.saga || ev.step) return false;
       if (run.skip[ev.id]) return false;
       if (ev.power && ev.power !== run.hero.power) return false;
       if (ev.origin && ev.origin !== run.hero.origin) return false;
@@ -665,6 +860,7 @@
         for (const t of e.tags || []) if (city.weights[t]) w *= city.weights[t];
         if (e.power) w *= 2.4;
         else if (e.city || e.secret || e.job || e.trait) w *= 1.6;
+        else if (e.cast) w *= 4;
         if (chaos) w *= 0.3 + ((HC.hashString(e.id + run.issue) % 100) / 100) * 2.4;
         return w / (1 + (run.seen[e.id] || 0) * 0.9);
       });
@@ -687,6 +883,7 @@
 
   function startTurn(run) {
     if (run.over || run.current) return run.current;
+    upgrade(run);
     const rng = HC.makeRng(run);
     const { ev, ctx } = pickEvent(run, rng);
     run.seen[ev.id] = (run.seen[ev.id] || 0) + 1;
@@ -699,6 +896,11 @@
       extra[100] = move;
       base.push({ c: move, i: 100 });
     }
+    const assist = base.length < 5 ? buildAssist(run, ev, ctx, rng) : null;
+    if (assist) {
+      extra[101] = assist;
+      base.push({ c: assist, i: 101 });
+    }
     const rival = rivalFor(run, ctx);
     // Burnout: one option gets shaky hands.
     const shakyIdx = run.burnout >= 70 && base.length > 1 ? rng.pick(base).i : -1;
@@ -709,10 +911,11 @@
       if (ch != null) tags.unshift({ text: ch >= 0.7 ? 'SAFE BET' : ch >= 0.45 ? 'RISKY' : 'LONG SHOT', good: ch >= 0.7, risk: true });
       if (c.check && c.check.diff === 'rival' && rival && rival.adapt && rival.adapt[c.check.stat] > 0 && !hasPerk(run, 'adaptive')) tags.unshift({ text: 'THEY’RE READY', good: false, risk: true });
       if (c.move) tags.unshift({ text: 'SIGNATURE', good: true, move: true });
+      if (c.assist) tags.unshift({ text: 'TEAM-UP', good: true, team: true });
       if (shaky) tags.unshift({ text: 'SHAKY', good: false, risk: true });
-      return { i, label: fill(run, c.label, ctx), tags: tags.slice(0, 4), shaky, move: !!c.move };
+      return { i, label: fill(run, c.label, ctx), tags: tags.slice(0, 4), shaky, move: !!c.move, assist: !!c.assist };
     });
-    const crossover = ev.crossover ? { name: ev.crossoverName || ev.crossover, beat: ev.beat, of: ev.beats || 3 } : null;
+    const crossover = ev.crossover ? { name: ev.crossoverName || ev.crossover, beat: ev.beat, of: ev.beats || 3 } : ev.saga ? { name: ev.sagaName || ev.saga, beat: ev.beat, of: ev.beats || 3, saga: true } : null;
     run.current = {
       id: ev.id,
       title: fill(run, pickText(rng, ev.title, run, ctx), ctx),
@@ -723,7 +926,8 @@
       scene: ev.scene || 'cyan',
       art: ev.art || (ctx.rival || ctx.villain ? 'villain' : 'hero'),
       villain: ctx.villain ? { ...ctx.villain } : rival ? { ...rival } : null,
-      kind: ev.step ? 'origin' : ev.crossover ? 'crossover' : ev.power ? 'power' : ev.seed ? 'callback' : ev.city ? 'city' : ev.secret ? 'secret' : ev.job ? 'job' : ev.ending ? 'ending' : null,
+      kind: ev.step ? 'origin' : ev.crossover ? 'crossover' : ev.saga ? 'saga' : ev.power ? 'power' : ev.seed ? 'callback' : ev.city ? 'city' : ev.secret ? 'secret' : ev.job ? 'job' : ev.ending ? 'ending' : ev.cast ? 'cast' : null,
+      kindText: ev.kindLabel || null,
       crossover,
       ctx,
       extra,
@@ -753,6 +957,7 @@
     const ev = evById(run, cur.id);
     const pick = cur.choices.find((c) => c.i === idx) || cur.choices[0];
     const choice = pick.i >= 100 ? cur.extra[pick.i] : ev.choices[pick.i];
+    upgrade(run);
     run.snapshot = snapshotOf(run);
     const rng = HC.makeRng(run);
     const ctx = cur.ctx;
@@ -788,6 +993,7 @@
       fx = Object.assign({}, fx, { burnout: (fx && fx.burnout ? fx.burnout : 0) + 4 });
     }
     if (choice.move) run.counters.moves++;
+    if (choice.assist) run.counters.teamups++;
     applyFx(run, rng, fx || {}, ctx, res, choice.trait);
     res.text = fill(run, typeof text === 'function' ? text(run, ctx, res) : text || '', ctx);
     if (fx && fx.log) logIt(run, fill(run, fx.log, ctx), fx.kind || 'event', fx.w || 2);
@@ -804,9 +1010,15 @@
         run.counters.crossovers++;
       }
     }
+    if (ev.saga && !(fx && fx.queue)) {
+      run.nextSaga = run.issue + rng.int(SAGA_GAP[0], SAGA_GAP[1]);
+      run.counters.sagas++;
+      logIt(run, 'Lived through ' + (ev.sagaName || ev.saga) + '.', 'saga', 3);
+    }
     if (ev.seed) run.counters.callbacks++;
+    checkNemesis(run, rng, res);
     // Big moments draw the cameras.
-    if (!run.over && !run.pendingPress && !ev.crossover && run.issue - (run.lastPress != null ? run.lastPress : -99) >= 6) {
+    if (!run.over && !run.pendingPress && !ev.crossover && !(ev.saga && fx && fx.queue) && run.issue - (run.lastPress != null ? run.lastPress : -99) >= 6) {
       const kinds = res.bursts.map((b) => b.kind);
       const big = kinds.some((k) => ['rival', 'bad', 'milestone', 'injury'].includes(k)) || !!(fx && fx.cover);
       if ((big && rng.chance(0.3)) || rng.chance(0.02)) {
@@ -837,6 +1049,31 @@
   function next(run) {
     run.current = null;
     run.result = null;
+  }
+
+  // ---------- nemesis ----------
+  // The rival who keeps coming back becomes the one. There is only ever one.
+  function checkNemesis(run, rng, res) {
+    const cur = nemesisOf(run);
+    if (cur && (cur.status === 'active' || cur.status === 'jailed')) return;
+    const cands = run.rivals.filter((r) => (r.status === 'active' || r.status === 'jailed') && (r.encounters >= 2 || r.grudge >= 70 || r.turned));
+    if (!cands.length) return;
+    const n = cands.slice().sort((a, b) => (b.encounters * 12 + b.grudge + (b.turned ? 50 : 0)) - (a.encounters * 12 + a.grudge + (a.turned ? 50 : 0)))[0];
+    makeNemesis(run, n, res);
+  }
+  function makeNemesis(run, n, res) {
+    if (run.nemesis === n.id) return;
+    const wasOne = !!run.nemesis;
+    run.nemesis = n.id;
+    n.nemesis = true;
+    n.grudge = clamp(n.grudge + 15, 0, 100);
+    n.power = Math.min(99, n.power + 3);
+    if (res) {
+      res.bursts.push({ text: 'NEMESIS!', kind: 'rival' });
+      res.notes.push(rivalFull(n) + ' is your nemesis now. They will not stop.');
+    }
+    logIt(run, rivalFull(n) + ' became ' + (wasOne ? 'their new' : 'their') + ' nemesis.', 'rival', 5);
+    markIssue(run, 'NEMESIS!');
   }
 
   // ---------- perks ----------
@@ -1034,6 +1271,106 @@
       }
       if (fx.relStatus === 'left') logIt(run, relLabel(rel) + ' walked out of your life.', 'loss', 3);
     }
+    if (fx.assist) {
+      const a = fx.assist;
+      const who = a.id === 'team' ? null : run.rels.find((r) => r.id === a.id);
+      if (a.id === 'team' && run.team) {
+        run.team.morale = clamp(run.team.morale + (a.ok ? 6 : -8), 0, 100);
+        if (!a.ok && rng.chance(0.12)) {
+          const m = rng.pick(mates(run));
+          if (m) {
+            m.status = 'dead';
+            res.bursts.push({ text: 'NOOO!', kind: 'bad' });
+            res.notes.push(m.alias + ' didn’t make it.');
+            logIt(run, m.alias + ' of ' + run.team.name + ' died fighting beside them.', 'loss', 5);
+            run.burnout = clamp(run.burnout + 12, 0, 100);
+            markIssue(run, 'A HERO FALLS');
+          }
+        }
+      } else if (who) {
+        const v = a.ok ? 6 : -6;
+        who.bond = clamp(who.bond + v, 0, 100);
+        who.xp = (who.xp || 0) + (a.ok ? 2 : 1);
+        add('bond', v);
+        if (a.ok) res.notes.push(relLabel(who) + ' had your back.');
+        else {
+          who.out = run.issue + 2;
+          if ((who.role === 'sidekick' || who.role === 'ally') && rng.chance(0.08)) {
+            who.status = 'dead';
+            res.bursts.push({ text: 'NOOO!', kind: 'bad' });
+            logIt(run, relLabel(who) + ', your ' + who.role + ', died in the field.', 'loss', 7);
+            markIssue(run, 'DEATH IN THE FAMILY');
+            run.burnout = clamp(run.burnout + 20, 0, 100);
+            res.notes.push(relLabel(who) + ' is gone.');
+          } else res.notes.push(relLabel(who) + ' is hurt and out of action for a while.');
+        }
+      }
+      if (a.ok) shiftTraits(run, { trait: { team: 3 } }, null, res);
+    }
+    if (fx.xp && rel) rel.xp = (rel.xp || 0) + fx.xp;
+    if (fx.graduate && rel) {
+      rel.role = 'ally';
+      rel.alias = fill(run, fx.graduate === true ? rng.pick(GRAD_NAMES) : fx.graduate, ctx);
+      rel.bond = clamp(rel.bond + 10, 0, 100);
+      res.bursts.push({ text: 'GRADUATED!', kind: 'good' });
+      logIt(run, rel.name + ' stepped out of the shadow as ' + rel.alias + '.', 'cast', 5);
+      markIssue(run, 'A NEW HERO!');
+    }
+    if (fx.turnVillain && rel && rel.status !== 'villain') {
+      const v = makeVillain(run, rng, { style: fx.turnVillain.style || 'mastermind', name: fx.turnVillain.name || rng.pick(TURNED_NAMES), realName: rel.name, origin: 'once your ' + (rel.kin || rel.role), gimmick: 'knows every one of your moves' });
+      v.power = Math.max(v.power, run.stats.power - 5);
+      v.grudge = 85;
+      v.turned = true;
+      v.adapt = { power: 1, wits: 1, charm: 0 };
+      run.rivals.push(v);
+      rel.status = 'villain';
+      ctx.rival = v.id;
+      res.bursts.push({ text: 'BETRAYED!', kind: 'rival' });
+      logIt(run, relLabel(rel) + ' turned on them and became ' + v.name + '.', 'rival', 7);
+      markIssue(run, 'BETRAYAL!');
+      makeNemesis(run, v, res);
+    }
+    if (fx.revive && rel && rel.status === 'dead') {
+      rel.status = 'ok';
+      rel.bond = clamp(rel.bond - 20, 0, 100);
+      logIt(run, relLabel(rel) + ' came back from the dead.', 'cast', 6);
+      res.bursts.push({ text: 'ALIVE?!', kind: 'rival' });
+    }
+    if (fx.relOut && rel) rel.out = run.issue + fx.relOut;
+    // The team
+    if (fx.flag && [].concat(fx.flag).includes('team') && (!run.team || !run.team.active)) makeTeam(run, rng, fx.teamName && fill(run, fx.teamName, ctx));
+    if (fx.unflag && [].concat(fx.unflag).includes('team') && run.team) run.team.active = false;
+    if (fx.teamMorale && run.team) run.team.morale = clamp(run.team.morale + fx.teamMorale, 0, 100);
+    if (fx.addMate && run.team) {
+      const alias = fill(run, fx.addMate.alias || rng.pick(MATE_NAMES), ctx);
+      const m = { id: 'm' + run.team.members.length + '_' + rng.int(100, 999), alias, name: HC.names.person(rng), power: fx.addMate.power || rng.pick(MATE_POWERS), status: 'ok', bond: 50 };
+      run.team.members.push(m);
+      ctx.mate = m.id;
+      logIt(run, alias + ' joined ' + run.team.name + '.', 'cast', 2);
+    }
+    const mate = ctx.mate && run.team && run.team.members.find((m) => m.id === ctx.mate);
+    if (fx.mateBond && mate) mate.bond = clamp(mate.bond + fx.mateBond, 0, 100);
+    if (fx.mateStatus && mate && mate.status === 'ok') {
+      mate.status = fx.mateStatus;
+      if (fx.mateStatus === 'dead') {
+        res.bursts.push({ text: 'NOOO!', kind: 'bad' });
+        logIt(run, mate.alias + ' of ' + run.team.name + ' died.', 'loss', 5);
+        markIssue(run, 'A HERO FALLS');
+        run.team.morale = clamp(run.team.morale - 15, 0, 100);
+        run.burnout = clamp(run.burnout + 12, 0, 100);
+      }
+      if (fx.mateStatus === 'left') logIt(run, mate.alias + ' quit ' + run.team.name + '.', 'cast', 2);
+      if (fx.mateStatus === 'traitor') {
+        const v = makeVillain(run, rng, { style: 'mastermind', name: mate.alias, realName: mate.name, origin: 'a former member of ' + run.team.name, gimmick: 'knows the team’s every weakness' });
+        v.grudge = 70;
+        v.turned = true;
+        run.rivals.push(v);
+        ctx.rival = v.id;
+        res.bursts.push({ text: 'TRAITOR!', kind: 'rival' });
+        logIt(run, mate.alias + ' betrayed ' + run.team.name + '.', 'rival', 6);
+        run.team.morale = clamp(run.team.morale - 20, 0, 100);
+      }
+    }
     if (fx.marry) {
       run.flags.married = true;
       markIssue(run, 'WEDDING ISSUE!');
@@ -1066,6 +1403,7 @@
         logIt(run, rivalFull(rival) + ' ' + verb + '.', 'rival', fx.rival === 'active' ? 2 : 4);
       }
     }
+    if (fx.makeNemesis && rival && (rival.status === 'active' || rival.status === 'jailed')) makeNemesis(run, rival, res);
     // Sponsors
     if (fx.sign && ctx.offer) {
       const o = ctx.offer;
@@ -1169,6 +1507,8 @@
         run.flags.undyingUsed = true;
         res.notes.push('Your heart stops. Then, impossibly, it starts again.');
       }
+      const savior = run.rels.find((r) => r.status === 'ok' && (r.role === 'sidekick' || r.role === 'ally') && r.bond >= 55) || (mates(run).length ? { team: true } : null);
+      if (savior && pDeath > 0) pDeath *= 0.7;
       if (rng.chance(pDeath)) {
         const who = rival ? ' fighting ' + rivalFull(rival) : '';
         die(run, fill(run, fx.deathCause || 'died of injuries sustained' + who + ' at {place}', ctx));
@@ -1179,7 +1519,8 @@
         const worst = run.injuries[run.injuries.length - 1];
         if (worst) worst.chronic = true;
         res.bursts.push({ text: 'FLATLINE… BEEP!', kind: 'bad' });
-        res.notes.push('You died for ninety seconds. The paramedics brought you back.');
+        res.notes.push(savior && savior.team ? 'You died for ninety seconds. ' + cap(run.team.name) + ' got you to the med bay in time.' : savior ? 'You died for ninety seconds. ' + relLabel(savior) + ' did CPR until the paramedics came.' : 'You died for ninety seconds. The paramedics brought you back.');
+        if (savior && !savior.team) savior.bond = clamp(savior.bond + 10, 0, 100);
         logIt(run, 'Clinically dead for ninety seconds at ' + (res.where || 'the scene') + '. Revived.', 'injury', 7);
         markIssue(run, 'NEAR DEATH!');
       }
@@ -1244,7 +1585,8 @@
     // Relationships need tending.
     for (const r of run.rels) {
       if (r.status !== 'ok') continue;
-      r.bond = clamp(r.bond - 1, 0, 100);
+      // Each issue spans five to eight seasons, so neglect is slow but steady.
+      r.bond = clamp(r.bond - 0.3, 0, 100);
       if (r.role === 'partner' && r.bond < 12 && rng.chance(0.4)) {
         r.status = 'left';
         if (!quiet) res.notes.push(relLabel(r) + ' packed a bag and left.');
@@ -1262,11 +1604,20 @@
         if (!quiet) res.notes.push('Your mentor ' + (r.alias || r.name) + ' has died.');
       }
     }
+    if (run.team && run.team.active) {
+      run.team.morale = clamp(run.team.morale + (50 - run.team.morale) * 0.03, 0, 100);
+      if (!mates(run).length) {
+        run.team.active = false;
+        delete run.flags.team;
+        logIt(run, cap(run.team.name) + ' disbanded. There was no one left.', 'cast', 3);
+      }
+    }
+    for (const r of run.rels) if (r.status === 'ok' && r.role === 'sidekick' && run.turn % 3 === 0) r.xp = (r.xp || 0) + 1;
     // Rivals age, scheme and escape.
     for (const v of run.rivals) {
       if (run.season === 0) v.age++;
       if (v.status === 'active') v.grudge = clamp(v.grudge + 1, 0, 100);
-      if (v.status === 'jailed' && rng.chance(era.id === 'grim' ? 0.07 : 0.045)) {
+      if (v.status === 'jailed' && rng.chance((era.id === 'grim' ? 0.07 : 0.045) * (v.id === run.nemesis ? 2.2 : 1))) {
         v.status = 'active';
         v.grudge = clamp(v.grudge + 15, 0, 100);
         if (!quiet) res.notes.push(rivalFull(v) + ' has escaped from prison!');
@@ -1384,9 +1735,11 @@
     const avg = apprAvg(run);
     const bonds = run.rels.filter((r) => r.status === 'ok' && r.role !== 'mentor').reduce((s, r) => s + r.bond, 0);
     let score =
-      Math.sqrt(c.saves) * 2.2 + years * 9 + avg * 2 + c.peakAppr * 1.5 + c.rivalsJailed * 25 +
+      Math.sqrt(Math.min(c.saves, 20000)) * 2.2 + Math.log10(1 + Math.max(0, c.saves - 20000)) * 15 + years * 9 + avg * 2 + c.peakAppr * 1.5 + c.rivalsJailed * 25 +
       c.rivalsReformed * 55 + bonds * 0.6 - c.scandals * 30 - c.casualties * 0.5 - c.rivalsKilled * 20 - c.sponsorsBroken * 10 +
-      (run.arc.done ? 60 : run.arc.step * 10) + c.crossovers * 25;
+      (run.arc.done ? 60 : run.arc.step * 10) + c.crossovers * 25 + (c.sagas || 0) * 12 + (c.teamups || 0) * 3;
+    const nem = nemesisOf(run);
+    if (nem) score += { jailed: 40, reformed: 90, dead: 20, retired: 10 }[nem.status] || 0;
     const fate = run.over && run.over.fate;
     score += { retired: 40, mayor: 140, vanished: 20, depowered: 20, villain: -220, prison: -160 }[fate] || 0;
     score *= 1 + 0.2 * (run.mods || []).length;
@@ -1415,10 +1768,10 @@
   }
 
   HC.engine = {
-    ERAS, eraOf, eraFor, SEASONS, JUMPS, HQ, TRAITS, PERK_ISSUES, FATES, rollSetup, createRun, startTurn, choose, next,
+    ERAS, eraOf, eraFor, SEASONS, JUMPS, HQ, SPECIES, TRAITS, PERK_ISSUES, FATES, rollSetup, createRun, startTurn, choose, next,
     retire, endRun, canRetcon, retcon, scoreRun, retconsEarned, maxBody, chronicCount, apprAvg, activeRivals,
     relOf, relLabel, fill, makeVillain, addRel, helpers, logIt, markIssue, rollCostume, pickPerk, buyHq, perkDef,
-    traitLabels, wildcardDue, addWildcard, wearOf, rivalFull, evById, isGeneral,
+    traitLabels, wildcardDue, addWildcard, wearOf, rivalFull, evById, isGeneral, nemesisOf, mates, teamOn, makeTeam, upgrade,
     _applyFx: applyFx,
   };
   HC.eraOf = eraOf;

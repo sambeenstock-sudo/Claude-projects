@@ -40,6 +40,8 @@
   }
 
   function mainRival(run) {
+    const nem = run.nemesis && run.rivals.find((r) => r.id === run.nemesis);
+    if (nem) return nem;
     return run.rivals.slice().sort((a, b) => b.encounters - a.encounters || b.grudge - a.grudge)[0] || null;
   }
 

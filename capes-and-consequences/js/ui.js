@@ -104,6 +104,9 @@
       '<label class="field"><span class="label">Hero name</span><input id="in-hero" maxlength="24" autocomplete="off" value="' + esc(p.heroName) + '"></label>' +
       '<label class="field"><span class="label">Secret identity</span><input id="in-name" maxlength="32" autocomplete="off" value="' + esc(p.name) + '"></label>' +
       '<button class="chip-btn" data-action="costume" style="justify-self:start">New costume</button>' +
+      '<div class="species"><span class="label">Species</span><div class="chips">' +
+      E.SPECIES.map((id) => '<button class="chip-btn" data-action="species" data-id="' + id + '" aria-pressed="' + ((s.costume.species || 'human') === id) + '">' + esc(HC.art.SPECIES[id].label) + '</button>').join('') +
+      '</div></div>' +
       '</div></div>' +
       '<span class="label">Power</span><div class="options">' +
       s.powers.map((pw) => '<button class="option" data-action="power" data-id="' + pw.id + '" aria-pressed="' + (pw.id === p.powerId) + '"><strong><span class="power-swatch" style="background:' + pw.color + '"></span>' + esc(pw.label) + (pw.locked ? ' <span class="tag sig">UNLOCKED</span>' : '') + '</strong><small>Suggested name: ' + esc(pw.heroName) + '</small><span class="stats">Drawback: ' + esc((HC.powers.byId[pw.id] || {}).drawback || 'none') + '</span></button>').join('') +
@@ -154,8 +157,24 @@
       meter('Body', Math.max(0, run.body), 'var(--red)', { cap: E.maxBody(run), hot: run.body < 30 }) +
       meter('Stress', run.burnout, 'var(--villain)', { hot: run.burnout >= 70 }) +
       meter(run.flags.unmasked ? 'Unmasked' : 'ID risk', run.exposure, 'var(--ink)', { hot: run.exposure >= 80 && !run.flags.unmasked }) +
-      '</div>'
+      '</div>' + castStrip(run)
     );
+  }
+
+  // Who is in your life right now: the nemesis, the team and the people you
+  // can call on. Bond shows as a heart count.
+  const ROLE_TAG = { sidekick: 'Student', ally: 'Ally', mentor: 'Mentor', partner: 'Partner', contact: 'Contact', child: 'Kid', family: 'Family' };
+  function castStrip(run) {
+    const out = [];
+    const nem = E.nemesisOf(run);
+    if (nem && (nem.status === 'active' || nem.status === 'jailed')) out.push('<span class="cast nem"><i>Nemesis</i>' + esc(E.rivalFull(nem)) + (nem.status === 'jailed' ? ' (jailed)' : '') + '</span>');
+    if (E.teamOn(run)) out.push('<span class="cast team"><i>Team</i>' + esc(run.team.name.replace(/^the /, 'The ')) + ' · ' + E.mates(run).length + '</span>');
+    const hearts = (b) => (b >= 75 ? '♥♥♥' : b >= 50 ? '♥♥' : b >= 25 ? '♥' : '♡');
+    for (const r of run.rels) {
+      if (r.status !== 'ok' || !ROLE_TAG[r.role] || r.role === 'family' || r.role === 'child') continue;
+      out.push('<span class="cast ' + r.role + ((r.out || 0) > run.issue ? ' out' : '') + '"><i>' + ROLE_TAG[r.role] + '</i>' + esc(E.relLabel(r)) + ' <b>' + hearts(r.bond) + '</b></span>');
+    }
+    return out.length ? '<div class="cast-strip">' + out.join('') + '</div>' : '';
   }
 
   function sceneHtml(run, cur, anim) {
@@ -176,7 +195,8 @@
   }
 
   function kindLabel(run, cur) {
-    if (cur.crossover) return cur.crossover.name + ' \u00B7 ' + cur.crossover.beat + ' of ' + cur.crossover.of;
+    if (cur.crossover) return (cur.crossover.saga ? 'Saga: ' : '') + cur.crossover.name + ' \u00B7 ' + cur.crossover.beat + ' of ' + cur.crossover.of;
+    if (cur.kindText) return cur.kindText;
     switch (cur.kind) {
       case 'origin': return 'Origin story';
       case 'power': return (HC.data.POWERS.find((p) => p.id === run.hero.power) || {}).label;
@@ -234,8 +254,8 @@
         '<div class="panel narration"><p>' + esc(cur.text) + '</p></div>' +
         '<div class="choices">' +
         cur.choices.map((c) =>
-          '<button class="choice' + (c.shaky ? ' shaky' : '') + (c.move ? ' sig' : '') + '" data-action="choose" data-i="' + c.i + '"' + (c.move ? ' style="--pc:' + powerColor(run) + '"' : '') + '><span>' + esc(c.label) + '</span>' +
-          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.move ? 'sig' : t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
+          '<button class="choice' + (c.shaky ? ' shaky' : '') + (c.move ? ' sig' : '') + (c.assist ? ' team' : '') + '" data-action="choose" data-i="' + c.i + '"' + (c.move ? ' style="--pc:' + powerColor(run) + '"' : '') + '><span>' + esc(c.label) + '</span>' +
+          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.move ? 'sig' : t.team ? 'team' : t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
           '</button>').join('') +
         '</div>';
     }
@@ -445,7 +465,7 @@
     const origin = HC.data.ORIGINS.find((o) => o.id === run.hero.origin);
     const statline = (k, v, col) => '<div class="statline"><span>' + k + '</span><div class="bar"><i style="width:' + v + '%;background:' + col + '"></i></div><b>' + v + '</b></div>';
     const roster = (items) => (items.length ? '<div class="roster">' + items.join('') + '</div>' : '<p class="muted">None yet.</p>');
-    const rels = run.rels.map((r) => '<div><span>' + esc(r.alias ? r.alias + ' (' + r.name + ')' : r.name) + ' · ' + esc(r.kin || r.role) + '</span><span class="status ' + r.status + '">' + (r.status === 'ok' ? 'bond ' + r.bond : r.status) + '</span></div>');
+    const rels = run.rels.map((r) => '<div><span>' + esc(r.alias ? r.alias + ' (' + r.name + ')' : r.name) + ' · ' + esc(r.kin || r.role) + '</span><span class="status ' + r.status + '">' + (r.status === 'ok' ? 'bond ' + Math.round(r.bond) : r.status) + '</span></div>');
     const traits = E.traitLabels(run);
     const perks = run.perks.map((id) => E.perkDef(id)).filter(Boolean).map((p) => '<div><span>' + esc(p.name) + '</span><span class="status ok">' + (p.power ? 'signature' : 'perk') + '</span></div>');
     const job = HC.world.JOBS.find((j) => j.id === run.job.id) || {};
@@ -456,7 +476,8 @@
       '<div><span>Secret: ' + esc((HC.world.SECRETS.find((x) => x.id === run.secret) || {}).label || '') + '</span><span class="status jailed">hidden</span></div>',
       '<div><span>City: ' + esc((HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || {}).label || '') + '</span><span class="status ok">home</span></div>',
     ];
-    const rivals = run.rivals.map((r) => '<div><span>' + esc(E.rivalFull(r)) + ' · ' + r.encounters + (r.encounters === 1 ? ' fight' : ' fights') + '</span><span class="status ' + r.status + '">' + r.status + '</span></div>');
+    const team = run.team ? run.team.members.map((m) => '<div><span>' + esc(m.alias) + ' · ' + esc(m.power) + '</span><span class="status ' + (m.status === 'ok' ? 'ok' : m.status === 'traitor' ? 'active' : m.status) + '">' + (m.status === 'ok' ? 'bond ' + Math.round(m.bond) : m.status) + '</span></div>') : [];
+    const rivals = run.rivals.map((r) => '<div><span>' + (r.id === run.nemesis ? '★ ' : '') + esc(E.rivalFull(r)) + ' · ' + r.encounters + (r.encounters === 1 ? ' fight' : ' fights') + '</span><span class="status ' + r.status + '">' + r.status + '</span></div>');
     const sponsors = run.sponsors.filter((s) => s.active).map((s) => '<div><span>' + esc(s.brand) + ' · $' + s.pay + 'k</span><span class="status ok">' + Math.max(1, Math.round(s.left / 4)) + ' yr left</span></div>');
     const inj = run.injuries.map((i) => '<div><span>' + esc(i.word + ' ' + i.part) + '</span><span class="status ' + (i.chronic ? 'dead' : 'active') + '">' + (i.chronic ? 'permanent' : 'healing') + '</span></div>');
     return (
@@ -480,6 +501,7 @@
       '<span class="label">Life</span>' + roster(life) +
       '<span class="label">Rogues gallery</span>' + roster(rivals) +
       '<span class="label">People</span>' + roster(rels) +
+      (run.team ? '<span class="label">' + esc(run.team.name.replace(/^the /, 'The ')) + (run.team.active ? ' · morale ' + Math.round(run.team.morale) : ' · disbanded') + '</span>' + roster(team) : '') +
       '<span class="label">Sponsors</span>' + roster(sponsors) +
       '<span class="label">Injuries</span>' + roster(inj) +
       '</div></div></div>' +
@@ -734,11 +756,13 @@
 
   const HOWTO =
     '<h3>How to play</h3>' +
-    '<p><b>Each issue jumps a year or two</b> through your hero’s life, so a full career is about 30 choices. Read the panel, pick a choice. The tags hint at what a choice affects: <span class="tag good">+CITY</span> is good for you, <span class="tag bad">+STRESS</span> is bad, and <span class="tag risk">RISKY</span> means it depends on the dice and your stats.</p>' +
+    '<p><b>Each issue jumps a year or two</b> through your hero’s life, so a full career is about 30 to 40 choices. Read the panel, pick a choice. The tags hint at what a choice affects: <span class="tag good">+CITY</span> is good for you, <span class="tag bad">+STRESS</span> is bad, and <span class="tag risk">RISKY</span> means it depends on the dice and your stats.</p>' +
     '<p><b>Watch the meters.</b> City, Press and Gov are your three approval ratings, and they don’t always agree. Body is your health; the hatched part is capacity lost to age and permanent injuries. Stress at 100 means a breakdown. ID risk at 100 means the world learns who you are.</p>' +
     '<p><b>Your hero is yours.</b> Your origin has its own storyline that unfolds across your career. Your power gives you a <span class="tag sig">SIGNATURE</span> option in many crises, and a drawback. Your city, your secret and your day job each bring their own events.</p>' +
     '<p><b>Choices come back.</b> Who you spare, who you lie to and who you ignore can return years later. Your choices also build a reputation (merciful or ruthless, honest or scheming, showboat or shadow, team player or lone wolf) that opens and closes doors.</p>' +
     '<p><b>Villains learn.</b> Beat one the same way twice and they\u2019ll be <span class="tag risk">READY</span> for it. Villains who beat you get stronger.</p>' +
+    '<p><b>Sagas.</b> Every six to nine issues a saga begins: two to five issues in a row with no time passing between them, inspired by the great comic book storylines. What you choose in one part changes the next.</p>' +
+    '<p><b>Your cast matters.</b> Early on you pick who is in your corner. A student, mentor, ally, team or police contact can offer a <span class="tag team">TEAM-UP</span> in a crisis, and the closer you are (the hearts), the better it goes. Neglected students can turn on you. The rival who keeps coming back becomes your <b>nemesis</b>: they escape more, fight harder and go after the people you love.</p>' +
     '<p><b>Level up.</b> A few times per career you pick one of three perks. Spend money on your hideout (HQ). About every twelve issues, a three-part crossover event hits the city.</p>' +
     '<p><b>Nothing heals completely.</b> Bad breaks can become permanent. Sponsors pay, but read the clause.</p>' +
     '<p><b>Retcons</b> undo your last choice, once per hero. Earn more with a good legacy grade.</p>' +
@@ -858,7 +882,13 @@
           showBursts([{ text: 'UPGRADED!', kind: 'money' }]);
         }
         return;
-      case 'costume': ui.setup.costume = E.rollCostume(HC.rngFromString(ui.setup.seed + Math.random())); return render();
+      case 'costume': ui.setup.costume = E.rollCostume(HC.rngFromString(ui.setup.seed + Math.random()), ui.setup.costume.species || 'human'); return render();
+      case 'species': {
+        const keep = ui.setup.costume;
+        const fresh = E.rollCostume(HC.rngFromString(ui.setup.seed + ':' + el.dataset.id), el.dataset.id);
+        ui.setup.costume = Object.assign({}, keep, { species: el.dataset.id, skin: fresh.skin });
+        return render();
+      }
       case 'reseed': {
         const v = (document.getElementById('in-seed').value || '').trim().toUpperCase();
         if (v) { beginSetup(v, false); render(); }
