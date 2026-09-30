@@ -335,13 +335,15 @@ def build_materials():
         p = position(nt)
         x, _, z = xyz(nt, p)
         # ColorRamp positions live in [0, 1]: z / 4
-        sky_col = ramp(nt, math_op(nt, "MULTIPLY", z, 0.25),
-                       [(0.22, "#ffcf99"), (0.4, "#f6c9a6"), (0.65, "#9fb7d6")])
+        sky_col = ramp(nt, math_op(nt, "ADD", math_op(nt, "MULTIPLY", z, 0.1), 0.5),
+                       [(0.59, "#ffcf99"), (0.66, "#f6c9a6"), (0.85, "#9fb7d6")])
         bsdf.inputs["Base Color"].default_value = (0, 0, 0, 1)
         tree_n = noise(nt, mapping(nt, p, scale=(1.0, 1.0, 0.0)), 2.5, 4, 0.6)
         tree_h = math_op(nt, "ADD", math_op(nt, "MULTIPLY", tree_n, 0.9), 0.55)
         is_tree = math_op(nt, "LESS_THAN", z, tree_h)
         col = mix_color(nt, is_tree, sky_col, "#35462a")
+        is_lawn = math_op(nt, "LESS_THAN", z, 0.05)
+        col = mix_color(nt, is_lawn, col, "#5d7a3a")
         link(nt, col, bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = 2.2
 
@@ -381,7 +383,6 @@ def build_materials():
         "candle": M.get("candle", color="#efe6d0", rough=0.6),
         "glass_green": M.get("glass_green", color="#5d7c5a", rough=0.2),
         # hidden objects
-        "h_brass": M.get("h_brass", color="#d8a53a", rough=0.3),
         "h_gold": M.get("h_gold", color="#f0c040", rough=0.3),
         "h_yellow": M.get("h_yellow", color="#ffd21a", rough=0.4),
         "h_orange": M.get("h_orange", color="#ff7a10", rough=0.4),
@@ -603,8 +604,9 @@ def build_shell(M, coll):
 
 def build_backdrop(M, coll):
     mb = MB()
-    Y = ROOM_Y + 2.2
-    mb.grid(lambda u, v: (-3.5 + 8.0 * u, Y, -0.8 + 4.6 * v), 1, 1, M["sky"], smooth=False)
+    # big enough that steep, sideways looks through the window never see past it
+    Y = ROOM_Y + 1.6
+    mb.grid(lambda u, v: (-9.0 + 18.0 * u, Y, -6.0 + 12.0 * v), 1, 1, M["sky"], smooth=False)
     ob = mb.build("backdrop", coll)
     # only seen by the camera: no shadows or bounce light from it
     ob.visible_shadow = False
@@ -875,13 +877,13 @@ def build_frames(M, coll):
 def build_hidden(M, coll):
     objs = []
 
-    # key: ~7 cm, lying on the floor half under the couch front
+    # key: ~7 cm, on the floor half under the couch front, just past the coffee table
     mb = MB()
-    mb.torus(Vector((0, 0, 0.004)), 0.014, 0.004, M["h_brass"], seg=20, rseg=6)
-    mb.box((0.012, -0.0035, 0.0), (0.07, 0.0035, 0.008), M["h_brass"])
-    mb.box((0.048, -0.014, 0.0), (0.054, 0, 0.007), M["h_brass"])
-    mb.box((0.06, -0.012, 0.0), (0.066, 0, 0.007), M["h_brass"])
-    objs.append(mb.build("hidden_key", coll, (-1.06, 0.33, 0.0), (0, 0, math.radians(200))))
+    mb.torus(Vector((0, 0, 0.004)), 0.014, 0.004, M["h_silver"], seg=20, rseg=6)
+    mb.box((0.012, -0.0035, 0.0), (0.07, 0.0035, 0.008), M["h_silver"])
+    mb.box((0.048, -0.014, 0.0), (0.054, 0, 0.007), M["h_silver"])
+    mb.box((0.06, -0.012, 0.0), (0.066, 0, 0.007), M["h_silver"])
+    objs.append(mb.build("hidden_key", coll, (-1.03, 0.74, 0.012), (0, 0, math.radians(195))))   # on the rug
 
     # coin: leaning against the window casing on the sill
     mb = MB()
@@ -1228,7 +1230,7 @@ def new_float_image(name, size):
     return img
 
 
-def denoise_and_save(scene, image, albedo, out_path, quality=88):
+def denoise_and_save(scene, image, albedo, out_path, quality=92):
     """OIDN-denoise a baked float image in the compositor and save it through
     the scene's view transform (AgX) as JPEG."""
     size = image.size[0]
@@ -1316,7 +1318,7 @@ def bake_all(scene, room, hidden, args):
     col[3::4] = 1.0
     hid_col.pixels.foreach_set(col)
     hid_col.update()
-    denoise_and_save(scene, hid_col, hid_alb, os.path.join(PUBLIC, "hidden.jpg"), quality=90)
+    denoise_and_save(scene, hid_col, hid_alb, os.path.join(PUBLIC, "hidden.jpg"), quality=94)
 
 
 # ---------------------------------------------------------------------------
@@ -1395,7 +1397,7 @@ def main():
     strip_unseen_faces(room)
     print(f"room mesh: {len(room.data.polygons)} faces, "
           f"{sum(len(h.data.polygons) for h in hidden)} faces in hidden objects")
-    lightmap_unwrap([room], 6, args.size, shrink={"sky_backdrop": 0.3, "ceiling": 0.55})
+    lightmap_unwrap([room], 6, args.size, shrink={"sky_backdrop": 0.12, "ceiling": 0.55})
     lightmap_unwrap(hidden, 3, args.hidden_size)
     bake_all(scene, room, hidden, args)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK_DIR, "room_baked.blend"))

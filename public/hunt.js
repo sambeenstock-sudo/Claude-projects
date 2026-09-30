@@ -103,7 +103,7 @@ export function setupHunt(ctx) {
       const dist = dir.length();
       raycaster.set(origin, dir.divideScalar(dist));
       raycaster.near = 0;
-      raycaster.far = Math.max(0, dist - 0.02);
+      raycaster.far = Math.max(0, dist - 0.004);   // tight: objects can be only mm below a surface
       if (raycaster.intersectObjects(world.roomMeshes, false).length === 0) return true;
     }
     return false;

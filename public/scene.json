@@ -1,9 +1,9 @@
 {
- "version": 1790758963,
+ "version": 1790760875,
  "files": {
-  "room.glb": 104516,
-  "room.jpg": 508523,
-  "hidden.jpg": 74621
+  "room.glb": 97592,
+  "room.jpg": 611028,
+  "hidden.jpg": 96918
  },
  "eyeHeight": 1.6,
  "bounds": {
@@ -112,9 +112,9 @@
    "label": "Key",
    "icon": "🔑",
    "position": [
-    -1.06,
-    0.0,
-    -0.33
+    -1.03,
+    0.012,
+    -0.74
    ]
   },
   {
