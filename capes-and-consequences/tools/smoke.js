@@ -44,8 +44,28 @@ const server = http.createServer((req, res) => {
     if (m.type() === 'error' && !/fonts\.g|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text());
   });
   const shot = async (name) => shots && page.screenshot({ path: path.join(shotDir, name + '.png'), fullPage: true });
+  // Headless Chromium sometimes never reports heavy SVG pages as "stable".
+  // If the target really is the topmost element at its center, click it anyway;
+  // anything genuinely covered or missing still fails the test.
   const click = async (sel) => {
-    await page.click(sel);
+    try {
+      await page.click(sel, { timeout: 8000 });
+    } catch (e) {
+      const onTop = await page.evaluate((s2) => {
+        const el = document.querySelector(s2);
+        if (!el) return false;
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return !!hit && (hit === el || el.contains(hit));
+      }, sel);
+      if (!onTop) {
+        await page.screenshot({ path: path.join(__dirname, 'shots', 'failure.png') }).catch(() => {});
+        console.error('click failed on ' + sel + ': element missing or covered');
+        throw e;
+      }
+      await page.click(sel, { force: true });
+    }
     await page.waitForTimeout(60);
   };
 
@@ -54,6 +74,7 @@ const server = http.createServer((req, res) => {
   await click('[data-action="new"]');
   await page.fill('#in-hero', 'Test <b>Hero</b>');
   await click('[data-action="power"]:nth-of-type(2)');
+  await click('[data-action="job"]:nth-of-type(2)');
   await shot('02-setup');
   await click('[data-action="start"]');
   await shot('03-turn');
@@ -61,13 +82,25 @@ const server = http.createServer((req, res) => {
   let turns = 0;
   let pressed = false;
   let sawResult = false;
+  let perks = 0;
   while (turns < 60) {
     if (await page.$('[data-action="final"]')) break;
+    if (await page.$('[data-action="pickperk"]')) {
+      if (!perks) await shot('05b-perk');
+      await click('[data-action="pickperk"]');
+      perks++;
+      continue;
+    }
+    if (await page.$('[data-action="perks"]')) {
+      await click('[data-action="perks"]');
+      continue;
+    }
     if (await page.$('[data-action="press"]')) {
       await click('[data-action="press"]');
       if (!pressed) await shot('05-press');
       for (let i = 0; i < 3; i++) await click('[data-action="answer"]');
       await click('[data-action="pressdone"]');
+      if (await page.$('[data-action="pickperk"]')) continue;
       pressed = true;
       turns++;
       continue;
@@ -95,6 +128,11 @@ const server = http.createServer((req, res) => {
   await click('[data-action="play"]');
   await click('[data-action="longbox"]');
   await shot('07-longbox');
+  await click('[data-action="play"]');
+  await click('[data-action="hq"]');
+  await shot('07b-hq');
+  const buy = await page.$('[data-action="buyhq"]:not([disabled])');
+  if (buy) await click('[data-action="buyhq"]:not([disabled])');
   await click('[data-action="play"]');
 
   // Retcon if possible, then retire through the menu.
@@ -133,7 +171,7 @@ const server = http.createServer((req, res) => {
 
   await browser.close();
   server.close();
-  console.log('played ' + turns + ' turns' + (pressed ? ' incl. a press conference' : ''));
+  console.log('played ' + turns + ' turns' + (pressed ? ', a press conference' : '') + (perks ? ', ' + perks + ' perk picks' : ''));
   if (errors.length) {
     console.error(errors.join('\n'));
     process.exit(1);

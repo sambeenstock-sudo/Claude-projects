@@ -29,6 +29,8 @@
     { id: 'ice', label: 'Cryokinesis', names: ['Frostbite', 'Rime', 'Glacier', 'Hailstone', 'Snowcap'], sfx: 'KRRSSH!', color: '#8fe0f0' },
     { id: 'gravity', label: 'Gravity control', names: ['Graviton', 'Heavyweight', 'Orbit', 'Singularity', 'Anchor'], sfx: 'WHUMMM!', color: '#2fae4d' },
     { id: 'sonic', label: 'Sonic scream', names: ['Siren', 'Echo', 'Banshee', 'Resonance', 'Crescendo'], sfx: 'SKREEEE!', color: '#ff4fa8' },
+    { id: 'necro', label: 'Undying', names: ['Revenant', 'Lazarus', 'Grave', 'Deathless', 'Wight'], sfx: 'KRRRK\u2026', color: '#7fae8a', locked: true },
+    { id: 'size', label: 'Size-shifting', names: ['Colossus', 'Titanfall', 'Skyscraper', 'Goliath', 'Atlas'], sfx: 'BOOM. BOOM.', color: '#c46b2a', locked: true },
   ];
 
   const TITLES = ['Captain', 'Doctor', 'Lady', 'Mister', 'The', 'Kid', 'Major', 'Ms.'];
@@ -43,6 +45,8 @@
     { id: 'military', label: 'Super-Soldier Program', blurb: 'Project LONGBOW made you. The government believes it still owns you.', power: 64, wits: 50, charm: 35, cash: 12, exposure: 25, gov: 65 },
     { id: 'legacy', label: 'Inherited Mantle', blurb: 'Your aunt wore the cape for twenty years. She left it to you in her will.', power: 50, wits: 50, charm: 58, cash: 8, exposure: 12, city: 58 },
     { id: 'cosmic', label: 'Cosmic Rays', blurb: 'The shuttle crossed a radiation storm. Three crew died. You came back glowing.', power: 66, wits: 52, charm: 42, cash: 6, exposure: 30, media: 60 },
+    { id: 'time', label: 'Time-Displaced', blurb: 'You were born in 2291. A chrono-accident dropped you here with a head full of history that hasn\u2019t happened yet.', power: 55, wits: 68, charm: 45, cash: 2, exposure: 18, locked: true },
+    { id: 'reformed', label: 'Reformed Villain', blurb: 'You spent six years as a supervillain called Nightshade. Now you\u2019re trying to make up for it, and nobody believes you.', power: 62, wits: 58, charm: 40, cash: 10, exposure: 40, city: 35, gov: 30, locked: true },
   ];
 
   const VILLAIN_PREFIX = ['Doctor', 'Baron', 'Madame', 'Mister', 'Count', 'Professor', 'General', 'Queen', 'The'];
@@ -58,6 +62,16 @@
     { id: 'mastermind', label: 'crime boss', power: [40, 65], line: 'owns half the council and all the docks' },
     { id: 'monster', label: 'monster', power: [65, 90], line: 'crawled out of the harbor and stayed' },
   ];
+
+  // Per-style signatures, so two brutes don't fight the same way.
+  const GIMMICKS = {
+    brute: ['fists that crack concrete', 'a wrecking-ball chain', 'skin like wet granite', 'a roar that shatters glass', 'a stolen bulldozer blade for a shield'],
+    tech: ['a swarm of drone wasps', 'a freeze ray built from a microwave', 'a mech suit with too many arms', 'hijacked traffic lights', 'a shrink cannon that mostly works'],
+    mystic: ['cursed playing cards', 'shadows that bite', 'a book that reads you back', 'fog that whispers your secrets', 'puppets made of rope and bad luck'],
+    mastermind: ['a city council on the payroll', 'a web of blackmail files', 'hired muscle in matching suits', 'a trick cane and a trick smile', 'an army of lawyers'],
+    monster: ['acid spit', 'tentacles from the storm drains', 'a hide that eats bullets', 'a hunger for copper wire', 'a scream only dogs can hear, and then everyone'],
+  };
+  const EPITHETS = ['the Undefeated', 'Prime', 'the Unbroken', 'Supreme', 'the Returned', 'Ascendant', 'the Hero-Breaker'];
 
   const BRANDS = [
     'Hexacorp', 'Zing! Cola', 'Apex Motors', 'Starlite Cereal', 'Kessler Pharma', 'OmniMart',
@@ -104,7 +118,7 @@
   function sponsorOffer(rng, run) {
     const taken = run.sponsors.filter((s) => s.active).map((s) => s.brand);
     const brands = BRANDS.filter((b) => !taken.includes(b));
-    const era = HC.eraOf ? HC.eraOf(run.year) : { payMult: 1 };
+    const era = HC.engine ? HC.engine.eraFor(run) : { payMult: 1 };
     const fame = (run.appr.media + run.appr.city) / 2;
     const base = 3 + Math.round(fame / 12) + rng.int(0, 4);
     return {
@@ -117,7 +131,7 @@
   }
 
   HC.data = Object.assign(HC.data || {}, {
-    FIRST, LAST, POWERS, ORIGINS, VILLAIN_STYLES, BRANDS, CITIES, PLACES, SIDEKICK_NAMES, CLAUSES,
+    FIRST, LAST, POWERS, ORIGINS, VILLAIN_STYLES, BRANDS, CITIES, PLACES, SIDEKICK_NAMES, CLAUSES, GIMMICKS, EPITHETS,
   });
   HC.names = { person, heroName, villainName, sponsorOffer };
 })((globalThis.HC = globalThis.HC || {}));

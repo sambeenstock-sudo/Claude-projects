@@ -16,7 +16,7 @@ A collection of small projects. The first is **Capes & Consequences** (`capes-an
     ├── index.html, sw.js, manifest.webmanifest
     ├── css/style.css             comic-book design tokens and components
     ├── js/                       plain browser scripts sharing a global `HC` namespace
-    ├── tests/sim.test.js         node:test simulation tests
+    ├── tests/sim.test.js         node:test simulation tests (pacing, variety, determinism, legacy, content coverage)
     └── tools/                    smoke test (Playwright), single-file build, icon renderer
 ```
 
@@ -39,7 +39,9 @@ Run from `capes-and-consequences/`:
 - **No build step, no frameworks.** Each `js/*.js` file is an IIFE that attaches to `globalThis.HC`, so the same files load in the browser (in `index.html` order) and in Node tests via `require`.
 - **Keep the engine DOM-free.** `engine.js`, `events.js`, `press.js`, `obituary.js` and `meta.js` must run in Node. Only `ui.js`, `share.js` and `ai.js` touch the browser; `art.js` and `portraits.js` just build SVG strings.
 - **Determinism.** All in-run randomness goes through `HC.makeRng(run)`, which keeps its state in `run.rng`. Never use `Math.random()` in simulation code; seeds and retcons depend on it.
-- **Events are data.** Add content in `js/events.js` using the effect keys documented at its top. Don't hand-write choice tags; `engine.tagsFor` derives them.
+- **Events are data.** General events live in `js/events.js`; power, origin, callback, city, secret, job, crossover and ending events live in `powers.js`, `origins.js`, `stories.js` and `worldevents.js`, registered with `HC.events.add`. Effect keys are documented at the top of `events.js` (plus `trait`, `seed`, `arcEnd`, `end`, `perk`, `job`, `hq`). Don't hand-write choice tags; `engine.tagsFor` derives them.
+- **Callbacks need payoffs.** Every `seed: 'x'` planted in a choice needs an event with `seed: 'x'`; `npm test` checks this.
+- **Pronouns.** Generated characters (anyone named with `{civ}`, random family, etc.) use they/them in event text.
 - **Escape user text.** Hero names are user input. `ui.js` runs all engine text through `esc()`.
 - **Design.** Four process inks (red, yellow, cyan, magenta) plus rival purple, black keylines, halftone dots instead of gradients. Bangers for display, Comic Neue for lettering, Barlow Condensed for numbers. Tokens are in `css/style.css`; eras re-ink the page via `body[data-era]`. Character portraits (`portraits.js`) use a different, cel-shaded animated look: flat fills, one hard violet-leaning shadow tone per color, light from the upper left.
 - When adding files the app needs offline, also add them to `SHELL` in `sw.js` and bump `VERSION`.

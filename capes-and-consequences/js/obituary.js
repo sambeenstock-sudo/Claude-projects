@@ -57,7 +57,7 @@
     return 'Their defining rivalry was with ' + r.name + ', whom they fought ' + fights + '. ' + (ends[r.status] || '');
   }
 
-  function personalLine(run) {
+  function personalLine(run, died) {
     const bits = [];
     const partner = run.rels.find((r) => r.role === 'partner');
     const kids = run.rels.filter((r) => r.role === 'child');
@@ -67,7 +67,7 @@
     if (kids.length) bits.push(kids.length === 1 ? 'a child, ' + kids[0].name.split(' ')[0] : kids.length + ' children');
     const fam = run.rels.find((r) => r.role === 'family' && r.status === 'ok');
     if (fam) bits.push('their ' + (fam.kin || 'family') + ' ' + fam.name);
-    let line = bits.length ? 'They are survived by ' + joinList(bits) + '.' : 'They leave no immediate family.';
+    let line = bits.length ? (died ? 'They are survived by ' : 'They leave behind ') + joinList(bits) + '.' : died ? 'They leave no immediate family.' : 'They have no immediate family.';
     if (partner && partner.status === 'left') line += ' A long relationship with ' + partner.name + ' ended when the mask came first.';
     const lost = run.rels.filter((r) => r.status === 'dead' && r.role !== 'mentor');
     if (lost.length) line += ' They never fully recovered from the loss of ' + lost.map((r) => r.name).join(' and ') + '.';
@@ -124,12 +124,18 @@
     const { score, grade } = HC.engine.scoreRun(run);
     const over = run.over;
     const died = over.fate === 'died';
-    const era = HC.eraOf(over.year);
+    const era = HC.engine.eraFor(run, over.year);
     const years = Math.max(1, Math.floor(over.turn / 4));
     const hero = run.hero.heroName;
     const HERO = hero.toUpperCase();
     const c = run.counters;
-    const format = died ? 'obit' : GRADE_RANK[grade] >= 3 ? 'plaque' : 'tabloid';
+    const fate = over.fate;
+    const format =
+      fate === 'died' ? 'obit'
+        : fate === 'villain' || fate === 'prison' ? 'wanted'
+          : fate === 'mayor' ? 'campaign'
+            : fate === 'vanished' ? 'mystery'
+              : GRADE_RANK[grade] >= 3 ? 'plaque' : 'tabloid';
     const ep = epithet(run, rng);
     const r = mainRival(run);
 
@@ -147,6 +153,19 @@
       headline = hero;
       subhead = 'Hall of Fame · Class of ' + over.year;
       lede = run.hero.name + ' served ' + run.cityName + ' for ' + years + ' years as ' + ep + ', saving ' + fmt(c.saves) + ' lives before retiring at ' + over.age + '.';
+    } else if (format === 'wanted') {
+      const prison = fate === 'prison';
+      headline = prison ? rng.pick([HERO + ' SENTENCED', 'FALLEN HERO ' + HERO + ' BEHIND BARS']) : rng.pick(['WANTED: ' + HERO, HERO + ': FROM HERO TO VILLAIN', 'THE FALL OF ' + HERO]);
+      subhead = prison ? 'The former defender of ' + run.cityName + ' begins a federal sentence' : 'Authorities warn the public: do not approach';
+      lede = run.hero.name + ', once known as ' + ep + ', ' + lc(over.cause) + ' in ' + over.year + ', after ' + years + ' year' + (years > 1 ? 's' : '') + ' as ' + hero + '. ' + (prison ? 'They were ' + over.age + '.' : 'Every hero in the region has been told to consider them dangerous.');
+    } else if (format === 'campaign') {
+      headline = rng.pick([HERO + ' WINS IN LANDSLIDE', 'MAYOR ' + HERO + '!', 'FROM ROOFTOPS TO CITY HALL']);
+      subhead = 'Masked hero trades cape for the mayor’s office after ' + years + ' years';
+      lede = run.hero.name + ', who as ' + hero + ' was ' + ep + ', ' + lc(over.cause) + ' on Tuesday night by a margin nobody predicted. They are ' + over.age + '.';
+    } else if (format === 'mystery') {
+      headline = rng.pick(['WHERE IS ' + HERO + '?', HERO + ' VANISHES', 'THE MYSTERY OF ' + HERO]);
+      subhead = 'No body. No note. No sign of the hero who protected ' + run.cityName + ' for ' + years + ' years';
+      lede = run.hero.name + ', better known as ' + hero + ', ' + lc(over.cause) + ' in ' + over.year + '. They were ' + over.age + ', and ' + ep + '.';
     } else {
       headline = rng.pick(['WHATEVER HAPPENED TO ' + HERO + '?', 'WHERE ARE THEY NOW: ' + HERO, HERO + ' QUIETLY QUITS']);
       subhead = 'The once-famous hero ' + (over.cause.includes('private') ? 'traded the cape for a corner office' : 'has vanished from public life');
@@ -158,19 +177,26 @@
     const names = [run.hero.heroName, run.hero.name, run.cityName].concat(run.rivals.map((x) => x.name), run.rels.map((x) => x.alias || x.name), run.rels.map((x) => x.name), run.sponsors.map((x) => x.brand));
     const soft = (t) => (names.some((n) => n && t.startsWith(n)) ? t : lc(t));
     if (hl.length) paras.push('Among the moments ' + run.cityName + ' will remember: ' + hl.map((e) => soft(e.text.replace(/\.$/, '')) + ' (' + e.y + ')').join('; ') + '.');
+    if (run.arc && run.arc.ending) paras.push('In the end, the story that began with their origin closed the way they chose: they ' + run.arc.ending + '.');
     const rl = rivalLine(run, r);
     if (rl) paras.push(rl);
+    const tl = HC.engine.traitLabels(run);
+    if (tl.length) paras.push('Those who knew them called them ' + joinList(tl.map((t) => t.label.toLowerCase())) + '.');
     const ml = moneyLine(run);
     if (ml) paras.push(ml);
-    paras.push(personalLine(run));
+    paras.push(personalLine(run, died));
     if (run.flags.unmasked) paras.push('Their identity became public in their later career, a choice they said they never regretted.');
-    else if (format !== 'plaque') paras.push('Until today, their real name was known only to a handful of people.');
+    else if (format === 'obit' || format === 'tabloid') paras.push('Until today, their real name was known only to a handful of people.');
 
     const q = quote(run, rng);
     const ledger =
       format === 'plaque'
         ? [{ v: years, k: 'Years served' }, { v: fmt(c.saves), k: 'Lives saved' }, { v: grade, k: 'Legacy' }]
-        : [{ v: fmt(c.saves), k: 'Saves' }, { v: c.bones, k: 'Broken bones' }, { v: grade, k: 'Legacy' }];
+        : format === 'wanted'
+          ? [{ v: fmt(c.saves), k: 'Once saved' }, { v: c.scandals, k: 'Scandals' }, { v: grade, k: 'Legacy' }]
+          : format === 'campaign'
+            ? [{ v: fmt(c.saves), k: 'Lives saved' }, { v: run.appr.city + '%', k: 'City approval' }, { v: grade, k: 'Legacy' }]
+            : [{ v: fmt(c.saves), k: 'Saves' }, { v: c.bones, k: 'Broken bones' }, { v: grade, k: 'Legacy' }];
 
     return {
       format, paper: era.paper, headline, subhead, paragraphs: paras, quote: q, ledger, grade, score,
@@ -194,7 +220,9 @@
       power: (HC.data.POWERS.find((p) => p.id === run.hero.power) || {}).label,
       origin: (HC.data.ORIGINS.find((o) => o.id === run.hero.origin) || {}).label,
       fate: run.over.fate, cause: run.over.cause, year: run.over.year, age: run.over.age,
-      yearsActive: Math.floor(run.over.turn / 4), era: HC.eraOf(run.over.year).label,
+      yearsActive: Math.floor(run.over.turn / 4), era: HC.engine.eraFor(run, run.over.year).label,
+      reputation: HC.engine.traitLabels(run).map((t) => t.label), originStoryEnding: run.arc.ending || null,
+      dayJob: run.job.id, cityType: run.cityType,
       approval: run.appr, counters: run.counters, legacyGrade: doc.grade, format: doc.format, paper: doc.paper,
       rivals: run.rivals.map((r) => ({ name: r.name, status: r.status, fights: r.encounters })),
       people: run.rels.map((r) => ({ name: r.name, alias: r.alias, role: r.role, kin: r.kin, status: r.status })),

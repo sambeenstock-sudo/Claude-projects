@@ -22,9 +22,9 @@
         return o.blurb + ' {name} is {age}. Tonight, for the first time, {first} puts on the mask and becomes {hero}. Why?';
       },
       choices: [
-        { label: 'To protect people who can’t protect themselves', fx: { city: 8, burnout: 5, flag: 'motive_protect', log: 'Swore to protect {city}.', w: 3 }, text: 'You pull a family from a burning tenement before dawn. Nobody knows your name yet.' },
-        { label: 'To be somebody. Cameras, crowds, the works.', fx: { media: 10, exposure: 5, flag: 'motive_fame', log: 'Debuted in front of every camera in {city}.', w: 3 }, text: 'You stop a purse-snatcher directly in front of a TV crew. Nobody knows your name yet, but they will.' },
-        { label: 'Because the system failed. Someone has to hit back.', fx: { power: 4, gov: -8, city: 3, flag: 'motive_justice', log: 'Began a one-person war on crime.', w: 3 }, text: 'Three dealers wake up zip-tied to a lamppost. The police chief calls it vigilantism.' },
+        { label: 'To protect people who can’t protect themselves', fx: { city: 8, burnout: 5, flag: 'motive_protect', log: 'Swore to protect {city}.', w: 3, trait: { mercy: 20, team: 8 } }, text: 'You pull a family from a burning tenement before dawn. Nobody knows your name yet.' },
+        { label: 'To be somebody. Cameras, crowds, the works.', fx: { media: 10, exposure: 5, flag: 'motive_fame', log: 'Debuted in front of every camera in {city}.', w: 3, trait: { spotlight: 25 } }, text: 'You stop a purse-snatcher directly in front of a TV crew. Nobody knows your name yet, but they will.' },
+        { label: 'Because the system failed. Someone has to hit back.', fx: { power: 4, gov: -8, city: 3, flag: 'motive_justice', log: 'Began a one-person war on crime.', w: 3, trait: { mercy: -20, team: -10 } }, text: 'Three dealers wake up zip-tied to a lamppost. The police chief calls it vigilantism.' },
       ],
     },
     {
@@ -38,18 +38,19 @@
 
     // ------------------------------------------------------------------ everyday crises
     {
-      id: 'bank_job', title: 'The Midtown Job', scene: 'yellow', art: 'crowd', sfx: 'BLAM!', w: 3, ew: { golden: 1.5 },
-      text: 'Four gunmen in rubber masks have hostages inside {place}. Police snipers are setting up across the street.',
+      id: 'bank_job', tags: ['fight', 'crowd'], title: 'The Midtown Job', scene: 'yellow', art: 'crowd', sfx: 'BLAM!', w: 3, ew: { golden: 1.5 },
+      text: ['Four gunmen in rubber masks have hostages inside {place}. Police snipers are setting up across the street.', 'A crew in clown masks just took {place}. They’ve got twelve hostages and a demand for a helicopter.', 'An armored-car heist gone wrong at {place}. The robbers have barricaded themselves in with customers.'],
       say: 'Nobody move and nobody gets hurt!',
       choices: [
         { label: 'Crash through the skylight', check: { stat: 'power', diff: 45 }, fx: { city: 6, media: 5, saves: 14, win: 1, burnout: 4 }, text: 'Glass rains down, four gunmen go down. The hostages walk out cheering.', fail: { fx: { injury: 'major', city: -3, casualties: 1, saves: 10, burnout: 8 }, text: 'A lucky shot catches you mid-leap. You finish the job bleeding.' } },
-        { label: 'Talk them down', check: { stat: 'charm', diff: 50 }, fx: { city: 5, gov: 4, saves: 14, charm: 1 }, text: 'Forty minutes of talking. They come out with their hands up.', fail: { fx: { city: -4, media: -3, casualties: 2, saves: 12, burnout: 6 }, text: 'Negotiations collapse. The police storm the building. Two hostages don’t make it.' } },
+        { label: 'Talk them down', check: { stat: 'charm', diff: 50 }, fx: { city: 5, gov: 4, saves: 14, charm: 1, seed: 'spared_thug', trait: { mercy: 6 } }, text: 'Forty minutes of talking. They come out with their hands up.', fail: { fx: { city: -4, media: -3, casualties: 2, saves: 12, burnout: 6 }, text: 'Negotiations collapse. The police storm the building. Two hostages don’t make it.' } },
         { label: 'Let the police handle it', fx: { gov: 5, city: -4, media: -2 }, text: 'The SWAT team gets it done. A reporter asks where {hero} was.' },
+        { label: 'Go in hard. Nobody walks out on their feet.', when: (run) => run.traits.mercy <= -25, fx: { gov: -6, city: 6, saves: 14, win: 1, trait: { mercy: -8 }, casualties: 1 }, text: 'Four gunmen leave on stretchers. One of them won’t walk again. The hostages don’t care.' },
       ],
     },
     {
-      id: 'tenement_fire', title: 'Five-Alarm', scene: 'red', art: 'fire', sfx: 'FWOOOSH!', w: 3,
-      text: 'A tenement on the east side is fully engulfed. The fire chief says the top floor can’t be reached. There are kids up there.',
+      id: 'tenement_fire', tags: ['fire', 'rescue'], title: 'Five-Alarm', scene: 'red', art: 'fire', sfx: 'FWOOOSH!', w: 3,
+      text: ['A tenement on the east side is fully engulfed. The fire chief says the top floor can’t be reached. There are kids up there.', 'A fire at the old mattress factory, converted to apartments without permits. Nobody knows how many people live inside.', 'The nursing home on Elm Street is on fire. Most of the residents can’t walk.'],
       choices: [
         { label: 'Go in through the roof', check: { stat: 'power', diff: 50 }, fx: { city: 9, media: 4, saves: 22, burnout: 5, log: 'Pulled 22 people out of a burning tenement.', w: 3 }, text: 'You come out of the smoke with a child under each arm. Then you go back in.', fail: { fx: { injury: 'major', saves: 9, casualties: 3, city: 2, burnout: 12 }, text: 'The floor gives way. You get some of them out. Not all.' } },
         { label: 'Coordinate the firefighters', check: { stat: 'wits', diff: 45 }, fx: { city: 5, gov: 5, saves: 18 }, text: 'You spot the gap in the fire’s path and walk the ladder crew through it.', fail: { fx: { city: -2, saves: 8, casualties: 2, burnout: 6 }, text: 'Your plan was a minute too slow.' } },
@@ -57,7 +58,7 @@
       ],
     },
     {
-      id: 'train_brakes', title: 'Runaway Express', scene: 'cyan', art: 'city', sfx: 'SKRRREEE!', w: 2,
+      id: 'train_brakes', tags: ['rescue', 'disaster'], title: 'Runaway Express', scene: 'cyan', art: 'city', sfx: 'SKRRREEE!', w: 2,
       text: 'The 5:15 commuter train has no brakes and 300 passengers. It’s heading for the terminal at Union Station.',
       choices: [
         { label: 'Stand on the tracks and stop it', check: { stat: 'power', diff: 62 }, fx: { city: 12, media: 10, saves: 300, burnout: 6, log: 'Stopped a runaway train with 300 aboard.', w: 5, cover: 'STOPPED A TRAIN!' }, text: 'Sparks, screaming steel, and then silence. The train stops a foot from the terminal wall.', fail: { fx: { injury: 'severe', saves: 240, casualties: 11, city: 2, burnout: 15, log: 'Couldn’t stop the 5:15 in time. Eleven died.', w: 5 }, text: 'You slow it down. Not enough.' } },
@@ -66,14 +67,14 @@
     },
     {
       id: 'cat_tree', title: 'Mittens', scene: 'yellow', art: 'crowd', sfx: 'MEOW!', w: 2, ew: { golden: 2.5, grim: 0.4, cinematic: 0.8 }, cd: 20,
-      text: 'A seven-year-old named {civ} flags you down. Her cat is stuck up a very tall tree. A reporter happens to be walking by.',
+      text: 'A seven-year-old named {civ} flags you down. Their cat is stuck up a very tall tree. A reporter happens to be walking by.',
       choices: [
-        { label: 'Rescue Mittens', fx: { city: 4, media: 4, burnout: -4, saves: 1 }, text: 'Front page of the Sunday edition: "HERO SAVES KITTY." Your mother frames it.' },
-        { label: 'No time, there’s real crime', fx: { city: -3, media: -3, burnout: 2 }, text: '"{hero} Snubs Crying Child," reads the evening edition.' },
+        { label: 'Rescue Mittens', fx: { city: 4, media: 4, burnout: -4, saves: 1, seed: 'mittens_kid' }, text: 'Front page of the Sunday edition: "HERO SAVES KITTY." Your {family} frames it.' },
+        { label: 'No time, there’s real crime', fx: { city: -3, media: -3, burnout: 2, seed: 'snubbed_kid' }, text: '"{hero} Snubs Crying Child," reads the evening edition.' },
       ],
     },
     {
-      id: 'earthquake', title: 'Aftershock', scene: 'yellow', art: 'city', sfx: 'RRRUMBLE!', w: 1.5, cd: 24,
+      id: 'earthquake', tags: ['disaster', 'rescue'], title: 'Aftershock', scene: 'yellow', art: 'city', sfx: 'RRRUMBLE!', w: 1.5, cd: 24,
       text: 'A 6.8 quake has flattened three blocks. People are trapped under rubble, and aftershocks keep coming.',
       choices: [
         { label: 'Dig for three days straight', fx: { saves: 60, city: 10, gov: 4, burnout: 18, body: -15, log: 'Dug survivors out of the quake rubble for three days.', w: 4 }, text: 'You stop counting at sixty. You sleep for a day and a half after.' },
@@ -81,7 +82,7 @@
       ],
     },
     {
-      id: 'chem_spill', title: 'Green Cloud', scene: 'green', art: 'city', sfx: 'HSSSSS!', w: 2,
+      id: 'chem_spill', tags: ['disaster'], title: 'Green Cloud', scene: 'green', art: 'city', sfx: 'HSSSSS!', w: 2,
       text: 'A tanker has overturned at {place}. A green cloud is drifting toward the elementary school.',
       choices: [
         { label: 'Plug the leak yourself', check: { stat: 'power', diff: 50 }, fx: { saves: 40, city: 8, body: -10 }, text: 'You stop the leak with your bare hands. Your skin itches for a week.', fail: { fx: { injury: 'major', saves: 20, casualties: 4, burnout: 8 }, text: 'The fumes knock you flat.' } },
@@ -89,16 +90,16 @@
       ],
     },
     {
-      id: 'mugging', title: 'Dark Alley', scene: 'night', art: 'city', sfx: 'THWAK!', w: 3, cd: 6,
-      text: 'On your way home in civilian clothes you hear a scream from an alley. No time to change.',
+      id: 'mugging', tags: ['fight'], title: 'Dark Alley', scene: 'night', art: 'city', sfx: 'THWAK!', w: 3, cd: 6,
+      text: ['On your way home in civilian clothes you hear a scream from an alley. No time to change.', 'Out of costume at the laundromat, you watch two men follow a woman out the door.', 'Grocery shopping as {first}, you see a man pull a knife on the cashier.'],
       choices: [
-        { label: 'Handle it as yourself', fx: { saves: 1, exposure: 12, city: 1 }, text: 'Two muggers down. The victim stares at you a beat too long.' },
+        { label: 'Handle it as yourself', fx: { saves: 1, exposure: 12, city: 1, seed: 'alley_witness' }, text: 'Two muggers down. The victim stares at you a beat too long.' },
         { label: 'Run and change first', check: { stat: 'wits', diff: 40 }, fx: { saves: 1, city: 2 }, text: 'You get back in time. Barely.', fail: { fx: { casualties: 1, burnout: 8 }, text: 'By the time you get back, it’s over. The victim didn’t make it.' } },
         { label: 'Call it in and keep walking', fx: { burnout: 6 }, text: 'You tell yourself it’s what anyone would do. You don’t sleep well.' },
       ],
     },
     {
-      id: 'meteor', title: 'Falling Star', scene: 'purple', art: 'city', sfx: 'KA-THOOM!', w: 1, cd: 40, ew: { golden: 1.5, cinematic: 1.3 },
+      id: 'meteor', tags: ['disaster'], title: 'Falling Star', scene: 'purple', art: 'city', sfx: 'KA-THOOM!', w: 1, cd: 40, ew: { golden: 1.5, cinematic: 1.3 },
       text: 'A meteor the size of a bus is falling toward {city}. Observatory scientists give you nine minutes.',
       choices: [
         { label: 'Fly up and break it', check: { stat: 'power', diff: 70 }, fx: { saves: 2000, city: 15, media: 15, gov: 10, power: 3, cover: 'SAVED THE CITY!', log: 'Shattered a falling meteor above {city}.', w: 8 }, text: 'The sky lights up like the Fourth of July. {city} will talk about it for a generation.', fail: { fx: { injury: 'severe', saves: 1500, casualties: 40, city: 4, burnout: 20, log: 'Deflected a meteor, but fragments killed 40.', w: 7 }, text: 'You break it, but not cleanly. The fragments hit the harbor district.' } },
@@ -106,16 +107,16 @@
       ],
     },
     {
-      id: 'riot', title: 'Hot Summer', scene: 'red', art: 'crowd', sfx: 'CRASH!', w: 2, ew: { golden: 0.3, grim: 2.2, cinematic: 1 },
+      id: 'riot', tags: ['crowd'], title: 'Hot Summer', scene: 'red', art: 'crowd', sfx: 'CRASH!', w: 2, ew: { golden: 0.3, grim: 2.2, cinematic: 1 },
       text: 'A police shooting has set off riots on the south side. The mayor wants you to "restore order." The crowd wants justice.',
       choices: [
-        { label: 'Stand between the crowd and the police', check: { stat: 'charm', diff: 55 }, fx: { city: 10, gov: -4, media: 4, burnout: 8, log: 'Stood between rioters and riot police.', w: 3 }, text: 'You take a brick to the shoulder and don’t move. By midnight, both sides go home.', fail: { fx: { city: -5, gov: -6, injury: 'minor', burnout: 10 }, text: 'Nobody listens to a costume.' } },
-        { label: 'Break it up with force', fx: { gov: 8, city: -10, media: -5, win: 1, scandal: 1, log: 'Broke up the south side riots by force.', w: 3 }, text: 'You clear the streets. The photos of you tackling a teenager run for weeks.' },
+        { label: 'Stand between the crowd and the police', check: { stat: 'charm', diff: 55 }, fx: { city: 10, gov: -4, media: 4, burnout: 8, log: 'Stood between rioters and riot police.', w: 3, trait: { mercy: 8 }, seed: 'riot_stand' }, text: 'You take a brick to the shoulder and don’t move. By midnight, both sides go home.', fail: { fx: { city: -5, gov: -6, injury: 'minor', burnout: 10 }, text: 'Nobody listens to a costume.' } },
+        { label: 'Break it up with force', fx: { gov: 8, city: -10, media: -5, win: 1, scandal: 1, log: 'Broke up the south side riots by force.', w: 3, trait: { mercy: -12 }, seed: 'riot_force' }, text: 'You clear the streets. The photos of you tackling a teenager run for weeks.' },
         { label: 'Refuse to be the mayor’s muscle', fx: { gov: -10, city: 5, media: 2 }, text: 'You spend the night guarding a pharmacy instead. The mayor calls you a coward.' },
       ],
     },
     {
-      id: 'serial_case', title: 'The Harbor Strangler', scene: 'night', art: 'city', sfx: '…', w: 1.5, eras: ['grim', 'cinematic'], cd: 30,
+      id: 'serial_case', tags: ['mystery'], title: 'The Harbor Strangler', scene: 'night', art: 'city', sfx: '…', w: 1.5, eras: ['grim', 'cinematic'], cd: 30,
       text: 'A fourth body has been found at the docks. The detectives are out of leads. The killer mailed the newspaper a riddle.',
       choices: [
         { label: 'Solve the riddle', check: { stat: 'wits', diff: 58 }, fx: { city: 10, gov: 6, wits: 3, saves: 5, burnout: 6, log: 'Caught the Harbor Strangler.', w: 5, cover: 'CASE CLOSED!' }, text: 'The riddle points to a lighthouse keeper with a perfect alibi. The alibi doesn’t survive the night.', fail: { fx: { casualties: 1, burnout: 15, media: -5 }, text: 'You follow the wrong lead. A fifth body turns up.' } },
@@ -123,24 +124,24 @@
       ],
     },
     {
-      id: 'corrupt_cops', title: 'Blue Wall', scene: 'night', art: 'city', sfx: 'CLICK.', w: 1.2, eras: ['grim', 'cinematic'], cd: 30,
+      id: 'corrupt_cops', tags: ['mystery'], title: 'Blue Wall', scene: 'night', art: 'city', sfx: 'CLICK.', w: 1.2, eras: ['grim', 'cinematic'], cd: 30,
       text: 'You catch two detectives taking an envelope from a cartel lieutenant at {place}.',
       choices: [
-        { label: 'Take the photos to the press', fx: { media: 10, city: 6, gov: -12, exposure: 5, log: 'Exposed corrupt detectives on the cartel payroll.', w: 3 }, text: 'Three officers are indicted. Your friends on the force stop returning calls.' },
+        { label: 'Take the photos to the press', fx: { media: 10, city: 6, gov: -12, exposure: 5, log: 'Exposed corrupt detectives on the cartel payroll.', w: 3, trait: { honesty: 10 }, seed: 'cops_exposed' }, text: 'Three officers are indicted. Your friends on the force stop returning calls.' },
         { label: 'Quietly tell the commissioner', fx: { gov: 6, city: 1 }, text: 'The detectives are reassigned. Nothing else happens.' },
-        { label: 'Let it go. You need the police.', fx: { gov: 3, burnout: 6 }, text: 'You tell yourself it’s the long game.' },
+        { label: 'Let it go. You need the police.', fx: { gov: 3, burnout: 6, trait: { honesty: -8 } }, text: 'You tell yourself it’s the long game.' },
       ],
     },
     {
-      id: 'alien_probe', title: 'They Came From Beyond', scene: 'purple', art: 'city', sfx: 'VWORP!', w: 1, ew: { golden: 2, grim: 0.3, cinematic: 1.4 }, cd: 30,
+      id: 'alien_probe', tags: ['fight'], title: 'They Came From Beyond', scene: 'purple', art: 'city', sfx: 'VWORP!', w: 1, ew: { golden: 2, grim: 0.3, cinematic: 1.4 }, cd: 30,
       text: 'A silver saucer is hovering over {place} and beaming up parked cars. The army is on its way with tanks.',
       choices: [
         { label: 'Punch the saucer', check: { stat: 'power', diff: 60 }, fx: { city: 10, media: 10, saves: 80, win: 1, cover: 'INVADERS!', log: 'Drove off an alien saucer over {city}.', w: 5 }, text: 'The saucer wobbles, spits out forty Buicks and flees into orbit.', fail: { fx: { injury: 'major', saves: 30, gov: 4 }, text: 'A tractor beam throws you into the river. The army takes it from there.' } },
-        { label: 'Try to communicate', check: { stat: 'wits', diff: 55 }, fx: { gov: 8, media: 8, wits: 3, flag: 'first_contact', log: 'Made first contact with visitors from space.', w: 6 }, text: 'After four hours of prime numbers, they apologize and put the cars back.', fail: { fx: { city: -5, media: -4, burnout: 5 }, text: 'Your gestures are taken as a declaration of war. The tanks arrive.' } },
+        { label: 'Try to communicate', check: { stat: 'wits', diff: 55 }, fx: { gov: 8, media: 8, wits: 3, flag: 'first_contact', log: 'Made first contact with visitors from space.', w: 6, seed: 'first_contact' }, text: 'After four hours of prime numbers, they apologize and put the cars back.', fail: { fx: { city: -5, media: -4, burnout: 5 }, text: 'Your gestures are taken as a declaration of war. The tanks arrive.' } },
       ],
     },
     {
-      id: 'dam_crack', title: 'The Dam', scene: 'cyan', art: 'city', sfx: 'KRAKKK!', w: 1.2, cd: 30,
+      id: 'dam_crack', tags: ['disaster'], title: 'The Dam', scene: 'cyan', art: 'city', sfx: 'KRAKKK!', w: 1.2, cd: 30,
       text: 'The Kessler Dam is cracking. The valley below has twelve thousand people and one road out.',
       choices: [
         { label: 'Hold the dam while they evacuate', check: { stat: 'power', diff: 64 }, fx: { saves: 12000, city: 14, gov: 8, burnout: 12, body: -20, cover: 'HOLDING BACK THE FLOOD!', log: 'Held the Kessler Dam together until the valley was evacuated.', w: 8 }, text: 'Six hours. Your arms stop working at hour four. You keep going anyway.', fail: { fx: { injury: 'severe', saves: 10000, casualties: 90, burnout: 25, log: 'The Kessler Dam broke. Ninety died in the valley.', w: 8 }, text: 'The dam breaks at hour five.' } },
@@ -148,7 +149,7 @@
       ],
     },
     {
-      id: 'blackout', title: 'Lights Out', scene: 'night', art: 'city', sfx: 'BZZT.', w: 1.5, cd: 20,
+      id: 'blackout', tags: ['crowd', 'disaster'], title: 'Lights Out', scene: 'night', art: 'city', sfx: 'BZZT.', w: 1.5, cd: 20,
       text: 'The whole grid goes down in a heat wave. Looting starts within the hour, and Mercy Hospital’s generators are failing.',
       choices: [
         { label: 'Power the hospital yourself', when: (run) => ['volt', 'fire', 'tech'].includes(run.hero.power), fx: { saves: 120, city: 9, media: 6, burnout: 10, log: 'Powered Mercy Hospital with {power} through the blackout.', w: 4 }, text: 'You spend the night as a human generator. Nobody on life support dies.' },
@@ -157,7 +158,7 @@
       ],
     },
     {
-      id: 'stadium', title: 'Bottom of the Ninth', scene: 'yellow', art: 'crowd', sfx: 'KRAK!', w: 1.4, cd: 24,
+      id: 'stadium', tags: ['rescue', 'crowd'], title: 'Bottom of the Ninth', scene: 'yellow', art: 'crowd', sfx: 'KRAK!', w: 1.4, cd: 24,
       text: 'The upper deck at Memorial Stadium is sagging with 50,000 fans inside. Nobody else has noticed.',
       choices: [
         { label: 'Brace it and call an evacuation', check: { stat: 'power', diff: 55 }, fx: { saves: 3000, city: 9, media: 8, log: 'Braced a collapsing stadium deck through a full evacuation.', w: 5 }, text: 'Fifty thousand people file out calmly, not knowing you’re holding up the ceiling.', fail: { fx: { saves: 2500, casualties: 14, injury: 'major', burnout: 12 }, text: 'A section falls before the aisles clear.' } },
@@ -169,8 +170,8 @@
       text: 'A teenager in a homemade version of your costume got badly hurt trying to stop a robbery. The papers are blaming you.',
       choices: [
         { label: 'Visit the kid in the hospital', fx: { city: 5, burnout: -3, media: 3, exposure: 3 }, text: 'You sit with them for an hour. They make you promise to sign their cast.' },
-        { label: 'Public statement: "Leave it to the pros"', fx: { gov: 5, media: 2, city: -2 }, text: 'Sensible advice, and very boring. The kids ignore it.' },
-        { label: 'Offer to train them', when: (run, q) => !q.has('sidekick'), fx: { addRel: 'sidekick', city: 3, gov: -3, flag: 'trained_copycat' }, text: 'Six months later, the kid has a code name and a better costume.' },
+        { label: 'Public statement: "Leave it to the pros"', fx: { gov: 5, media: 2, city: -2, seed: 'copycat_quit' }, text: 'Sensible advice, and very boring. The kids ignore it.' },
+        { label: 'Offer to train them', when: (run, q) => !q.has('sidekick'), fx: { addRel: 'sidekick', city: 3, gov: -3, flag: 'trained_copycat', trait: { team: 8 } }, text: 'Six months later, the kid has a code name and a better costume.' },
       ],
     },
 
@@ -223,13 +224,13 @@
       id: 'registration', title: 'The Registration Act', scene: 'paper', art: 'press', sfx: 'BANG! BANG!', w: 2, eras: ['grim', 'cinematic'], once: true, cover: 'CIVIL WAR?',
       text: 'Congress is voting on the Superhuman Registration Act: real names, fingerprints and federal oversight. You’ve been subpoenaed.',
       choices: [
-        { label: 'Register publicly', fx: { gov: 20, exposure: 30, city: -3, media: 4, flag: ['registered', 'govSalary'], log: 'Registered with the federal government.', w: 4 }, text: 'You sign in front of the cameras. Half your peers call you a traitor, and the federal stipend helps.' },
+        { label: 'Register publicly', fx: { gov: 20, exposure: 30, city: -3, media: 4, flag: ['registered', 'govSalary'], log: 'Registered with the federal government.', w: 4, seed: 'registered', trait: { team: 6 } }, text: 'You sign in front of the cameras. Half your peers call you a traitor, and the federal stipend helps.' },
         { label: 'Testify against it', check: { stat: 'charm', diff: 60 }, fx: { city: 10, media: 10, gov: -10, log: 'Testified before Congress and helped defeat the Registration Act.', w: 5 }, text: 'Your testimony is replayed on every network. The bill dies in committee.', fail: { fx: { gov: -15, media: -5, flag: 'outlaw', log: 'Defied the Registration Act and became an outlaw.', w: 5 }, text: 'The bill passes anyway. You are now, technically, a fugitive.' } },
-        { label: 'Refuse and go underground', fx: { gov: -20, city: 4, exposure: -10, flag: 'outlaw', log: 'Refused to register and went underground.', w: 5 }, text: 'Your face is on a federal wanted poster.' },
+        { label: 'Refuse and go underground', fx: { gov: -20, city: 4, exposure: -10, flag: 'outlaw', log: 'Refused to register and went underground.', w: 5, trait: { spotlight: -10, team: -6 } }, text: 'Your face is on a federal wanted poster.' },
       ],
     },
     {
-      id: 'outlaw_raid', title: 'Knock at Midnight', scene: 'night', art: 'city', sfx: 'BAM BAM BAM', w: 2, cd: 16, when: (run, q) => q.flag('outlaw'),
+      id: 'outlaw_raid', tags: ['fight'], title: 'Knock at Midnight', scene: 'night', art: 'city', sfx: 'BAM BAM BAM', w: 2, cd: 16, when: (run, q) => q.flag('outlaw'),
       text: 'A federal task force has traced you to a safehouse. There are thirty agents outside.',
       choices: [
         { label: 'Slip out through the sewers', check: { stat: 'wits', diff: 55 }, fx: { gov: -3, burnout: 6 }, text: 'You’re three miles away before they breach the door.', fail: { fx: { injury: 'minor', gov: -5, cash: -8, burnout: 10 }, text: 'You escape, but you lose the safehouse and everything in it.' } },
@@ -249,8 +250,8 @@
       id: 'politician', title: 'Endorsement', scene: 'paper', art: 'press', sfx: 'VOTE!', w: 1.4, cd: 16, minAge: 24,
       text: 'Both mayoral candidates want your endorsement. One is honest and losing. The other is winning and will fund a Hero Liaison Office.',
       choices: [
-        { label: 'Endorse the honest one', fx: { city: 5, gov: -4, charm: 1 }, text: 'She loses by four points. She sends you a lovely letter.' },
-        { label: 'Endorse the winner', fx: { gov: 10, city: -4, media: -2, flag: 'govSalary' }, text: 'The Liaison Office opens and puts you on retainer.' },
+        { label: 'Endorse the honest one', fx: { city: 5, gov: -4, charm: 1, trait: { honesty: 6 } }, text: 'She loses by four points. She sends you a lovely letter.' },
+        { label: 'Endorse the winner', fx: { gov: 10, city: -4, media: -2, flag: 'govSalary', seed: 'endorsed_winner', trait: { honesty: -4 } }, text: 'The Liaison Office opens and puts you on retainer.' },
         { label: 'Heroes don’t do politics', fx: { gov: -2, media: 2 }, text: 'Both campaigns quietly hate you.' },
       ],
     },
@@ -259,7 +260,7 @@
       text: 'The Children’s Hospital gala. $5,000 a plate, and your presence alone could double what they raise.',
       choices: [
         { label: 'Go, and donate', when: (run) => run.cash > 10, fx: { cash: -8, city: 7, media: 5, burnout: -2 }, text: 'You win a signed baseball in the silent auction and donate it back.' },
-        { label: 'Go, and work the room', check: { stat: 'charm', diff: 45 }, fx: { city: 4, media: 6, cash: 5, charm: 1 }, text: 'Three billionaires give you their cards.', fail: { fx: { media: -4 }, text: 'You spill red wine on the guest of honor.' } },
+        { label: 'Go, and work the room', check: { stat: 'charm', diff: 45 }, fx: { city: 4, media: 6, cash: 5, charm: 1, seed: 'gala_billionaire' }, text: 'Three billionaires give you their cards.', fail: { fx: { media: -4 }, text: 'You spill red wine on the guest of honor.' } },
         { label: 'Stay on patrol', fx: { saves: 4, burnout: 2 }, text: 'Someone has to.' },
       ],
     },
@@ -267,8 +268,8 @@
       id: 'hero_team', title: 'Assemble!', scene: 'red', art: 'hero', sfx: 'SHAZAM!', w: 1.5, once: true, minAge: 24, when: (run, q) => q.appr > 45,
       text: 'The Vanguard Six, the country’s top super-team, has an open seat and wants you. They have a satellite base.',
       choices: [
-        { label: 'Join the Vanguard', fx: { flag: 'team', media: 8, city: 3, burnout: -8, power: 3, log: 'Joined the Vanguard Six.', w: 5, cover: 'THE TEAM-UP!' }, text: 'Your locker is between a talking gorilla and a Norse god.' },
-        { label: 'Stay a solo act', fx: { city: 4, media: -2 }, text: '{city} needs you on the ground, not in orbit.' },
+        { label: 'Join the Vanguard', fx: { flag: 'team', media: 8, city: 3, burnout: -8, power: 3, log: 'Joined the Vanguard Six.', w: 5, cover: 'THE TEAM-UP!', trait: { team: 12 } }, text: 'Your locker is between a talking gorilla and a Norse god.' },
+        { label: 'Stay a solo act', fx: { city: 4, media: -2, trait: { team: -10 } }, text: '{city} needs you on the ground, not in orbit.' },
       ],
     },
     {
@@ -293,7 +294,7 @@
       id: 'autobiography', title: 'Memoir', scene: 'paper', art: 'money', sfx: 'THUMP!', w: 1, once: true, minAge: 30,
       text: 'A publisher offers a big advance for your memoir. They want the "real story."',
       choices: [
-        { label: 'Tell everything', fx: { cash: 25, media: 8, exposure: 25, log: 'Published a tell-all memoir.', w: 3 }, text: 'It’s a bestseller. Several people you wrote about stop speaking to you.' },
+        { label: 'Tell everything', fx: { cash: 25, media: 8, exposure: 25, log: 'Published a tell-all memoir.', w: 3, trait: { honesty: 10, spotlight: 8 } }, text: 'It’s a bestseller. Several people you wrote about stop speaking to you.' },
         { label: 'Use a ghostwriter and keep it vague', fx: { cash: 12, media: 2 }, text: 'Critics call it "a very long press release."' },
         { label: 'Say no', fx: {}, text: 'Some things aren’t for sale.' },
       ],
@@ -308,10 +309,10 @@
     },
     {
       id: 'kid_hospital', title: 'Room 312', scene: 'yellow', art: 'hospital', sfx: '♥', w: 1.5, cd: 14,
-      text: 'A letter arrives from a boy named {civ} in the children’s cancer ward. He has your poster above his bed.',
+      text: 'A letter arrives from a kid named {civ} in the children’s cancer ward. They have your poster above their bed.',
       choices: [
-        { label: 'Visit in costume', fx: { burnout: -10, city: 3, exposure: 2 }, text: 'You spend the afternoon doing card tricks. It’s the best day you’ve had in months.' },
-        { label: 'Send a signed photo', fx: { burnout: -1 }, text: 'He tapes it next to the poster.' },
+        { label: 'Visit in costume', fx: { burnout: -10, city: 3, exposure: 2, seed: 'hospital_kid', trait: { mercy: 4 } }, text: 'You spend the afternoon doing card tricks. It’s the best day you’ve had in months.' },
+        { label: 'Send a signed photo', fx: { burnout: -1 }, text: 'They tape it next to the poster.' },
       ],
     },
     {
@@ -326,7 +327,7 @@
     // ------------------------------------------------------------------ sponsors
     {
       id: 'sponsor_offer', title: 'The Offer', scene: 'magenta', art: 'money', sfx: 'KA-CHING!', w: (run) => (run.sponsors.filter((s) => s.active).length >= 2 ? 0.3 : 2.2), ew: { golden: 0.7, cinematic: 1.6 }, cd: 6, needs: ['offer'], minAge: 20,
-      text: '{sponsor} wants you. They’re offering {pay} a year for {years} years. The catch is the contract clause: {clause}.',
+      text: ['{sponsor} wants you. They’re offering {pay} a year for {years} years. The catch is the contract clause: {clause}.', 'A marketing VP from {sponsor} slides a contract across a restaurant table: {pay} a year for {years} years. Clause seven: {clause}.'],
       choices: [
         { label: 'Sign with {sponsor}', fx: { sign: true }, text: 'You sign in a boardroom with a very good view.' },
         { label: 'Negotiate harder', check: { stat: 'charm', diff: 52 }, fx: { sign: true, cash: 6 }, text: 'They add a signing bonus.', fail: { fx: { media: -2 }, text: 'They walk away. It turns out they have other heroes on their list.' } },
@@ -346,8 +347,8 @@
       id: 'sponsor_scandal', title: 'Recall', scene: 'paper', art: 'money', sfx: 'UH-OH', w: 12, cd: 10, needs: ['sponsor'], clause: 'quiet',
       text: '{sponsor} is in the news: a faulty product has hurt children, and they covered it up. Your contract bars you from criticizing them.',
       choices: [
-        { label: 'Speak out anyway', fx: { breach: true, city: 10, media: 8, log: 'Publicly condemned their own sponsor, {sponsor}.', w: 4 }, text: 'You hold a press conference on the steps of {sponsor} HQ. They fire you by fax.' },
-        { label: 'Stay silent', fx: { city: -10, media: -8, scandal: 1, cash: 3, log: 'Kept silent about the {sponsor} cover-up.', w: 4 }, text: '"{hero}: Bought and Paid For," says the editorial page.' },
+        { label: 'Speak out anyway', fx: { breach: true, city: 10, media: 8, log: 'Publicly condemned their own sponsor, {sponsor}.', w: 4, trait: { honesty: 12 } }, text: 'You hold a press conference on the steps of {sponsor} HQ. They fire you by fax.' },
+        { label: 'Stay silent', fx: { city: -10, media: -8, scandal: 1, cash: 3, log: 'Kept silent about the {sponsor} cover-up.', w: 4, trait: { honesty: -10 } }, text: '"{hero}: Bought and Paid For," says the editorial page.' },
       ],
     },
     {
@@ -377,19 +378,19 @@
       ],
     },
     {
-      id: 'loan_shark', title: 'Collection Day', scene: 'night', art: 'villain', sfx: 'CRACK!', w: 5, cd: 6, when: (run, q) => q.flag('loanShark'),
+      id: 'loan_shark', tags: ['fight'], title: 'Collection Day', scene: 'night', art: 'villain', sfx: 'CRACK!', w: 5, cd: 6, when: (run, q) => q.flag('loanShark'),
       text: 'The Delvecchio family wants their money back with interest. Or they’ll take a favor instead: look the other way on a shipment.',
       choices: [
         { label: 'Pay them', when: (run) => run.cash >= 50, fx: { cash: -60, unflag: 'loanShark' }, text: 'You pay it all back. You’ll never do that again.' },
-        { label: 'Look the other way', fx: { unflag: 'loanShark', scandal: 1, city: -8, burnout: 10, log: 'Took mob money and looked the other way.', w: 4 }, text: 'The shipment gets through. Three weeks later, so do the guns.' },
+        { label: 'Look the other way', fx: { unflag: 'loanShark', scandal: 1, city: -8, burnout: 10, log: 'Took mob money and looked the other way.', w: 4, seed: 'mob_money', trait: { honesty: -10 } }, text: 'The shipment gets through. Three weeks later, so do the guns.' },
         { label: 'Take down the whole family', check: { stat: 'power', diff: 55 }, fx: { unflag: 'loanShark', city: 10, gov: 6, win: 1, log: 'Took down the Delvecchio crime family.', w: 4 }, text: 'Forty arrests by morning. Your debt dies with their ledgers.', fail: { fx: { injury: 'major', cash: -20 }, text: 'They were ready for you.' } },
       ],
     },
 
     // ------------------------------------------------------------------ rivals
     {
-      id: 'villain_debut', title: 'Enter {villain}', scene: 'purple', art: 'villain', sfx: 'MWAHAHA!', w: (run, q) => (q.rivals === 0 ? 4 : q.rivals === 1 ? 1.2 : 0.3), cd: 8, needs: ['newVillain'], minAge: 19,
-      text: 'A new villain calling themself {villain} has hijacked every TV channel. {villain} {villainStyle}, and has announced that {city} belongs to them.',
+      id: 'villain_debut', tags: ['fight'], title: 'Enter {villain}', scene: 'purple', art: 'villain', sfx: 'MWAHAHA!', w: (run, q) => (q.rivals === 0 ? 4 : q.rivals === 1 ? 1.2 : 0.3), cd: 8, needs: ['newVillain'], minAge: 19,
+      text: ['A new villain calling themself {villain} has hijacked every TV channel. {villain} {villainStyle}, and has announced that {city} belongs to them.', 'Something new is loose in {city}: {villain}, armed with {gimmick}. Three banks in one night.', 'A calling card at {place}, signed {villain}. The cops have never heard the name. The underworld has.'],
       say: 'I’ve been waiting for you, {hero}.',
       choices: [
         { label: 'Confront them at {place}', check: { stat: 'power', diff: 'rival' }, fx: { addRival: true, encounter: 1, win: 1, city: 6, media: 6, rivalGrudge: 25 }, text: 'You win round one. {villain} swears revenge on live TV.', fail: { fx: { addRival: true, encounter: 1, loss: 1, injury: 'major', media: -4, rivalGrudge: 10 }, text: '{villain} throws you through a billboard and leaves laughing.' } },
@@ -397,7 +398,7 @@
       ],
     },
     {
-      id: 'rival_returns', title: 'Old Business', scene: 'purple', art: 'villain', sfx: 'HEH HEH HEH', w: 3, once: true, needs: ['returning'], cover: 'THE RETURN!',
+      id: 'rival_returns', tags: ['fight'], title: 'Old Business', scene: 'purple', art: 'villain', sfx: 'HEH HEH HEH', w: 3, once: true, needs: ['returning'], cover: 'THE RETURN!',
       text: '{villain} fought {legend} years ago. Now {villain} is back, older and angrier, and says the old debt passes to you.',
       choices: [
         { label: 'Face them', check: { stat: 'power', diff: 'rival' }, fx: { addRival: 'legacy', encounter: 1, win: 1, city: 8, rivalGrudge: 20, log: 'Faced {villain}, the old enemy of {legend}.', w: 4 }, text: 'You win. The old villain looks at you and says you fight like {legend}.', fail: { fx: { addRival: 'legacy', encounter: 1, loss: 1, injury: 'major' }, text: 'They know every trick. They taught {legend} most of them.' } },
@@ -405,7 +406,7 @@
       ],
     },
     {
-      id: 'fallen_villain', title: 'Fallen Hero', scene: 'purple', art: 'villain', sfx: 'KRAKOOM!', w: 3, once: true, when: (run) => !!(run.legacy && run.legacy.fallen), needs: ['newVillain'], cover: 'THE FALLEN!',
+      id: 'fallen_villain', tags: ['fight'], title: 'Fallen Hero', scene: 'purple', art: 'villain', sfx: 'KRAKOOM!', w: 3, once: true, when: (run) => !!(run.legacy && run.legacy.fallen), needs: ['newVillain'], cover: 'THE FALLEN!',
       text: 'A figure in a scorched version of {fallen}’s old costume is burning down {place}. {fallen} disgraced the name, and whoever this is has decided to destroy it.',
       choices: [
         { label: 'Stop them', check: { stat: 'power', diff: 'rival' }, fx: { addRival: true, encounter: 1, win: 1, city: 6, rivalGrudge: 20 }, text: 'They escape, leaving a message scrawled in ash: "Heroes lie."', fail: { fx: { addRival: true, encounter: 1, loss: 1, injury: 'major' }, text: 'They fight like someone with nothing to lose.' } },
@@ -413,9 +414,9 @@
       ],
     },
     {
-      id: 'rival_strike', title: '{rival} Strikes!', scene: 'purple', art: 'villain', sfx: 'KRA-KOOM!', w: (run, q) => q.rivals * 2.2, cd: 3, needs: ['rival'],
-      text: '{rival} is tearing up {place}. Civilians are running, and the police are pinned down.',
-      say: 'Come out and play, {hero}!',
+      id: 'rival_strike', tags: ['fight'], title: '{rival} Strikes!', scene: 'purple', art: 'villain', sfx: 'KRA-KOOM!', w: (run, q) => q.rivals * 2.2, cd: 3, needs: ['rival'],
+      text: ['{rival} is tearing up {place} with {gimmick}. Civilians are running, and the police are pinned down.', '{rival} has taken {place}, and they brought {gimmick}. They’re asking for you by name.', 'The news helicopter shows {rival} at {place}. Their {gimmick} has already put six cops in the hospital.'],
+      say: ['Come out and play, {hero}!', 'Miss me, {hero}?', 'This time, {hero}, I came prepared.', 'You taught me a lot last time, {hero}. Let me show you.'],
       choices: [
         { label: 'Fight', check: { stat: 'power', diff: 'rival' }, fx: { encounter: 1, win: 1, rival: 'jailed', city: 6, media: 4, saves: 15, rivalGrudge: 12, burnout: 4 }, text: '{rival} goes down hard and leaves in handcuffs.', fail: { fx: { encounter: 1, loss: 1, injury: 'random', city: -3, casualties: 2, rivalGrudge: 5, burnout: 6 }, text: '{rival} wins this round and vanishes into the smoke.' } },
         { label: 'Outthink them', check: { stat: 'wits', diff: 'rival', mod: -5 }, fx: { encounter: 1, win: 1, rival: 'jailed', city: 4, gov: 5, wits: 1, rivalGrudge: 8 }, text: 'You lure {rival} into a trap you set three days ago.', fail: { fx: { encounter: 1, loss: 1, city: -5, casualties: 4, burnout: 5 }, text: '{rival} saw it coming.' } },
@@ -431,7 +432,7 @@
       ],
     },
     {
-      id: 'kidnap_rescue', chain: true, title: 'The Warehouse', scene: 'night', art: 'villain', sfx: 'CRASH!', needs: ['kidnapped', 'rival'],
+      id: 'kidnap_rescue', tags: ['fight', 'rescue'], chain: true, title: 'The Warehouse', scene: 'night', art: 'villain', sfx: 'CRASH!', needs: ['kidnapped', 'rival'],
       text: '{relFull} is hanging over a vat of something bubbling. {rival} is holding the lever.',
       say: 'Choose, {hero}. Them, or me behind bars.',
       choices: [
@@ -444,21 +445,21 @@
       id: 'rival_parley', title: 'Coffee With the Enemy', scene: 'paper', art: 'villain', sfx: 'SIP.', w: 1.2, cd: 20, needs: ['rival'], rivalFilter: (r) => r.encounters >= 2,
       text: '{rival} sends a note asking to meet at a diner, unarmed. You’ve fought each other enough times to know each other’s tells.',
       choices: [
-        { label: 'Offer them a way out', check: { stat: 'charm', diff: 'rival' }, fx: { rival: 'reformed', city: 6, media: 6, log: 'Convinced {rival} to go straight.', w: 6, cover: 'REDEMPTION!' }, text: '{rival} is quiet for a long time, then asks what community service looks like.', fail: { fx: { rivalGrudge: 10, burnout: 3 }, text: '"You almost had me." {rival} leaves a tip and walks out.' } },
+        { label: 'Offer them a way out', trait: { mercy: 6 }, check: { stat: 'charm', diff: 'rival' }, fx: { rival: 'reformed', city: 6, media: 6, log: 'Convinced {rival} to go straight.', w: 6, cover: 'REDEMPTION!' }, text: '{rival} is quiet for a long time, then asks what community service looks like.', fail: { fx: { rivalGrudge: 10, burnout: 3 }, text: '"You almost had me." {rival} leaves a tip and walks out.' } },
         { label: 'It’s a trap. Ambush them.', check: { stat: 'power', diff: 'rival', mod: -15 }, fx: { rival: 'jailed', win: 1, encounter: 1, media: -3 }, text: 'It was a genuine peace offering. {rival} goes to jail knowing that.', fail: { fx: { injury: 'minor', rivalGrudge: 25 }, text: 'You attack first, and lose anyway.' } },
         { label: 'Just talk', fx: { rivalGrudge: -15, burnout: -3 }, text: 'You talk about everything except the fighting. It’s weirdly nice.' },
       ],
     },
     {
-      id: 'rival_showdown', title: 'The Final Confrontation', scene: 'red', art: 'villain', sfx: 'KRA-KA-THOOM!', w: 4, cd: 16, needs: ['rival'], rivalFilter: (r) => r.encounters >= 4 && r.grudge >= 60, cover: 'THE SHOWDOWN!',
+      id: 'rival_showdown', tags: ['fight'], title: 'The Final Confrontation', scene: 'red', art: 'villain', sfx: 'KRA-KA-THOOM!', w: 4, cd: 16, needs: ['rival'], rivalFilter: (r) => r.encounters >= 4 && r.grudge >= 60, cover: 'THE SHOWDOWN!',
       text: 'This has gone on long enough. {rival} has you on the roof of {place} in the rain, and one of you isn’t walking away.',
       choices: [
-        { label: 'End it forever', check: { stat: 'power', diff: 'rival', mod: 5 }, fx: { rival: 'dead', win: 1, city: 4, gov: 2, media: -4, burnout: 20, log: 'Killed {rival} on a rooftop in the rain.', w: 7 }, text: '{rival} falls. You don’t look down, and you’ll never be sure it was right.', fail: { fx: { injury: 'severe', loss: 1, rivalGrudge: 10, deathCause: 'died in a final battle with {rival}' }, text: '{rival} wins.' } },
+        { label: 'End it forever', trait: { mercy: -10 }, check: { stat: 'power', diff: 'rival', mod: 5 }, fx: { rival: 'dead', win: 1, city: 4, gov: 2, media: -4, burnout: 20, log: 'Killed {rival} on a rooftop in the rain.', w: 7 }, text: '{rival} falls. You don’t look down, and you’ll never be sure it was right.', fail: { fx: { injury: 'severe', loss: 1, rivalGrudge: 10, deathCause: 'died in a final battle with {rival}' }, text: '{rival} wins.' } },
         { label: 'Beat them, then spare them', check: { stat: 'power', diff: 'rival' }, fx: { rival: 'jailed', win: 1, city: 8, media: 8, rivalGrudge: -20, log: 'Defeated {rival} for good and spared their life.', w: 6 }, text: 'You stand over {rival}. "Not like this." The handcuffs close.', fail: { fx: { injury: 'severe', loss: 1, deathCause: 'died in a final battle with {rival}' }, text: 'Mercy leaves you open.' } },
       ],
     },
     {
-      id: 'rival_teamup', title: 'Unholy Alliance', scene: 'purple', art: 'villain', sfx: 'KRAK-A-BOOM!', w: (run) => (run.rivals.filter((r) => r.status === 'active').length >= 2 ? 2.5 : 0), cd: 24, needs: ['rival'],
+      id: 'rival_teamup', tags: ['fight'], title: 'Unholy Alliance', scene: 'purple', art: 'villain', sfx: 'KRAK-A-BOOM!', w: (run) => (run.rivals.filter((r) => r.status === 'active').length >= 2 ? 2.5 : 0), cd: 24, needs: ['rival'],
       text: 'Your enemies have compared notes. {rival} and another of your rivals have teamed up and taken the observatory. The city is getting nervous.',
       choices: [
         { label: 'Take them both', check: { stat: 'power', diff: 'rival', mod: 15 }, fx: { rival: 'jailed', win: 1, city: 12, media: 10, power: 2, log: 'Beat two of their greatest enemies at once.', w: 5, cover: 'TWO-ON-ONE!' }, text: 'You win it, somehow.', fail: { fx: { injury: 'severe', loss: 1, casualties: 5 }, text: 'Two on one turns out as badly as you’d expect.' } },
@@ -477,7 +478,7 @@
       id: 'jail_visit', title: 'Visiting Hours', scene: 'paper', art: 'villain', sfx: 'BZZZT', w: 1, cd: 24, needs: ['jailedRival'],
       text: 'The warden says {rival} has been asking for you and won’t explain why.',
       choices: [
-        { label: 'Visit', check: { stat: 'charm', diff: 50 }, fx: { rivalGrudge: -20, wits: 2 }, text: '{rival} warns you about a bigger player. Then they ask about your family, and you realize it wasn’t a threat.', fail: { fx: { rivalGrudge: 10, burnout: 4 }, text: 'It was a game. {rival} wanted to see you flinch.' } },
+        { label: 'Visit', check: { stat: 'charm', diff: 50 }, fx: { rivalGrudge: -20, wits: 2, seed: 'jail_tip', trait: { mercy: 4 } }, text: '{rival} warns you about a bigger player. Then they ask about your family, and you realize it wasn’t a threat.', fail: { fx: { rivalGrudge: 10, burnout: 4 }, text: 'It was a game. {rival} wanted to see you flinch.' } },
         { label: 'Don’t go', fx: {}, text: 'Some doors stay closed.' },
       ],
     },
@@ -511,7 +512,7 @@
     },
     {
       id: 'training', title: 'Montage', scene: 'yellow', art: 'hero', sfx: 'HNNNG!', w: 2, cd: 8,
-      text: 'A quiet stretch. You could spend it getting stronger or getting smarter.',
+      text: ['A quiet stretch of months. You could spend it getting stronger or getting smarter.', 'A long winter with nothing on the scanner. Time to work on yourself.'],
       choices: [
         { label: 'Train until you drop', fx: { power: 3, burnout: 5, body: -5 }, text: 'You bench-press a cement mixer. Twice.' },
         { label: 'Study criminology and chemistry', fx: { wits: 3, burnout: 2 }, text: 'Your hideout is stacked with library books.' },
@@ -610,7 +611,7 @@
     },
     {
       id: 'family_dinner', title: 'Sunday Dinner', scene: 'yellow', art: 'home', sfx: 'CLINK', w: 2, cd: 8, needs: ['family'],
-      text: 'Your {kin} {relFull} has made your favorite. The police scanner in your pocket is buzzing.',
+      text: ['Your {kin} {relFull} has made your favorite. The police scanner in your pocket is buzzing.', 'It’s {relFull}’s birthday dinner. The scanner starts buzzing before the candles are lit.'],
       choices: [
         { label: 'Turn it off and stay', fx: { bond: 8, burnout: -8, casualties: 1 }, text: 'Best meal in months. Later you read about what happened across town.' },
         { label: 'Make an excuse and go', fx: { bond: -8, saves: 6, city: 2 }, text: 'Your plate is still on the table when you get back at 2 a.m.' },
@@ -688,9 +689,9 @@
       id: 'reporter', title: 'Nosy Reporter', scene: 'magenta', art: 'press', sfx: 'CLICK', w: (run) => (run.exposure > 45 ? 3 : 0.4), cd: 10,
       text: 'A Pulitzer-winning journalist named {civ} leaves a note on your civilian car: "I know. Let’s talk."',
       choices: [
-        { label: 'Meet and appeal to their ethics', check: { stat: 'charm', diff: 55 }, fx: { exposure: -15, media: 5 }, text: 'They agree to sit on it, in exchange for exclusive interviews.', fail: { fx: { exposure: 15, media: -3 }, text: 'They take notes the whole time.' } },
-        { label: 'Plant evidence that points elsewhere', check: { stat: 'wits', diff: 55 }, fx: { exposure: -25 }, text: 'Your "twin brother" is very convincing.', fail: { fx: { exposure: 20, scandal: 1 }, text: 'They catch the lie. Now it’s a better story.' } },
-        { label: 'Threaten them', fx: { exposure: -10, media: -10, scandal: 1, log: 'Threatened a journalist.', w: 3 }, text: 'It works. It also ends up in their memoir.' },
+        { label: 'Meet and appeal to their ethics', check: { stat: 'charm', diff: 55 }, fx: { exposure: -15, media: 5, trait: { honesty: 6 } }, text: 'They agree to sit on it, in exchange for exclusive interviews.', fail: { fx: { exposure: 15, media: -3 }, text: 'They take notes the whole time.' } },
+        { label: 'Plant evidence that points elsewhere', check: { stat: 'wits', diff: 55 }, fx: { exposure: -25, trait: { honesty: -12 }, seed: 'lied_reporter' }, text: 'Your "twin brother" is very convincing.', fail: { fx: { exposure: 20, scandal: 1 }, text: 'They catch the lie. Now it’s a better story.' } },
+        { label: 'Threaten them', fx: { exposure: -10, media: -10, scandal: 1, log: 'Threatened a journalist.', w: 3, trait: { mercy: -8, honesty: -6 }, seed: 'threatened_reporter' }, text: 'It works. It also ends up in their memoir.' },
       ],
     },
     {
@@ -706,7 +707,7 @@
       text: 'Tomorrow’s front page has your face, your name and your address. {name} IS {hero}.',
       choices: [
         { label: 'Own it. Press conference at noon.', fx: { unmask: true, media: 15, city: 5, flag: 'public_identity' }, text: 'You take the mask off in front of the cameras. Sponsors start calling within the hour. So do your enemies.' },
-        { label: 'Deny everything', check: { stat: 'charm', diff: 65 }, fx: { exposure: -50 }, text: 'Somehow, with a fake mustache and a well-timed public appearance next to your "impostor," it works.', fail: { fx: { unmask: true, media: -10, scandal: 1 }, text: 'Nobody believes you, and now you look like a liar too.' } },
+        { label: 'Deny everything', check: { stat: 'charm', diff: 65 }, fx: { exposure: -50, trait: { honesty: -10 } }, text: 'Somehow, with a fake mustache and a well-timed public appearance next to your "impostor," it works.', fail: { fx: { unmask: true, media: -10, scandal: 1 }, text: 'Nobody believes you, and now you look like a liar too.' } },
       ],
     },
 
@@ -762,16 +763,17 @@
       ],
     },
     {
-      id: 'patrol', title: 'Night Patrol', scene: 'night', art: 'city', sfx: 'THWIP!', w: 2.5, cd: 3,
-      text: 'A regular night: a stolen car, a mugging, a jumper on the {place} ledge.',
+      id: 'patrol', tags: ['fight'], title: 'Night Patrol', scene: 'night', art: 'city', sfx: 'THWIP!', w: 2.5, cd: 3,
+      text: ['A regular night: a stolen car, a mugging, a jumper on the {place} ledge.', 'The scanner won’t shut up: a bar fight, a car on fire, and someone on the ledge at {place}.', 'Full moon, so everyone’s wild tonight: a street race, a break-in, and a jumper at {place}.'],
       choices: [
         { label: 'Take all three', fx: { saves: 5, burnout: 5, city: 2 }, text: 'Home by five a.m.' },
-        { label: 'Talk down the jumper, leave the rest', check: { stat: 'charm', diff: 40 }, fx: { saves: 1, burnout: -2, charm: 1 }, text: 'Two hours on a ledge, and they climb back in.', fail: { fx: { casualties: 1, burnout: 12 }, text: 'You said the wrong thing.' } },
+        { label: 'Talk down the jumper, leave the rest', check: { stat: 'charm', diff: 40 }, fx: { saves: 1, burnout: -2, charm: 1, seed: 'saved_jumper' }, text: 'Two hours on a ledge, and they climb back in.', fail: { fx: { casualties: 1, burnout: 12 }, text: 'You said the wrong thing.' } },
         { label: 'Stay home', fx: { burnout: -5, city: -1 }, text: 'Crime goes on without you.' },
+        { label: 'Stream the whole patrol live', when: (run) => run.traits.spotlight >= 25 && HC.engine.eraFor(run).id !== 'golden', fx: { media: 8, saves: 4, exposure: 6, burnout: 3 }, text: 'Two million viewers watch you tackle a car thief. The comments are mostly about your jawline.' },
       ],
     },
     {
-      id: 'museum_heist', title: 'The Star of Kashmir', scene: 'purple', art: 'city', sfx: 'SHHH…', w: 1.5, cd: 16,
+      id: 'museum_heist', tags: ['mystery'], title: 'The Star of Kashmir', scene: 'purple', art: 'city', sfx: 'SHHH…', w: 1.5, cd: 16,
       text: 'The world’s largest sapphire has vanished from a locked vault at {place}. The insurance company is offering a reward.',
       choices: [
         { label: 'Crack the case', check: { stat: 'wits', diff: 52 }, fx: { cash: 10, wits: 2, gov: 4, media: 4 }, text: 'It was the curator. It’s always the curator.', fail: { fx: { media: -3 }, text: 'The trail goes cold. The sapphire turns up in Monaco.' } },
@@ -779,7 +781,7 @@
       ],
     },
     {
-      id: 'space_mission', title: 'Houston Calling', scene: 'cyan', art: 'city', sfx: '3…2…1…', w: 0.8, once: true, when: (run) => ['wind', 'gravity', 'might', 'tech'].includes(run.hero.power), ew: { golden: 2 },
+      id: 'space_mission', tags: ['rescue'], title: 'Houston Calling', scene: 'cyan', art: 'city', sfx: '3…2…1…', w: 0.8, once: true, when: (run) => ['wind', 'gravity', 'might', 'tech'].includes(run.hero.power), ew: { golden: 2 },
       text: 'A satellite repair mission has gone wrong, and three astronauts are drifting. NASA asks if you can fly that high.',
       choices: [
         { label: 'Go to space', check: { stat: 'power', diff: 65 }, fx: { saves: 3, media: 15, gov: 10, city: 8, cover: 'HERO IN SPACE!', log: 'Rescued three astronauts in orbit.', w: 6 }, text: 'You catch them one by one. Earth looks very small from up there.', fail: { fx: { injury: 'major', saves: 2, casualties: 1, burnout: 12 }, text: 'You save two.' } },
@@ -787,11 +789,11 @@
       ],
     },
     {
-      id: 'multiverse', title: 'Crisis on Infinite Cities', scene: 'purple', art: 'villain', sfx: 'KRZZZZAKK!', w: 0.8, once: true, eras: ['cinematic'],
+      id: 'multiverse', tags: ['fight'], title: 'Crisis on Infinite Cities', scene: 'purple', art: 'villain', sfx: 'KRZZZZAKK!', w: 0.8, once: true, eras: ['cinematic'],
       text: 'The sky has split open. There are a thousand versions of {city} overhead, and one of them has a version of you that went bad.',
       choices: [
         { label: 'Fight your evil twin', check: { stat: 'power', diff: 65 }, fx: { power: 4, media: 12, city: 8, win: 1, cover: 'CROSSOVER EVENT!', log: 'Defeated their own evil twin from another universe.', w: 6 }, text: 'You win by doing the one thing they never would: you stop to save a bystander.', fail: { fx: { injury: 'severe', burnout: 15 }, text: 'They know every move you know, and some you don’t.' } },
-        { label: 'Talk to them', check: { stat: 'charm', diff: 60 }, fx: { burnout: -10, charm: 3, log: 'Talked their evil twin from another universe out of it.', w: 5 }, text: 'They were you, just unluckier. You both cry a little.', fail: { fx: { injury: 'major' }, text: 'Turns out you’re stubborn in every universe.' } },
+        { label: 'Talk to them', check: { stat: 'charm', diff: 60 }, fx: { burnout: -10, charm: 3, log: 'Talked their evil twin from another universe out of it.', w: 5, seed: 'evil_twin', trait: { mercy: 8 } }, text: 'They were you, just unluckier. You both cry a little.', fail: { fx: { injury: 'major' }, text: 'Turns out you’re stubborn in every universe.' } },
       ],
     },
   ];
@@ -807,5 +809,13 @@
     }
   }
 
-  HC.events = { deck: EVENTS, byId };
+  function add(list) {
+    for (const ev of list) {
+      if (byId[ev.id]) throw new Error('duplicate event id ' + ev.id);
+      EVENTS.push(ev);
+      byId[ev.id] = ev;
+    }
+  }
+
+  HC.events = { deck: EVENTS, byId, add };
 })((globalThis.HC = globalThis.HC || {}));

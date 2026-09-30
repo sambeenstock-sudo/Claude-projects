@@ -61,12 +61,14 @@
 
   function beginSetup(seed, daily) {
     ui.daily = !!daily;
-    ui.setup = E.rollSetup(seed);
+    ui.setup = E.rollSetup(seed, daily ? {} : ui.meta.unlocks);
     ui.pick = {
       name: ui.setup.name,
       heroName: ui.setup.powers[0].heroName,
       powerId: ui.setup.powers[0].id,
       originId: ui.setup.origins[0].id,
+      jobId: ui.setup.jobs[0].id,
+      mods: ui.pick && !daily ? ui.pick.mods || [] : [],
       heroEdited: false,
     };
     ui.screen = 'setup';
@@ -78,18 +80,24 @@
     const world = ui.daily ? { startYear: s.startYear, cityName: s.cityName } : HC.meta.worldFor(ui.meta, s);
     const year = world.startYear || s.startYear;
     const city = world.cityName || s.cityName;
-    const era = HC.eraOf(year);
+    const era = E.eraFor(p.mods && p.mods.includes('grim') ? { eraLock: 'grim' } : null, year);
     const lg = world.legacy || {};
+    const cityT = HC.world.CITY_TYPES.find((c) => c.id === (world.cityType || s.cityType));
+    const secret = HC.world.SECRETS.find((x) => x.id === s.secret);
+    const modes = HC.world.MODES.filter((m) => (ui.meta.unlocks.modes || []).includes(m.id));
     const legacyBits = [];
     if (lg.statue) legacyBits.push('A statue of <b>' + esc(lg.statue.heroName) + '</b> stands in Liberty Park.');
     if (lg.mentor) legacyBits.push('<b>' + esc(lg.mentor.heroName) + '</b> is retired, and might take a student.');
     if (lg.fallen) legacyBits.push('The name <b>' + esc(lg.fallen.heroName) + '</b> left someone very angry.');
+    if (lg.mayor) legacyBits.push('The mayor is <b>' + esc(lg.mayor.heroName) + '</b>, who used to wear a cape.');
     if (lg.returning && lg.returning.length) legacyBits.push(lg.returning.map((r) => '<b>' + esc(r.name) + '</b>').join(', ') + (lg.returning.length > 1 ? ' are' : ' is') + ' still out there.');
     const statTxt = (o) => 'PWR ' + o.power + ' · WIT ' + o.wits + ' · CHA ' + o.charm + (o.cash > 20 ? ' · $' + o.cash + 'k' : '');
     return (
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">' + (ui.daily ? 'DAILY ISSUE' : 'ORIGIN STORY') + '</h2><button class="chip-btn" data-action="title">Back</button></div>' +
       '<div class="caption">' + esc(city) + ', ' + year + ' · ' + esc(era.label) + '</div>' +
+      '<div class="panel world-box ht-paper"><div><span class="label">The city</span><strong>' + esc(cityT.label) + '</strong><small>' + esc(cityT.blurb) + '</small></div>' +
+      '<div><span class="label">Your secret</span><strong>' + esc(secret.label) + '</strong><small>' + esc(secret.blurb) + '</small></div></div>' +
       '<div class="setup-top">' +
       '<div>' + HC.art.hero(s.costume, { initial: p.heroName, label: 'Your costume' }) + '</div>' +
       '<div style="display:grid;gap:8px;min-width:0">' +
@@ -98,11 +106,15 @@
       '<button class="chip-btn" data-action="costume" style="justify-self:start">New costume</button>' +
       '</div></div>' +
       '<span class="label">Power</span><div class="options">' +
-      s.powers.map((pw) => '<button class="option" data-action="power" data-id="' + pw.id + '" aria-pressed="' + (pw.id === p.powerId) + '"><strong><span class="power-swatch" style="background:' + pw.color + '"></span>' + esc(pw.label) + '</strong><small>Suggested name: ' + esc(pw.heroName) + '</small></button>').join('') +
+      s.powers.map((pw) => '<button class="option" data-action="power" data-id="' + pw.id + '" aria-pressed="' + (pw.id === p.powerId) + '"><strong><span class="power-swatch" style="background:' + pw.color + '"></span>' + esc(pw.label) + (pw.locked ? ' <span class="tag sig">UNLOCKED</span>' : '') + '</strong><small>Suggested name: ' + esc(pw.heroName) + '</small><span class="stats">Drawback: ' + esc((HC.powers.byId[pw.id] || {}).drawback || 'none') + '</span></button>').join('') +
       '</div>' +
       '<span class="label">Origin</span><div class="options">' +
-      s.origins.map((o) => '<button class="option" data-action="origin" data-id="' + o.id + '" aria-pressed="' + (o.id === p.originId) + '"><strong>' + esc(o.label) + '</strong><small>' + esc(o.blurb) + '</small><span class="stats">' + statTxt(o) + '</span></button>').join('') +
+      s.origins.map((o) => '<button class="option" data-action="origin" data-id="' + o.id + '" aria-pressed="' + (o.id === p.originId) + '"><strong>' + esc(o.label) + (o.locked ? ' <span class="tag sig">UNLOCKED</span>' : '') + '</strong><small>' + esc(o.blurb) + '</small><span class="stats">' + statTxt(o) + '</span></button>').join('') +
       '</div>' +
+      '<span class="label">Day job</span><div class="options two">' +
+      s.jobs.map((j) => '<button class="option" data-action="job" data-id="' + j.id + '" aria-pressed="' + (j.id === p.jobId) + '"><strong>' + esc(j.label) + '</strong><small>' + esc(j.blurb) + '</small></button>').join('') +
+      '</div>' +
+      (!ui.daily && modes.length ? '<span class="label">Challenge modes (+20% score each)</span><div class="options two">' + modes.map((m) => '<button class="option" data-action="mode" data-id="' + m.id + '" aria-pressed="' + p.mods.includes(m.id) + '"><strong>' + esc(m.label) + '</strong><small>' + esc(m.desc) + '</small></button>').join('') + '</div>' : '') +
       (legacyBits.length ? '<div class="panel legacy-box ht-paper"><span class="label">What the world remembers</span><ul>' + legacyBits.map((b) => '<li>' + b + '</li>').join('') + '</ul></div>' : '') +
       (ui.daily
         ? '<p class="muted">Everyone gets the same city, powers and dice today. Retcons are off.</p>'
@@ -129,7 +141,7 @@
   }
 
   function hud(run) {
-    const era = HC.eraOf(run.year);
+    const era = E.eraFor(run);
     return (
       '<header class="hud"><span class="pill">Issue #' + (run.issue + 1) + ' · ' + run.year + '</span>' +
       '<span class="pill era">' + esc(era.label) + '</span>' +
@@ -139,7 +151,7 @@
       meter('City', run.appr.city, 'var(--cyan)') +
       meter('Press', run.appr.media, 'var(--magenta)') +
       meter('Gov', run.appr.gov, 'var(--good)') +
-      meter('Body', run.body, 'var(--red)', { cap: E.maxBody(run), hot: run.body < 30 }) +
+      meter('Body', Math.max(0, run.body), 'var(--red)', { cap: E.maxBody(run), hot: run.body < 30 }) +
       meter('Stress', run.burnout, 'var(--villain)', { hot: run.burnout >= 70 }) +
       meter(run.flags.unmasked ? 'Unmasked' : 'ID risk', run.exposure, 'var(--ink)', { hot: run.exposure >= 80 && !run.flags.unmasked }) +
       '</div>'
@@ -147,19 +159,34 @@
   }
 
   function sceneHtml(run, cur, anim) {
-    const who = cur.villain ? HC.art.villain(cur.villain, { label: cur.villain.name, noBg: true }) : cur.art === 'hero' ? HC.art.hero(run.hero.costume, { initial: run.hero.heroName, label: run.hero.heroName, noBg: true }) : '';
+    const who = cur.villain ? HC.art.villain(cur.villain, { label: cur.villain.name, noBg: true }) : cur.art === 'hero' ? HC.art.hero(run.hero.costume, { initial: run.hero.heroName, label: run.hero.heroName, noBg: true, wear: E.wearOf(run) }) : '';
     const issue = run.issues[run.issue];
+    const kind = kindLabel(run, cur);
     return (
       '<article class="panel scene ht-' + cur.scene + (anim ? ' turn-in' : '') + '">' +
       HC.art.scene(cur.art, run, cur) +
       '<div class="caption">' + esc(cur.caption) + '</div>' +
-      '<div class="title-tab">' + esc(cur.title) + '</div>' +
+      '<div class="title-tab">' + (kind ? '<span class="kind">' + esc(kind) + '</span>' : '') + esc(cur.title) + '</div>' +
       (who ? '<div class="who">' + who + '</div>' : '') +
       (cur.say ? '<div class="balloon' + (who ? ' left' : '') + '">' + esc(cur.say) + '</div>' : '') +
       (cur.sfx ? '<div class="sfx">' + esc(cur.sfx) + '</div>' : '') +
       (issue && issue.stamp && anim ? '<div class="stamp pop-in">' + esc(issue.stamp) + '</div>' : '') +
       '</article>'
     );
+  }
+
+  function kindLabel(run, cur) {
+    if (cur.crossover) return cur.crossover.name + ' \u00B7 ' + cur.crossover.beat + ' of ' + cur.crossover.of;
+    switch (cur.kind) {
+      case 'origin': return 'Origin story';
+      case 'power': return (HC.data.POWERS.find((p) => p.id === run.hero.power) || {}).label;
+      case 'callback': return 'It came back';
+      case 'city': return (HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || {}).label;
+      case 'secret': return 'Your secret';
+      case 'job': return (HC.world.JOBS.find((j) => j.id === run.job.id) || {}).label;
+      case 'ending': return 'Crossroads';
+      default: return cur.id && cur.id.indexOf('wild_') === 0 ? 'Wildcard' : '';
+    }
   }
 
   const DELTA_LABEL = { city: 'CITY', media: 'PRESS', gov: 'GOV', body: 'BODY', burnout: 'STRESS', cash: '$K', exposure: 'ID', power: 'POWER', wits: 'WITS', charm: 'CHARM', bond: 'BOND', saves: 'SAVED', casualties: 'LOST' };
@@ -182,7 +209,7 @@
     const res = run.result;
     const cur = run.current || (res && ui.lastCur) || null;
     if (run.current) ui.lastCur = run.current;
-    document.body.dataset.era = HC.eraOf(run.year).id;
+    document.body.dataset.era = E.eraFor(run).id;
     const anim = ui.turnAnim && !motionOff();
     ui.turnAnim = false;
     let body = '';
@@ -194,19 +221,21 @@
         '<p>' + esc(res.text) + '</p>' +
         (res.notes.length ? '<div class="notes">' + res.notes.map((n) => '<span>' + esc(n) + '</span>').join('') + '</div>' : '') +
         '</div>' +
-        '<div class="deltas">' + deltaChips(res.deltas) + '</div>' +
+        '<div class="deltas">' + deltaChips(res.deltas) + (res.traits || []).map((t) => '<span class="tag sig">' + esc(t.toUpperCase()) + '</span>').join('') + '</div>' +
         (run.over
           ? '<button class="btn block purple" data-action="final">THE FINAL ISSUE ▸</button>'
           : run.pendingPress
             ? '<button class="btn block cyan" data-action="press">PRESS CONFERENCE ▸</button>'
-            : '<button class="btn block" data-action="next">NEXT ISSUE ▸</button>');
+            : run.pendingPerk
+              ? '<button class="btn block yellow" data-action="perks">LEVEL UP: CHOOSE A PERK ▸</button>'
+              : '<button class="btn block" data-action="next">NEXT ISSUE ▸</button>');
     } else if (cur) {
       body =
         '<div class="panel narration"><p>' + esc(cur.text) + '</p></div>' +
         '<div class="choices">' +
         cur.choices.map((c) =>
-          '<button class="choice' + (c.shaky ? ' shaky' : '') + '" data-action="choose" data-i="' + c.i + '"><span>' + esc(c.label) + '</span>' +
-          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
+          '<button class="choice' + (c.shaky ? ' shaky' : '') + (c.move ? ' sig' : '') + '" data-action="choose" data-i="' + c.i + '"' + (c.move ? ' style="--pc:' + powerColor(run) + '"' : '') + '><span>' + esc(c.label) + '</span>' +
+          (c.tags.length ? '<span class="tags">' + c.tags.map((t) => '<span class="tag ' + (t.move ? 'sig' : t.risk ? 'risk' : t.good ? 'good' : 'bad') + '">' + esc(t.text) + '</span>').join('') + '</span>' : '') +
           '</button>').join('') +
         '</div>';
     }
@@ -215,11 +244,16 @@
       '<section class="screen">' + hud(run) + (cur ? sceneHtml(run, cur, anim) : '') + body +
       '<nav class="toolbar">' +
       '<button class="tool" data-action="card">CARD<small>Stats</small></button>' +
-      '<button class="tool" data-action="longbox">LONG BOX<small>' + Object.keys(run.issues).length + ' key issues</small></button>' +
+      '<button class="tool" data-action="longbox">LONG BOX<small>' + Object.keys(run.issues).length + ' covers</small></button>' +
+      '<button class="tool" data-action="hq">HQ<small>$' + Math.max(0, run.cash) + 'k</small></button>' +
       '<button class="tool retcon" data-action="retcon"' + (canRetcon ? '' : ' disabled') + '>RETCON<small>' + (run.daily ? 'Off today' : run.retconUsed ? 'Used' : ui.meta.retcons + ' left') + '</small></button>' +
       '<button class="tool" data-action="menu">MENU<small>Retire · Save</small></button>' +
       '</nav></section>'
     );
+  }
+
+  function powerColor(run) {
+    return (HC.data.POWERS.find((p) => p.id === run.hero.power) || {}).color || '#1a9fd8';
   }
 
   function choose(i) {
@@ -263,13 +297,61 @@
     ui.burstTimer = setTimeout(() => (layer.innerHTML = ''), Math.min(3, list.length) * 900 + 800);
   }
 
-  function nextIssue() {
-    E.next(ui.run);
+  async function nextIssue() {
+    const run = ui.run;
+    E.next(run);
     ui.turnAnim = true;
-    E.startTurn(ui.run);
+    const st = ui.meta.settings;
+    if (st.apiKey && st.wildcards && !run.daily && E.wildcardDue(run)) {
+      openSheet('<h3>A wildcard issue</h3><p>Claude is writing an issue nobody else will ever read, based on your hero\u2019s life so far\u2026</p><div class="loader"><i></i></div>');
+      try {
+        const data = await HC.ai.wildcard(st.apiKey, HC.ai.wildcardFacts(run));
+        if (ui.run !== run) return;
+        E.addWildcard(run, data);
+      } catch (e) {
+        run.flags.wildcardDone = true;
+      }
+      closeSheet();
+    }
+    E.startTurn(run);
     saveRun();
     render();
     window.scrollTo(0, 0);
+  }
+
+  // ---------------------------------------------------------------- perks
+  function perkScreen() {
+    const run = ui.run;
+    const opts = (run.pendingPerk ? run.pendingPerk.options : []).map((id) => E.perkDef(id)).filter(Boolean);
+    return (
+      '<section class="screen">' + hud(run) +
+      '<h2 class="banner">LEVEL UP!</h2>' +
+      '<p class="muted">' + esc(run.hero.heroName) + ' has learned something. Pick one. The others are gone for this career.</p>' +
+      '<div class="perks">' +
+      opts.map((p) => '<button class="perk panel' + (p.power ? ' own' : '') + '" data-action="pickperk" data-id="' + p.id + '"' + (p.power ? ' style="--pc:' + powerColor(run) + '"' : '') + '>' +
+        '<span class="label">' + (p.power ? 'Signature perk' : p.when ? 'Reputation perk' : 'Perk') + '</span><strong>' + esc(p.name) + '</strong><small>' + esc(p.desc) + '</small></button>').join('') +
+      '</div></section>'
+    );
+  }
+
+  // ---------------------------------------------------------------- HQ
+  function hqScreen() {
+    const run = ui.run;
+    return (
+      '<section class="screen">' +
+      '<div class="back-row"><h2 class="banner">THE HIDEOUT</h2><button class="chip-btn" data-action="play">Back</button></div>' +
+      '<div class="caption">Cash on hand: ' + (run.cash < 0 ? '\u2212' : '') + '$' + Math.abs(run.cash) + 'k</div>' +
+      '<div class="hq-list">' +
+      E.HQ.map((h) => {
+        const lvl = run.hq[h.id] || 0;
+        const cost = h.cost[lvl];
+        return '<div class="panel hq-item"><div class="hq-head"><strong>' + esc(h.label) + '</strong><span class="pips">' + [0, 1].map((i) => '<i class="' + (i < lvl ? 'on' : '') + '"></i>').join('') + '</span></div>' +
+          '<small>' + esc(h.desc) + '</small>' +
+          (lvl >= 2 ? '<span class="tag good">MAXED</span>' : '<button class="btn small' + (run.cash >= cost ? '' : ' white') + '" data-action="buyhq" data-id="' + h.id + '"' + (run.cash >= cost ? '' : ' disabled') + '>' + (lvl ? 'UPGRADE' : 'BUILD') + ' \u00B7 $' + cost + 'k</button>') +
+          '</div>';
+      }).join('') +
+      '</div></section>'
+    );
   }
 
   function doRetcon() {
@@ -364,16 +446,26 @@
     const statline = (k, v, col) => '<div class="statline"><span>' + k + '</span><div class="bar"><i style="width:' + v + '%;background:' + col + '"></i></div><b>' + v + '</b></div>';
     const roster = (items) => (items.length ? '<div class="roster">' + items.join('') + '</div>' : '<p class="muted">None yet.</p>');
     const rels = run.rels.map((r) => '<div><span>' + esc(r.alias ? r.alias + ' (' + r.name + ')' : r.name) + ' · ' + esc(r.kin || r.role) + '</span><span class="status ' + r.status + '">' + (r.status === 'ok' ? 'bond ' + r.bond : r.status) + '</span></div>');
-    const rivals = run.rivals.map((r) => '<div><span>' + esc(r.name) + ' · ' + r.encounters + (r.encounters === 1 ? ' fight' : ' fights') + '</span><span class="status ' + r.status + '">' + r.status + '</span></div>');
+    const traits = E.traitLabels(run);
+    const perks = run.perks.map((id) => E.perkDef(id)).filter(Boolean).map((p) => '<div><span>' + esc(p.name) + '</span><span class="status ok">' + (p.power ? 'signature' : 'perk') + '</span></div>');
+    const job = HC.world.JOBS.find((j) => j.id === run.job.id) || {};
+    const arcSteps = HC.events.deck.filter((e) => e.origin === run.hero.origin && e.step).reduce((m, e) => Math.max(m, e.step), 0);
+    const life = [
+      '<div><span>Origin story</span><span class="status ' + (run.arc.done ? 'reformed' : 'active') + '">' + (run.arc.done ? 'complete' : 'chapter ' + run.arc.step + ' of ' + arcSteps) + '</span></div>',
+      '<div><span>Day job: ' + esc(job.label || 'none') + (run.job.status === 'ok' && job.ranks ? ' (' + esc(job.ranks[run.job.level] || '') + ')' : '') + '</span><span class="status ' + (run.job.status === 'ok' ? 'ok' : 'left') + '">' + (run.job.status === 'ok' ? 'employed' : run.job.status) + '</span></div>',
+      '<div><span>Secret: ' + esc((HC.world.SECRETS.find((x) => x.id === run.secret) || {}).label || '') + '</span><span class="status jailed">hidden</span></div>',
+      '<div><span>City: ' + esc((HC.world.CITY_TYPES.find((c) => c.id === run.cityType) || {}).label || '') + '</span><span class="status ok">home</span></div>',
+    ];
+    const rivals = run.rivals.map((r) => '<div><span>' + esc(E.rivalFull(r)) + ' · ' + r.encounters + (r.encounters === 1 ? ' fight' : ' fights') + '</span><span class="status ' + r.status + '">' + r.status + '</span></div>');
     const sponsors = run.sponsors.filter((s) => s.active).map((s) => '<div><span>' + esc(s.brand) + ' · $' + s.pay + 'k</span><span class="status ok">' + Math.max(1, Math.round(s.left / 4)) + ' yr left</span></div>');
     const inj = run.injuries.map((i) => '<div><span>' + esc(i.word + ' ' + i.part) + '</span><span class="status ' + (i.chronic ? 'dead' : 'active') + '">' + (i.chronic ? 'permanent' : 'healing') + '</span></div>');
     return (
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">TRADING CARD</h2><button class="chip-btn" data-action="play">Back</button></div>' +
       '<div class="card-stage"><div class="tcard' + (ui.cardFlipped ? ' flipped' : '') + '" data-action="flip">' +
-      '<div class="face front ht-' + (HC.eraOf(run.year).id === 'grim' ? 'night' : HC.eraOf(run.year).id === 'golden' ? 'yellow' : 'cyan') + '">' +
+      '<div class="face front ht-' + (E.eraFor(run).id === 'grim' ? 'night' : E.eraFor(run).id === 'golden' ? 'yellow' : 'cyan') + '">' +
       '<h2>' + esc(run.hero.heroName.toUpperCase()) + '</h2>' +
-      '<div class="pic">' + HC.art.hero(run.hero.costume, { initial: run.hero.heroName }) + '</div>' +
+      '<div class="pic">' + HC.art.hero(run.hero.costume, { initial: run.hero.heroName, wear: E.wearOf(run) }) + '</div>' +
       '<div class="nameplate"><span class="label">' + esc(power.label) + ' · ' + esc(origin.label) + '</span><span>' + esc(run.flags.unmasked ? run.hero.name : 'Secret identity') + ' · Age ' + run.age + '</span></div>' +
       '</div>' +
       '<div class="face back">' +
@@ -383,6 +475,9 @@
       [['Saves', fmt(c.saves)], ['Lost', c.casualties], ['Wins', c.fightsWon], ['Losses', c.fightsLost], ['Bones', c.bones], ['Scandals', c.scandals], ['Jailed', c.rivalsJailed], ['Reformed', c.rivalsReformed], ['Pressers', c.press], ['Near deaths', c.nearDeaths]]
         .map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') +
       '</div>' +
+      '<span class="label">Reputation</span>' + (traits.length ? '<div class="tags">' + traits.map((t) => '<span class="tag sig">' + esc(t.label) + '</span>').join('') + '</div>' : '<p class="muted">Still finding out who you are.</p>') +
+      '<span class="label">Perks</span>' + roster(perks) +
+      '<span class="label">Life</span>' + roster(life) +
       '<span class="label">Rogues gallery</span>' + roster(rivals) +
       '<span class="label">People</span>' + roster(rels) +
       '<span class="label">Sponsors</span>' + roster(sponsors) +
@@ -425,7 +520,8 @@
   // ---------------------------------------------------------------- final issue
   function docHtml(doc, rec) {
     const died = rec.fate === 'died';
-    const portrait = HC.art.hero(rec.costume, { initial: rec.heroName, gray: doc.format !== 'plaque', bg: '#8fe0f0' });
+    const wear = rec.wear || null;
+    const portrait = HC.art.hero(rec.costume, { initial: rec.heroName, gray: !['plaque', 'campaign'].includes(doc.format), bg: '#8fe0f0', wear });
     const paras = doc.paragraphs.map((p, i) => '<p' + (i === 0 ? ' class="lede"' : '') + '>' + esc(p) + '</p>').join('');
     const q = doc.quote ? '<blockquote>“' + esc(doc.quote.text) + '”<cite>— ' + esc(doc.quote.by) + '</cite></blockquote>' : '';
     const ledger = '<div class="ledger">' + doc.ledger.map((l) => '<div><b>' + esc(l.v) + '</b><span>' + esc(l.k) + '</span></div>').join('') + '</div>';
@@ -436,6 +532,33 @@
         '<div class="final-wrap">' + stamp + '<div class="plaque"><div class="frame">' +
         '<span class="hof">' + esc(doc.subhead) + '</span>' + portrait +
         '<h2>' + esc(doc.headline) + '</h2>' + paras + q + ledger + ai + '</div></div></div>'
+      );
+    }
+    if (doc.format === 'wanted') {
+      return (
+        '<div class="final-wrap">' + stamp + '<div class="wanted">' +
+        '<div class="mast">' + (rec.fate === 'prison' ? 'CONVICTED' : 'WANTED') + '</div>' +
+        '<div class="mugshot">' + portrait + '<span class="board">' + esc(rec.heroName.toUpperCase()) + ' \u00B7 ' + esc(String(rec.endYear)) + '</span></div>' +
+        '<h2>' + esc(doc.headline) + '</h2><p class="sub">' + esc(doc.subhead) + '</p>' +
+        '<div class="body">' + paras + q + '</div>' + ledger + ai + '</div></div>'
+      );
+    }
+    if (doc.format === 'campaign') {
+      return (
+        '<div class="final-wrap">' + stamp + '<div class="campaign">' +
+        '<div class="mast">ELECTION NIGHT</div><div class="stars">\u2605 \u2605 \u2605</div>' + portrait +
+        '<h2>' + esc(doc.headline) + '</h2><p class="sub">' + esc(doc.subhead) + '</p>' +
+        '<div class="body">' + paras + q + '</div>' + ledger + ai + '</div></div>'
+      );
+    }
+    if (doc.format === 'mystery') {
+      return (
+        '<div class="final-wrap">' + stamp + '<div class="paper-doc mystery">' +
+        '<div class="mast">' + esc(doc.paper) + '</div>' +
+        '<div class="dateline"><span>Special Edition</span><span>' + esc(doc.dateline) + '</span><span>' + esc(doc.price) + '</span></div>' +
+        '<h2>' + esc(doc.headline) + '</h2><div class="sub">' + esc(doc.subhead) + '</div>' +
+        '<div class="photo-row"><div class="missing">' + portrait + '<span>MISSING</span></div><div style="display:grid;gap:8px">' + paras.split('</p>')[0] + '</p></div></div>' +
+        paras.split('</p>').slice(1).join('</p>') + q + ledger + ai + '</div></div>'
       );
     }
     if (doc.format === 'tabloid') {
@@ -458,9 +581,9 @@
   function finalize() {
     const run = ui.run;
     const doc = HC.obituary.generate(run);
-    const { rec, earned } = HC.meta.recordRun(ui.meta, run, doc);
+    const { rec, earned, achievements } = HC.meta.recordRun(ui.meta, run, doc);
     HC.meta.clearRun();
-    ui.final = { doc, rec, earned, successor: HC.meta.successorWorld(ui.meta, run) };
+    ui.final = { doc, rec, earned, achievements: achievements || [], successor: HC.meta.successorWorld(ui.meta, run) };
     ui.screen = 'final';
     render();
     window.scrollTo(0, 0);
@@ -475,6 +598,8 @@
       '<section class="screen">' +
       '<h2 class="banner">THE FINAL ISSUE</h2>' +
       docHtml(f.doc, f.rec) +
+      rookieRow(f.rec) +
+      (f.achievements.length ? '<div class="panel achv">' + f.achievements.map((a) => '<div><span class="tag sig">ACHIEVEMENT</span><strong>' + esc(a.name) + '</strong><small>' + esc(a.desc) + '</small>' + a.unlocked.map((u) => '<span class="tag good">UNLOCKED ' + esc(u.toUpperCase()) + '</span>').join('') + '</div>').join('') + '</div>' : '') +
       (f.earned ? '<p class="earned"><span class="retcon-badge">+' + f.earned + ' Retcon' + (f.earned > 1 ? 's' : '') + ' earned <b>' + ui.meta.retcons + '</b></span></p>' : '') +
       '<div class="final-actions">' +
       '<button class="btn yellow block" data-action="share">SHARE THE FINAL ISSUE</button>' +
@@ -483,6 +608,14 @@
       '<button class="btn block" data-action="new">NEW HERO</button>' +
       '<button class="chip-btn" data-action="title">Back to the title page</button>' +
       '</div></section>'
+    );
+  }
+
+  function rookieRow(rec) {
+    if (!rec.wear) return '';
+    return (
+      '<div class="rookie-row"><figure>' + HC.art.hero(rec.costume, { initial: rec.heroName, wear: { age: rec.rookieAge || 20 }, cls: 'mini' }) + '<figcaption>Issue #1 \u00B7 age ' + (rec.rookieAge || '') + '</figcaption></figure>' +
+      '<figure>' + HC.art.hero(rec.costume, { initial: rec.heroName, wear: rec.wear, cls: 'mini' }) + '<figcaption>Final issue \u00B7 age ' + rec.age + '</figcaption></figure></div>'
     );
   }
 
@@ -544,21 +677,28 @@
       (heroes.length
         ? '<div class="hall-list">' +
           heroes.map((h, i) =>
-            '<button class="hall-item" data-action="hallview" data-i="' + i + '">' + HC.art.hero(h.costume, { initial: h.heroName, gray: h.fate === 'died', cls: 'mini' }) +
+            '<button class="hall-item" data-action="hallview" data-i="' + i + '">' + HC.art.hero(h.costume, { initial: h.heroName, gray: h.fate === 'died', cls: 'mini', wear: h.wear }) +
             '<span class="meta"><span style="display:flex;justify-content:space-between;align-items:baseline;gap:6px"><strong>' + esc(h.heroName) + '</strong><span class="g">' + esc(h.grade) + '</span></span>' +
-            '<small>' + h.startYear + '–' + h.endYear + ' · ' + (h.fate === 'died' ? 'Died' : 'Retired') + ' at ' + h.age + (h.daily ? ' · Daily' : '') + '</small></span></button>').join('') +
+            '<small>' + h.startYear + '–' + h.endYear + ' · ' + (FATE_LABEL[h.fate] || 'Retired') + ' at ' + h.age + (h.daily ? ' · Daily' : '') + '</small></span></button>').join('') +
           '</div>'
         : '<div class="panel empty"><h3>Empty shelf</h3><p>Finish a career and your hero’s final issue will be filed here.</p></div>') +
+      '<h3 class="section-title">Achievements</h3><div class="panel achv-list">' +
+      HC.world.ACHIEVEMENTS.map((a) => {
+        const got = ui.meta.achievements[a.id];
+        const un = a.unlocks ? Object.values(a.unlocks).flat().map((id) => ((HC.data.ORIGINS.find((o) => o.id === id) || HC.data.POWERS.find((o) => o.id === id) || HC.world.MODES.find((o) => o.id === id)) || {}).label).join(', ') : '';
+        return '<div class="' + (got ? 'got' : '') + '"><strong>' + (got ? '\u2605 ' : '\u2606 ') + esc(a.name) + '</strong><small>' + esc(a.desc) + (un ? ' Unlocks: ' + esc(un) + '.' : '') + '</small></div>';
+      }).join('') + '</div>' +
       (days.length ? '<h3 class="section-title">Daily issues</h3><div class="panel" style="padding:10px 12px"><div class="daily-list">' + days.map(([d, sc]) => '<div><span>' + d + '</span><b>' + fmt(sc) + '</b></div>').join('') + '</div></div>' : '') +
       '</section>'
     );
   }
+  const FATE_LABEL = { died: 'Died', retired: 'Retired', villain: 'Turned villain', prison: 'Imprisoned', vanished: 'Vanished', mayor: 'Elected mayor', depowered: 'Lost powers' };
   function hallViewScreen() {
     const rec = ui.hallRec;
     return (
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">' + esc(rec.heroName.toUpperCase()) + '</h2><button class="chip-btn" data-action="hall">Back</button></div>' +
-      docHtml(rec.doc, rec) +
+      docHtml(rec.doc, rec) + rookieRow(rec) +
       '<p class="muted">Seed ' + esc(rec.seed) + ' · ' + rec.issues + ' issues · score ' + fmt(rec.score) + (rec.successorOf ? ' · successor to ' + esc(rec.successorOf) : '') + '</p>' +
       '<button class="btn yellow block" data-action="sharehall">SHARE</button>' +
       '</section>'
@@ -572,10 +712,11 @@
       '<section class="screen">' +
       '<div class="back-row"><h2 class="banner">SETTINGS</h2><button class="chip-btn" data-action="title">Back</button></div>' +
       '<div class="panel" style="padding:14px;display:grid;gap:10px">' +
-      '<h3>Claude-written obituaries</h3>' +
-      '<p class="small-print">Obituaries are always generated offline. You can also add an Anthropic API key to have Claude rewrite each Final Issue in the voice of the era’s newspaper. The key stays on this device and is sent only to api.anthropic.com.</p>' +
+      '<h3>Claude features</h3>' +
+      '<p class="small-print">The game works fully offline. With an Anthropic API key, Claude can rewrite each Final Issue in the voice of the era\u2019s newspaper and write one-off wildcard issues about your hero. The key stays on this device and is sent only to api.anthropic.com.</p>' +
       '<label class="field"><span class="label">Anthropic API key</span><input id="in-key" type="password" autocomplete="off" placeholder="sk-ant-…" value="' + esc(st.apiKey) + '"></label>' +
       '<label class="toggle"><input type="checkbox" id="in-aiauto"' + (st.aiAuto ? ' checked' : '') + '> Rewrite every Final Issue automatically</label>' +
+      '<label class="toggle"><input type="checkbox" id="in-wild"' + (st.wildcards ? ' checked' : '') + '> Wildcard issues: once per career, Claude writes an issue just for your hero</label>' +
       '<button class="btn small" data-action="savekey" style="justify-self:start">SAVE KEY</button>' +
       '</div>' +
       '<div class="panel" style="padding:14px;display:grid;gap:10px">' +
@@ -595,9 +736,13 @@
     '<h3>How to play</h3>' +
     '<p><b>Each issue jumps a year or two</b> through your hero’s life, so a full career is about 30 choices. Read the panel, pick a choice. The tags hint at what a choice affects: <span class="tag good">+CITY</span> is good for you, <span class="tag bad">+STRESS</span> is bad, and <span class="tag risk">RISKY</span> means it depends on the dice and your stats.</p>' +
     '<p><b>Watch the meters.</b> City, Press and Gov are your three approval ratings, and they don’t always agree. Body is your health; the hatched part is capacity lost to age and permanent injuries. Stress at 100 means a breakdown. ID risk at 100 means the world learns who you are.</p>' +
-    '<p><b>Nothing heals completely.</b> Bad breaks can become permanent. Rivals remember. Sponsors pay, but read the clause.</p>' +
+    '<p><b>Your hero is yours.</b> Your origin has its own storyline that unfolds across your career. Your power gives you a <span class="tag sig">SIGNATURE</span> option in many crises, and a drawback. Your city, your secret and your day job each bring their own events.</p>' +
+    '<p><b>Choices come back.</b> Who you spare, who you lie to and who you ignore can return years later. Your choices also build a reputation (merciful or ruthless, honest or scheming, showboat or shadow, team player or lone wolf) that opens and closes doors.</p>' +
+    '<p><b>Villains learn.</b> Beat one the same way twice and they\u2019ll be <span class="tag risk">READY</span> for it. Villains who beat you get stronger.</p>' +
+    '<p><b>Level up.</b> A few times per career you pick one of three perks. Spend money on your hideout (HQ). About every twelve issues, a three-part crossover event hits the city.</p>' +
+    '<p><b>Nothing heals completely.</b> Bad breaks can become permanent. Sponsors pay, but read the clause.</p>' +
     '<p><b>Retcons</b> undo your last choice, once per hero. Earn more with a good legacy grade.</p>' +
-    '<p><b>Every career ends</b> in death or retirement, with a Final Issue written from your life. Your next hero lives in the same world, years later, with the statues, mentors and villains you left behind. If your sidekick is loyal, they can take up the mantle.</p>' +
+    '<p><b>Every career ends</b>: in death, retirement, prison, the mayor\u2019s office, a heel turn, or somewhere nobody can find you, with a Final Issue written from your life. Achievements unlock new origins, powers and challenge modes. Your next hero lives in the same world, years later, with the statues, mentors and villains you left behind. If your sidekick is loyal, they can take up the mantle.</p>' +
     '<p><b>Put it on your iPhone:</b> open this page in Safari, tap Share, then <b>Add to Home Screen</b>. It works offline.</p>' +
     '<button class="btn small" data-action="closesheet">GOT IT</button>';
 
@@ -636,13 +781,15 @@
   // ---------------------------------------------------------------- routing
   function render() {
     const scr = ui.screen;
-    if (scr !== 'play' && scr !== 'press' && scr !== 'card' && scr !== 'longbox') document.body.dataset.era = ui.final ? HC.eraOf(ui.final.rec.endYear).id : 'golden';
+    if (!['play', 'press', 'card', 'longbox', 'perk', 'hq'].includes(scr)) document.body.dataset.era = ui.final ? E.eraOf(ui.final.rec.endYear).id : 'golden';
     const html =
       scr === 'title' ? titleScreen()
         : scr === 'setup' ? setupScreen()
           : scr === 'play' ? playScreen()
             : scr === 'press' ? pressScreen()
               : scr === 'card' ? cardScreen()
+                : scr === 'perk' ? perkScreen()
+                : scr === 'hq' ? hqScreen()
                 : scr === 'longbox' ? longboxScreen()
                   : scr === 'final' ? finalScreen()
                     : scr === 'hall' ? hallScreen()
@@ -653,6 +800,9 @@
   }
 
   function go(screen) {
+    const layer = document.querySelector('.bursts');
+    if (layer) layer.innerHTML = '';
+    clearTimeout(ui.burstTimer);
     ui.screen = screen;
     render();
     window.scrollTo(0, 0);
@@ -664,7 +814,7 @@
     const a = el.dataset.action;
     switch (a) {
       case 'title': closeSheet(); document.body.dataset.era = 'golden'; ui.final = null; return go('title');
-      case 'continue': ui.turnAnim = true; return go(ui.run.pendingPress && ui.run.result ? 'play' : 'play');
+      case 'continue': ui.turnAnim = true; return go('play');
       case 'new': ui.final = null; beginSetup(newSeed(), false); return go('setup');
       case 'daily': {
         const seed = 'DAILY-' + HC.meta.todayKey();
@@ -682,6 +832,32 @@
         return render();
       }
       case 'origin': ui.pick.originId = el.dataset.id; return render();
+      case 'job': ui.pick.jobId = el.dataset.id; return render();
+      case 'mode': {
+        const id = el.dataset.id;
+        ui.pick.mods = ui.pick.mods.includes(id) ? ui.pick.mods.filter((m) => m !== id) : ui.pick.mods.concat(id);
+        return render();
+      }
+      case 'perks': {
+        const layer = document.querySelector('.bursts');
+        if (layer) layer.innerHTML = '';
+        return go('perk');
+      }
+      case 'pickperk':
+        E.pickPerk(ui.run, el.dataset.id);
+        saveRun();
+        showBursts([{ text: E.perkDef(el.dataset.id).name.toUpperCase() + '!', kind: 'good' }]);
+        ui.screen = 'play';
+        return nextIssue();
+      case 'hq': return go('hq');
+      case 'buyhq':
+        if (E.buyHq(ui.run, el.dataset.id)) {
+          saveRun();
+          buzz(30);
+          render();
+          showBursts([{ text: 'UPGRADED!', kind: 'money' }]);
+        }
+        return;
       case 'costume': ui.setup.costume = E.rollCostume(HC.rngFromString(ui.setup.seed + Math.random())); return render();
       case 'reseed': {
         const v = (document.getElementById('in-seed').value || '').trim().toUpperCase();
@@ -695,7 +871,12 @@
       case 'retcon': return doRetcon();
       case 'press': return startPress();
       case 'answer': return answerPress(Number(el.dataset.i));
-      case 'pressdone': ui.pressResult = null; ui.press = null; ui.screen = 'play'; return nextIssue();
+      case 'pressdone':
+        ui.pressResult = null;
+        ui.press = null;
+        if (ui.run.pendingPerk) return go('perk');
+        ui.screen = 'play';
+        return nextIssue();
       case 'card': ui.cardFlipped = false; return go('card');
       case 'flip': ui.cardFlipped = !ui.cardFlipped; el.classList.toggle('flipped', ui.cardFlipped); return;
       case 'longbox': return go('longbox');
@@ -723,6 +904,7 @@
       case 'savekey': {
         ui.meta.settings.apiKey = (document.getElementById('in-key').value || '').trim();
         ui.meta.settings.aiAuto = document.getElementById('in-aiauto').checked;
+        ui.meta.settings.wildcards = document.getElementById('in-wild').checked;
         HC.meta.saveMeta(ui.meta);
         el.textContent = 'SAVED!';
         return;
@@ -754,7 +936,8 @@
   function boot() {
     ui.meta = HC.meta.loadMeta();
     const saved = HC.meta.loadRun();
-    if (saved && saved.v === 2 && !saved.over) ui.run = saved;
+    if (saved && saved.v === 3 && !saved.over) ui.run = saved;
+    if (ui.run && ui.run.pendingPerk && ui.run.result) ui.screen = 'title';
     const root = app();
     root.addEventListener('click', onAction);
     root.addEventListener('input', onInput);

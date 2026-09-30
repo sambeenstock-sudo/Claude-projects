@@ -69,7 +69,7 @@
       ],
     },
     {
-      id: 'registration', when: (run) => HC.eraOf(run.year).id !== 'golden',
+      id: 'registration', when: (run) => HC.engine.eraFor(run).id !== 'golden',
       q: 'Should masked heroes be licensed and registered by the government?',
       a: [
         { text: 'Accountability matters. I’d support it.', fx: { gov: 8, city: -3 } },
@@ -78,7 +78,7 @@
       ],
     },
     {
-      id: 'kids', when: (run) => HC.eraOf(run.year).id === 'golden' || run.appr.city > 60,
+      id: 'kids', when: (run) => HC.engine.eraFor(run).id === 'golden' || run.appr.city > 60,
       q: 'What would you like to say to the boys and girls watching at home?',
       a: [
         { text: 'Eat your vegetables and listen to your parents!', fx: { city: 5, media: 3 } },
