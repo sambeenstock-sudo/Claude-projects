@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cozy Finds">
+  <meta name="theme-color" content="#1b1411">
+  <meta name="format-detection" content="telephone=no">
+  <title>Cozy Finds</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.min.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- in-game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="pill" id="found">Found 0/8</div>
+      <div class="pill" id="timer">0:00</div>
+    </div>
+    <div id="items" class="items"></div>
+    <div id="toast" class="toast"></div>
+    <button id="hint" class="round-btn" aria-label="Hint">
+      <span class="hint-icon">💡</span><span class="hint-label">Hint</span>
+    </button>
+    <div id="stick" class="stick hidden"><div class="knob"></div></div>
+  </div>
+
+  <!-- start / loading screen -->
+  <div id="start" class="overlay">
+    <div class="card">
+      <h1>Cozy Finds</h1>
+      <p class="sub">Eight little treasures are hiding somewhere in this room.</p>
+      <ul class="howto">
+        <li><span class="ic">🕹️</span><span><b>Left thumb</b> — drag to walk</span></li>
+        <li><span class="ic">👀</span><span><b>Right side</b> — drag to look around</span></li>
+        <li><span class="ic">👆</span><span><b>Tap</b> an object to collect it</span></li>
+        <li><span class="ic">💡</span><span><b>Hint</b> makes the nearest one glow</span></li>
+      </ul>
+      <p class="desk">On a computer: WASD / arrow keys to walk, drag to look, click to collect.</p>
+      <div class="loader" id="loader">
+        <div class="bar"><div class="fill" id="load-fill"></div></div>
+        <div class="load-text" id="load-text">Loading… 0%</div>
+      </div>
+      <button id="play" class="primary" disabled>Loading…</button>
+    </div>
+  </div>
+
+  <!-- win screen -->
+  <div id="win" class="overlay hidden">
+    <div class="card">
+      <div class="trophy">🏆</div>
+      <h1>All found!</h1>
+      <p class="time" id="win-time">0:00</p>
+      <p class="sub" id="win-extra"></p>
+      <button id="again" class="primary">Play again</button>
+    </div>
+  </div>
+
+  <div id="error" class="overlay hidden">
+    <div class="card"><h1>Oops</h1><p class="sub" id="error-text"></p></div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
