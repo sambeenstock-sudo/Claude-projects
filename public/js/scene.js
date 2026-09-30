@@ -151,6 +151,7 @@ export async function createScene(canvas) {
       body,
       halo,
       layout: LAYOUT[index % LAYOUT.length],
+      home: new THREE.Vector3(),
       baseScale: 1,
       phase: Math.random() * Math.PI * 2,
       spin: (0.15 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1),
@@ -160,7 +161,7 @@ export async function createScene(canvas) {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.0, 0.4, 0.5);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.1, 0.1, 0.5);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -174,7 +175,8 @@ export async function createScene(canvas) {
     const scale = THREE.MathUtils.clamp(Math.min(halfW * 0.42, halfH * 0.28), 0.55, 1.5);
     for (const o of objects) {
       const [x, y, z] = o.layout;
-      o.root.position.set(x * halfW * 0.72, y * halfH * 0.7, z);
+      o.home.set(x * halfW * 0.72, y * halfH * 0.7, z);
+      o.root.position.copy(o.home);
       o.baseScale = scale;
     }
   }
@@ -205,9 +207,9 @@ export async function createScene(canvas) {
   function update(dt, t) {
     for (const o of objects) {
       // Idle float.
-      const bob = Math.sin(t * 0.9 + o.phase) * 0.12;
-      o.root.position.y += (bob - (o.root.userData.bob || 0));
-      o.root.userData.bob = bob;
+      o.root.position.copy(o.home);
+      o.root.position.y += Math.sin(t * 0.9 + o.phase) * 0.12;
+      o.root.position.x += Math.sin(t * 0.6 + o.phase * 2) * 0.05;
       o.body.rotation.y += o.spin * dt;
       o.body.rotation.x = Math.sin(t * 0.5 + o.phase) * 0.25;
 
@@ -220,13 +222,54 @@ export async function createScene(canvas) {
       o.body.scale.set(s * (1 + 0.18 * wobble), s * (1 - 0.28 * wobble), s * (1 + 0.18 * wobble));
 
       o.body.traverse((child) => {
-        if (child.isMesh) child.material.emissiveIntensity = child.material.userData.restEmissive + 2.2 * k;
+        if (child.isMesh) child.material.emissiveIntensity = child.material.userData.restEmissive + 1.2 * k;
       });
-      o.halo.material.opacity = 0.2 + 0.5 * k;
-      const hs = o.baseScale * (2.3 + 1.4 * k);
+      o.halo.material.opacity = 0.2 + 0.35 * k;
+      const hs = o.baseScale * (2.3 + 0.8 * k);
       o.halo.scale.set(hs, hs, 1);
     }
     stars.rotation.y += dt * 0.01;
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const tmp = new THREE.Vector3();
+  const bodies = objects.map((o) => o.body);
+
+  function toNdc(clientX, clientY) {
+    ndc.set((clientX / viewport.width) * 2 - 1, -(clientY / viewport.height) * 2 + 1);
+    return ndc;
+  }
+
+  /**
+   * Find the object under a screen point. Exact raycast first, then a
+   * forgiving screen-space radius so small fingers still hit small shapes.
+   */
+  function pick(clientX, clientY) {
+    raycaster.setFromCamera(toNdc(clientX, clientY), camera);
+    const hit = raycaster.intersectObjects(bodies, true)[0];
+    if (hit) return objects[hit.object.userData.objectIndex];
+
+    let best = null;
+    let bestDist = Infinity;
+    const pxPerUnit = viewport.height / (2 * viewport.halfH);
+    for (const o of objects) {
+      o.root.getWorldPosition(tmp).project(camera);
+      const sx = (tmp.x + 1) / 2 * viewport.width;
+      const sy = (1 - tmp.y) / 2 * viewport.height;
+      const d = Math.hypot(sx - clientX, sy - clientY);
+      const radius = Math.max(o.baseScale * pxPerUnit * 0.6, 36);
+      if (d < radius && d < bestDist) { best = o; bestDist = d; }
+    }
+    return best;
+  }
+
+  /** World-space point under the finger on the plane z = `z` (camera faces -z). */
+  function screenToWorld(clientX, clientY, z, target = new THREE.Vector3()) {
+    raycaster.setFromCamera(toNdc(clientX, clientY), camera);
+    const { origin, direction } = raycaster.ray;
+    const d = (z - origin.z) / direction.z;
+    return target.copy(origin).addScaledVector(direction, d);
   }
 
   function render() {
@@ -246,6 +289,8 @@ export async function createScene(canvas) {
     resize,
     setPixelRatio,
     strike,
+    pick,
+    screenToWorld,
     update,
     render,
   };

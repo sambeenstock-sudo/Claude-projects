@@ -1,5 +1,7 @@
 import { createScene, MAX_PIXEL_RATIO } from './scene.js';
 import { createAudio } from './audio.js';
+import { createEffects } from './effects.js';
+import { createInput, createTilt, requestTiltPermission } from './input.js';
 
 const THEME_COLORS = { marimba: '#ffc36b', pad: '#b39bff', bells: '#a0edff' };
 
@@ -20,6 +22,10 @@ try {
 startBtn.disabled = false;
 startBtn.textContent = 'Start';
 
+const effects = createEffects(stage.scene);
+const tilt = createTilt(stage.world);
+createInput({ canvas, stage, audio, effects });
+
 window.addEventListener('resize', stage.resize);
 window.addEventListener('orientationchange', () => setTimeout(stage.resize, 200));
 
@@ -35,14 +41,19 @@ function showTheme(theme) {
 /** A little rising arpeggio so a theme change (or start) is audible. */
 function flourish(indices = [0, 2, 4, 6]) {
   indices.forEach((i, n) => setTimeout(() => {
+    const o = stage.objects[i];
     audio.playNote(i, 0.6);
-    stage.strike(stage.objects[i]);
+    stage.strike(o);
+    effects.burst(o.root.getWorldPosition(o.root.position.clone()), o.color, 18);
   }, n * 110));
 }
 
 startBtn.addEventListener('click', async () => {
   startBtn.disabled = true;
+  // Ask for motion access first, while we are still inside the tap (iOS).
+  const tiltAllowed = requestTiltPermission();
   await audio.start();
+  if (await tiltAllowed) tilt.enable();
   intro.classList.add('hidden');
   themeBtn.hidden = false;
   showTheme(audio.theme);
@@ -79,7 +90,9 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const t = now / 1000;
+  tilt.update(dt, t);
   stage.update(dt, t);
+  effects.update(dt, t);
   stage.render();
   adaptResolution(dt);
   requestAnimationFrame(frame);
@@ -87,4 +100,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.glowtones = { stage, audio };
+window.glowtones = { stage, audio, effects };
