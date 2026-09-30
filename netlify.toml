@@ -1,0 +1,14 @@
+# No build step: Netlify serves the static files in /public as-is.
+[build]
+  publish = "public"
+  command = ""
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
