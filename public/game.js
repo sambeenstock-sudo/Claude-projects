@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { setupHunt } from './hunt.js';
 
 const DRACO_PATH = './vendor/draco/';
 
@@ -352,11 +353,8 @@ async function boot() {
     play.disabled = false;
     play.textContent = 'Start';
     $('loader').classList.add('hidden');
-    play.addEventListener('click', () => {
-      $('start').classList.add('hidden');
-      $('hud').classList.remove('hidden');
-      input.enabled = true;
-    });
+    const hunt = setupHunt({ scene, camera, canvas, world, input, hooks, resetPlayer });
+    play.addEventListener('click', () => hunt.start());
   } catch (err) {
     console.error(err);
     $('error-text').textContent = `Couldn't load the room: ${err.message}`;
