@@ -136,7 +136,8 @@ def build_orb(mat):
 
 def build_torus(mat):
     bpy.ops.mesh.primitive_torus_add(major_segments=40, minor_segments=14,
-                                     major_radius=0.36, minor_radius=0.15)
+                                     major_radius=0.36, minor_radius=0.15,
+                                     rotation=(math.radians(80), 0, 0))  # face the camera
     return finish(bpy.context.active_object, mat)
 
 
@@ -193,6 +194,7 @@ def build_star(mat):
     obj = bpy.data.objects.new("star", mesh)
     bpy.context.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
+    obj.rotation_euler = (math.radians(90), 0, 0)  # stand it up, facing the camera
     return finish(obj, mat, bevel=0.07, subdiv=1)
 
 
