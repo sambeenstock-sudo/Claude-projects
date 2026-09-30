@@ -79,9 +79,18 @@
   const SUSPECT_ROLES = ['the night watchman', 'the business partner', 'the ex-con upstairs', 'the victim’s cousin', 'the delivery driver', 'the landlord', 'the rival chemist', 'the harbor pilot'];
   const CLUE_LABELS = ['Pull the security tapes', 'Cast the footprints', 'Check the torn glove', 'Examine the window', 'Ask about the dog', 'Test the ash in the tray', 'Read the victim’s diary', 'Trace the phone call'];
   const HERRINGS = ['The window was open, but the dust on the sill is undisturbed. Nobody came in that way.', 'The dog didn’t bark. Every suspect knew the dog.', 'A cigarette butt. Everyone in the building smokes.', 'The diary is mostly about the weather.'];
-  function cluesSpec(run, rng) {
+  // The people in your life, for a mystery that's personal.
+  function castPool(run) {
+    const out = [];
+    for (const r of run.rels) if (r.status === 'ok') out.push({ name: r.alias ? r.alias + ' (' + r.name + ')' : r.name, role: 'your ' + (r.kin || { sidekick: 'student', ally: 'ally', contact: 'contact' }[r.role] || r.role) });
+    if (run.team && run.team.active) for (const m of run.team.members) if (m.status === 'ok') out.push({ name: m.alias, role: 'your teammate' });
+    for (const l of run.locals || []) if (!l.fate) out.push({ name: l.name, role: { bodega: 'from the bodega', cabbie: 'the cab driver', kid: 'the kid from your block' }[l.id] || 'a neighbor' });
+    return out;
+  }
+  function cluesSpec(run, rng, choice) {
+    const cast = choice && choice.castSuspects ? rng.shuffle(castPool(run)) : [];
     const roles = rng.shuffle(SUSPECT_ROLES).slice(0, 3);
-    const suspects = roles.map((r) => ({ name: HC.names.person(rng), role: r }));
+    const suspects = roles.map((r, i) => cast[i] || { name: HC.names.person(rng), role: r });
     const culprit = rng.int(0, 2);
     const innocents = [0, 1, 2].filter((i) => i !== culprit);
     const labels = rng.shuffle(CLUE_LABELS).slice(0, 5);
@@ -135,10 +144,10 @@
     if (tags.includes('mystery') && choice.check.stat === 'wits' && choice.check.diff !== 'rival') return 'clues';
     return null;
   }
-  function build(kind, run, rng, ev, ctx) {
+  function build(kind, run, rng, ev, ctx, choice) {
     if (kind === 'fight') return fightSpec(run, rng, ctx);
     if (kind === 'triage') return triageSpec(run, rng, ev);
-    if (kind === 'clues') return cluesSpec(run, rng);
+    if (kind === 'clues') return cluesSpec(run, rng, choice);
     if (kind === 'chase') return chaseSpec(run, rng);
     return null;
   }

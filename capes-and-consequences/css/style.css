@@ -580,3 +580,9 @@ body[data-genre="whatif"] .scene { outline: 4px dashed var(--villain); outline-o
 body[data-genre="whatif"] .narration { background: #efe6fb; }
 body[data-genre="silent"] .scene .caption, body[data-genre="silent"] .scene .balloon { display: none; }
 .silent-dots { text-align: center; font-size: 32px; letter-spacing: .3em; font-weight: 800; }
+
+/* ---- saga cliffhangers and rumors ---- */
+.teaser { margin-top: 8px; padding: 6px 10px; background: var(--ink); color: var(--yellow); font-family: var(--display); font-size: 18px; letter-spacing: .03em; line-height: 1.15; transform: rotate(-0.5deg); }
+.teaser b { color: var(--white); font-weight: 400; }
+.rumor { margin-top: 8px; padding: 6px 10px; border: 2px dashed var(--villain); background: #f1e9fb; font-style: italic; font-size: 14px; }
+.rumor b { font-style: normal; font-family: var(--data); font-weight: 800; color: var(--villain); letter-spacing: .08em; }

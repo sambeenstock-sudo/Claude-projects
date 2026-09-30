@@ -325,7 +325,7 @@
       caption: 'Tonight. And forty years from now.',
       text: 'A scarred, gray-haired stranger crashes through your skylight. They know your real name, and they know how you die. “In three days Senator Hale is assassinated. The Sentinel Act passes. In twenty years, everyone with powers is in a camp.”',
       choices: [
-        { label: 'Believe them', fx: next('sg_ashes_2', { flag: 'ashes_believe', trait: { honesty: 4 } }), text: 'They have your mother’s ring. The same scratch. You believe them.' },
+        { label: 'Believe them', fx: next('sg_ashes_2', { flag: 'ashes_believe', trait: { honesty: 4 } }), text: 'They’re wearing your ring. The one on your hand right now, with the same scratch. You believe them.' },
         { label: 'Test them with something only you know', check: { stat: 'wits', diff: 50 }, fx: next('sg_ashes_2', { wits: 1, flag: 'ashes_believe' }), text: 'They know the name of the dog you had when you were six. They start crying when they say it.', fail: { fx: next('sg_ashes_2', { burnout: 4 }), text: 'They get it wrong. Or you do. You’re not sure anymore.' } },
         { label: 'Lock them up and check their story', fx: next('sg_ashes_2', { gov: 3, burnout: 4 }), text: 'They don’t fight it. “You did this last time too.”' },
       ],
@@ -408,7 +408,7 @@
 
     // ---------------------------------------------------------------- YEAR ONE (after Batman: Year One)
     beat(S.year, 1, {
-      id: 'sg_year_1', w: 0.5, when: (run) => run.issue <= 8, title: 'Year One', scene: 'night', art: 'city', sfx: 'SKREEE', cover: 'YEAR ONE',
+      id: 'sg_year_1', w: 0.12, when: (run) => run.issue <= 8, title: 'Year One', scene: 'night', art: 'city', sfx: 'SKREEE', cover: 'YEAR ONE',
       caption: '{city}, {year}. The first year.',
       text: '{city}’s police are for sale, and the commissioner most of all. One lieutenant, Ada Reyes, won’t take the money. They were just transferred to the worst precinct in the city as punishment.',
       choices: [
@@ -564,7 +564,7 @@
     beat(S.cold, 1, {
       id: 'sg_cold_1', minIssue: 8, title: 'The Cold Soldier', scene: 'night', art: 'city', sfx: 'KRAK', tags: ['fight'], cover: 'THE GHOST!', noAssist: true,
       caption: 'A highway overpass. 2 a.m.',
-      text: 'An assassin nobody has ever photographed has killed four people this year. Tonight they came for you, and they fought exactly like {civ}, your best friend, who died the night you got your powers.',
+      text: 'An assassin nobody has ever photographed has killed four people this year. Tonight they came for you, and they fought exactly like {civ}, your best friend, who died years ago, the night everything changed for you.',
       choices: [
         { label: 'Chase them', check: { stat: 'power', diff: 58 }, fx: next('sg_cold_2', { win: 1, flag: 'cold_seen' }), text: 'You catch them on the overpass and tear the mask off.', fail: { fx: next('sg_cold_2', { injury: 'minor' }), text: 'They’re gone. But they dropped something: your old friendship bracelet.' } },
         { label: 'Say their name', fx: next('sg_cold_2', { flag: 'cold_named' }), text: '“{civ}?” They freeze, just for a moment, and then they run.' },

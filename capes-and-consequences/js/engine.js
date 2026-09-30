@@ -28,7 +28,7 @@
     'training', 'proposal', 'baby', 'partner_ultimatum', 'rival_kidnap', 'kidnap_rescue', 'sponsor_renewal',
     'sponsor_appearance', 'sponsor_scandal', 'sponsor_logo', 'debt', 'loan_shark', 'nightmares', 'reporter',
     'rival_showdown', 'rival_parley', 'mentor_legacy', 'statue', 'rival_returns', 'fallen_villain', 'jail_visit', 'grief_villain',
-    'chase_rooftops', 'chase_getaway', 'chase_rival', 'gear_workshop',
+    'chase_rooftops', 'chase_getaway', 'chase_rival', 'gear_workshop', 'crossroads',
   ];
   const SUBSET_KEEP = 0.55;
   // Sagas: 2-5 issues in a row with no time passing between them.
@@ -106,6 +106,20 @@
     };
   }
 
+  // The hidden secret has to fit the origin: an orphaned heir has no frail
+  // parent, and a baby from a dying world has no twin who grew up down the hall.
+  function secretFor(setup, originId) {
+    const ok = HC.world.SECRETS.filter((x) => !(x.not || []).includes(originId));
+    if (ok.some((x) => x.id === setup.secret)) return setup.secret;
+    return ok[HC.hashString(setup.seed + ':' + originId) % ok.length].id;
+  }
+  const FAMILY_BY_ORIGIN = {
+    rich: ['grandparent', 'guardian', 'older sibling'],
+    alien: ['adoptive parent', 'adoptive parent', 'foster sibling'],
+    time: ['guardian'],
+    reformed: ['older sibling', 'younger sibling', 'grandparent'],
+  };
+
   function createRun(setup, pick, world) {
     world = world || {};
     const d = HC.data;
@@ -131,7 +145,7 @@
       },
       cityName: world.cityName || setup.cityName,
       cityType: world.cityType || setup.cityType,
-      secret: setup.secret,
+      secret: secretFor(setup, origin.id),
       job: { id: pick.jobId || 'none', level: 0, status: 'ok' },
       mods,
       eraLock: mods.includes('grim') ? 'grim' : null,
@@ -170,8 +184,11 @@
     run.nextSaga = rng.int(SAGA_FIRST[0], SAGA_FIRST[1]);
     run.ambition = pick.ambitionId || null;
     setupWorld(run, rng);
+    // How long this career wants to last, in years. Hidden, and bent by what happens.
+    run.lifespan = rng.int(19, 50);
+    run.motives = HC.lives ? HC.lives.motivesFor(run) : null;
     // Everyone starts with somebody at home.
-    const famRole = rng.pick(['parent', 'grandparent', 'older sibling', 'younger sibling', 'guardian']);
+    const famRole = rng.pick(FAMILY_BY_ORIGIN[origin.id] || ['parent', 'grandparent', 'older sibling', 'younger sibling', 'guardian']);
     addRel(run, rng, 'family', { name: rng.pick(HC.data.FIRST) + ' ' + run.hero.name.split(' ').slice(-1)[0], kin: famRole });
     if (run.secret === 'gambling') run.flags.gambling = true;
     // Challenge modes.
@@ -199,7 +216,7 @@
   }
 
   function isGeneral(ev) {
-    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.saga || ev.cast || ev.ending || ev.trait || ev.custom || ev.genre || ev.local);
+    return !(ev.forced || ev.chain || ev.origin || ev.power || ev.city || ev.secret || ev.job || ev.seed || ev.crossover || ev.saga || ev.cast || ev.ending || ev.trait || ev.custom || ev.genre || ev.local || ev.motive);
   }
   // Districts, townspeople, gear and the schedule for challenges and genre issues.
   const STARTER_GEAR = { rich: 'drone', military: 'rebreather', lab: 'scanner', legacy: 'cape', time: 'tracker' };
@@ -225,6 +242,7 @@
   // Saves from before sagas and the cast systems existed.
   function upgrade(run) {
     if (!run.districts) setupWorld(run, HC.makeRng(run));
+    if (run.lifespan == null) run.lifespan = Math.max(18, 62 - run.startAge);
     if (run.nextSaga == null) run.nextSaga = run.issue + 3;
     if (run.nemesis === undefined) run.nemesis = null;
     if (run.team === undefined) run.team = null;
@@ -344,7 +362,7 @@
     const taken = run.rivals.map((r) => r.name);
     return {
       id: 'v' + rng.int(10000, 99999),
-      name: opts.name || HC.names.villainName(rng, taken),
+      name: opts.name || HC.names.villainName(rng, taken, style.id),
       realName: opts.realName || HC.names.person(rng),
       style: style.id,
       gimmick: opts.gimmick || rng.pick(HC.data.GIMMICKS[style.id]),
@@ -434,8 +452,18 @@
       team: teamOn(run),
       mates: mates(run).length,
       bond: (role) => { const r = relOf(run, role); return r ? r.bond : 0; },
+      years: careerYears(run),
+      spanLeft: careerSpan(run) - careerYears(run),
     };
   }
+  // ---------- the length of a career ----------
+  const careerYears = (run) => Math.floor(run.turn / 4);
+  function careerSpan(run) {
+    return run.lifespan - chronicCount(run) * 2 - run.counters.nearDeaths * 2 - (run.flags.illness ? 3 : 0) +
+      (hasPerk(run, 'ageless') ? 6 : 0) + (run.hq ? run.hq.med * 2 : 0);
+  }
+  // Long careers move faster through the years; short ones linger.
+  const jumpScale = (run) => clamp((run.lifespan || 35) / 34, 0.7, 1.35);
   function apprAvg(run) {
     return Math.round((run.appr.city + run.appr.media + run.appr.gov) / 3);
   }
@@ -877,6 +905,32 @@
     return null;
   }
 
+  // ---------- saga selection ----------
+  function sagaOptions(run, q) {
+    const done = run.flags.sagasDone || [];
+    return HC.events.deck.filter((e) => e.saga && e.beat === 1 && !done.includes(e.saga) && (!e.minAge || run.age >= e.minAge) && (!e.maxAge || run.age <= e.maxAge) &&
+      (!e.minIssue || run.issue >= e.minIssue) && (!e.eras || e.eras.includes(q.era)) && (!e.originSaga || e.originSaga === run.hero.origin) &&
+      (!e.when || e.when(run, q)) && needsOk(run, e));
+  }
+  // Your own origin's saga comes first; the newer, more personal sagas are favored.
+  function sagaWeight(run, q, e) {
+    let w = typeof e.w === 'function' ? e.w(run, q) : e.w || 1;
+    if (e.originSaga) w *= 1000;
+    else if (e.omen) w *= 2.2;
+    if (e.needs && e.needs.includes('nemesis')) w *= 1.6;
+    return w;
+  }
+  // One issue before a saga starts, pick it and whisper about it.
+  function sagaOmen(run, rng, res) {
+    if (run.sagaNext || run.issue !== run.nextSaga - 1) return;
+    const q = helpers(run);
+    const opts = sagaOptions(run, q);
+    if (!opts.length) return;
+    const ev = rng.weighted(opts, (e) => sagaWeight(run, q, e));
+    run.sagaNext = ev.id;
+    if (ev.omen) res.omen = fill(run, ev.omen, { place: rng.pick(HC.data.PLACES), district: rng.int(0, 5) });
+  }
+
   // ---------- two alarms at once ----------
   const CRISIS = ['fight', 'fire', 'rescue', 'disaster', 'crowd'];
   const firstSentence = (t) => (t.match(/^.*?[.!?](\s|$)/) || [t])[0].trim();
@@ -945,7 +999,7 @@
         if (ctx) return { ev, ctx };
       }
     }
-    for (const id of ['breakdown', 'unmasked', 'body_quits', 'last_call']) {
+    for (const id of ['breakdown', 'unmasked', 'body_quits', 'last_call', 'final_bell']) {
       const ev = HC.events.byId[id];
       if (ev && ev.when(run, q)) {
         const ctx = bindNeeds(run, rng, ev, null);
@@ -988,10 +1042,11 @@
     // A saga: several issues back to back.
     if (run.issue >= run.nextSaga) {
       const done = run.flags.sagasDone || [];
-      const opts = HC.events.deck.filter((e) => e.saga && e.beat === 1 && !done.includes(e.saga) && (!e.minAge || run.age >= e.minAge) && (!e.maxAge || run.age <= e.maxAge) &&
-        (!e.minIssue || run.issue >= e.minIssue) && (!e.eras || e.eras.includes(q.era)) && (!e.when || e.when(run, q)) && needsOk(run, e));
+      const opts = sagaOptions(run, q);
+      const pre = run.sagaNext && opts.find((e) => e.id === run.sagaNext);
+      run.sagaNext = null;
       if (opts.length) {
-        const ev = rng.weighted(opts, (e) => (typeof e.w === 'function' ? e.w(run, q) : e.w || 1) * (e.needs && e.needs.includes('nemesis') ? 1.6 : 1));
+        const ev = pre || rng.weighted(opts, (e) => sagaWeight(run, q, e));
         const ctx = bindNeeds(run, rng, ev, null);
         if (ctx) {
           run.flags.sagasDone = done.concat(ev.saga);
@@ -1042,6 +1097,7 @@
       if (ev.secret && ev.secret !== run.secret) return false;
       if (ev.job && (run.job.status !== 'ok' || run.job.id === 'none' || (ev.job !== '*' && ev.job !== run.job.id))) return false;
       if (ev.once && run.seen[ev.id]) return false;
+      if (ev.motive && !run.flags['motive_' + ev.motive]) return false;
       if ((run.cooldowns[ev.id] || 0) > run.issue) return false;
       if (ev.eras && !ev.eras.includes(era)) return false;
       if (ev.minAge && run.age < ev.minAge) return false;
@@ -1064,6 +1120,7 @@
         else if (e.city || e.secret || e.job || e.trait) w *= 1.6;
         else if (e.cast) w *= 4;
         else if (e.local) w *= 4;
+        else if (e.motive) w *= 2.5;
         if (chaos) w *= 0.3 + ((HC.hashString(e.id + run.issue) % 100) / 100) * 2.4;
         return w / (1 + (run.seen[e.id] || 0) * 0.9);
       });
@@ -1109,6 +1166,16 @@
       extra[102] = gear;
       base.push({ c: gear, i: 102 });
     }
+    // Inside a saga or crossover, the extra options carry the story forward too.
+    if (ev.saga || ev.crossover) {
+      const cont = ev.choices.map((c) => c.fx && c.fx.queue).find(Boolean);
+      if (cont) {
+        for (const k of Object.keys(extra)) {
+          const x = extra[k];
+          extra[k] = Object.assign({}, x, { fx: Object.assign({}, x.fx, { queue: cont, noTime: true }), fail: x.fail ? Object.assign({}, x.fail, { fx: Object.assign({}, x.fail.fx, { queue: cont, noTime: true }) }) : x.fail });
+        }
+      }
+    }
     const rival = rivalFor(run, ctx);
     // Burnout: one option gets shaky hands.
     const shakyIdx = run.burnout >= 70 && base.length > 1 ? rng.pick(base).i : -1;
@@ -1131,7 +1198,7 @@
       const forced = cands.find((c) => src(c).game);
       if (cands.length && (forced || rng.chance(0.8))) {
         const c = forced || cands[0];
-        c.game = HC.games.build(HC.games.kindFor(run, ev, src(c), ctx), run, rng, ev, ctx);
+        c.game = HC.games.build(HC.games.kindFor(run, ev, src(c), ctx), run, rng, ev, ctx, src(c));
         if (c.game) c.tags = [{ text: 'PLAY IT', good: true, play: true }].concat(c.tags.filter((t) => !t.risk || t.text === 'SHAKY')).slice(0, 4);
       }
     }
@@ -1276,11 +1343,14 @@
       // Chained follow-ups happen right away; otherwise skip ahead.
       let jump;
       if (run.queue.length) jump = run.queue[0].noTime ? 0 : 1;
-      else jump = run.mods.includes('chaos') ? rng.int(2, 12) : rng.pick(JUMPS);
+      else jump = run.mods.includes('chaos') ? rng.int(2, 12) : Math.max(3, Math.round(rng.pick(JUMPS) * jumpScale(run)));
       for (let i = 0; i < jump && !run.over; i++) endSeason(run, rng, res);
       run.lastJump = jump;
       run.issue++;
       checkContract(run, rng, res);
+      if (!run.queue.length) sagaOmen(run, rng, res);
+      const nx = run.queue[0] && run.queue[0].noTime ? evById(run, run.queue[0].id) : null;
+      if (nx && nx.teaser) res.teaser = fill(run, nx.teaser, run.queue[0].ctx || ctx);
       const due = PERK_ISSUES.find((n) => run.issue >= n && !run.perkDone.includes(n));
       if (!run.over && due != null && !run.queue.length) {
         run.perkDone.push(due);
@@ -2206,6 +2276,7 @@
     ERAS, eraOf, eraFor, SEASONS, JUMPS, HQ, SPECIES, TRAITS, PERK_ISSUES, FATES, rollSetup, createRun, startTurn, choose, next,
     retire, endRun, canRetcon, retcon, scoreRun, retconsEarned, maxBody, chronicCount, apprAvg, activeRivals,
     relOf, relLabel, fill, makeVillain, addRel, helpers, logIt, markIssue, rollCostume, pickPerk, buyHq, perkDef,
+    careerYears, careerSpan, secretFor,
     traitLabels, wildcardDue, addWildcard, wearOf, rivalFull, evById, isGeneral, nemesisOf, mates, teamOn, makeTeam, upgrade,
     assistCandidates, gearDef, hasGear, addGear, armoryStock, buyGear, repairGear, districtWord, ambitionOf, contractLabel, localOf,
     _applyFx: applyFx,

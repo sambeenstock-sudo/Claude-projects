@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'sagas', 'cast', 'city', 'genres', 'games', 'press', 'obituary', 'meta']) {
+for (const f of ['rng', 'names', 'world', 'engine', 'events', 'powers', 'origins', 'stories', 'worldevents', 'sagas', 'sagas2', 'cast', 'city', 'genres', 'lives', 'games', 'press', 'obituary', 'meta']) {
   require(path.join(__dirname, '..', 'js', f + '.js'));
 }
 const HC = globalThis.HC;
@@ -35,7 +35,7 @@ function playCareer(seed, policy, opts) {
     const pick = policy(run, cur);
     const chosen = cur.choices.find((c) => c.i === pick);
     const res = opts.play && chosen && chosen.game ? HC.engine.choose(run, pick, randomMoves(chosen.game, moveRng)) : HC.engine.choose(run, pick);
-    texts.push(res.text, ...res.notes, res.echo || '', res.headline ? res.headline.text + ' ' + res.headline.sub : '');
+    texts.push(res.text, ...res.notes, res.echo || '', res.omen || '', res.teaser || '', res.headline ? res.headline.text + ' ' + res.headline.sub : '');
     if (chosen && chosen.game) texts.push(...JSON.stringify(chosen.game).match(/"(text|tell|label)":"[^"]*"/g) || []);
     if (run.pendingPress) {
       const qs = HC.press.generate(run, run.pendingPress.topic);
@@ -213,7 +213,7 @@ test('sagas are wired together and play back to back', () => {
     }
   }
   const sagas = new Set(deck.filter((e) => e.saga).map((e) => e.saga));
-  assert.ok(sagas.size >= 20, 'only ' + sagas.size + ' sagas');
+  assert.ok(sagas.size >= 38, 'only ' + sagas.size + ' sagas');
   for (const s of sagas) assert.ok(deck.some((e) => e.saga === s && e.beat === 1 && !e.chain), 'saga ' + s + ' has no opening');
   // In play, later saga parts never skip time, and careers see several sagas.
   let seen = 0;
@@ -369,4 +369,74 @@ test('gear can be bought, broken and repaired', () => {
   assert.ok(!HC.engine.hasGear(run, run.gear[0].id));
   assert.ok(HC.engine.repairGear(run, run.gear[0].id));
   assert.ok(HC.engine.hasGear(run, run.gear[0].id));
+});
+
+test('origins stay consistent: secrets and family fit the origin', () => {
+  for (let i = 0; i < 200; i++) {
+    const setup = HC.engine.rollSetup('ORI' + i, ALL_UNLOCKS);
+    for (const o of setup.origins) {
+      const run = HC.engine.createRun(setup, { originId: o.id, powerId: setup.powers[0].id }, {});
+      const sec = HC.world.SECRETS.find((x) => x.id === run.secret);
+      assert.ok(!(sec.not || []).includes(o.id), o.id + ' got incompatible secret ' + sec.id);
+      const fam = run.rels.find((r) => r.role === 'family');
+      if (o.id === 'rich') assert.notStrictEqual(fam.kin, 'parent', 'grieving heir with a living parent');
+      if (o.id === 'alien') assert.ok(/adoptive|foster/.test(fam.kin), 'alien with a birth family: ' + fam.kin);
+    }
+  }
+});
+
+test('careers last anywhere from about 20 to 50 years', () => {
+  const years = [];
+  for (let i = 0; i < 80; i++) years.push(Math.floor(playCareer('SPAN' + i, careful).run.turn / 4));
+  years.sort((a, b) => a - b);
+  const p = (q) => years[Math.floor(q * (years.length - 1))];
+  console.log('career years (careful play): min', years[0], 'p10', p(0.1), 'median', p(0.5), 'p90', p(0.9), 'max', years[years.length - 1]);
+  assert.ok(p(0.1) <= 28 && p(0.9) >= 38, 'career lengths are not varied enough');
+  assert.ok(years[years.length - 1] <= 56, 'careers run too long');
+});
+
+test('twelve motives with payoffs, and plenty of day jobs with their own stories', () => {
+  assert.strictEqual(HC.lives.MOTIVES.length, 12);
+  for (const m of HC.lives.MOTIVES) assert.ok(HC.events.byId['motive_' + m.id], 'motive ' + m.id + ' has no payoff');
+  for (let i = 0; i < 40; i++) {
+    const setup = HC.engine.rollSetup('MOT' + i, ALL_UNLOCKS);
+    const run = HC.engine.createRun(setup, { originId: setup.origins[i % 3].id, powerId: setup.powers[0].id }, {});
+    const cur = HC.engine.startTurn(run);
+    assert.strictEqual(cur.id, 'origin');
+    assert.strictEqual(cur.choices.length, 4, 'first issue should offer four reasons');
+  }
+  const jobs = HC.world.JOBS.filter((j) => j.id !== 'none');
+  assert.ok(jobs.length >= 12, 'only ' + jobs.length + ' jobs');
+  for (const j of jobs) assert.ok(HC.events.deck.filter((e) => e.job === j.id).length >= 2, j.id + ' has too few events');
+});
+
+test('every villain type draws, and origin sagas cover every origin', () => {
+  for (const f of ['art', 'portraits']) require(path.join(__dirname, '..', 'js', f + '.js'));
+  assert.ok(HC.data.VILLAIN_STYLES.length >= 11);
+  for (const st of HC.data.VILLAIN_STYLES) {
+    for (let k = 0; k < 12; k++) {
+      const svg = HC.art.villain({ id: st.id + k, name: 'X', style: st.id, rank: k % 3, scars: k % 4 });
+      assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg), st.id);
+    }
+  }
+  for (const o of HC.data.ORIGINS) assert.ok(HC.events.deck.some((e) => e.originSaga === o.id && e.beat === 1), 'no saga for origin ' + o.id);
+  // Extra options (signature, team-up, gear) never cut a saga short.
+  let cut = 0;
+  for (let i = 0; i < 40; i++) {
+    const setup = HC.engine.rollSetup('CUT' + i, ALL_UNLOCKS);
+    const run = HC.engine.createRun(setup, { originId: setup.origins[0].id, powerId: setup.powers[0].id }, {});
+    let open = false;
+    for (let g = 0; g < 250 && !run.over; g++) {
+      const cur = HC.engine.startTurn(run);
+      const sg = cur.crossover && cur.crossover.saga;
+      if (open && !sg) cut++;
+      open = !!sg && cur.crossover.beat < cur.crossover.of;
+      const extra = cur.choices.find((c) => c.i >= 100);
+      HC.engine.choose(run, (extra || cur.choices[0]).i);
+      run.pendingPress = null;
+      if (run.pendingPerk) HC.engine.pickPerk(run, run.pendingPerk.options[0]);
+      HC.engine.next(run);
+    }
+  }
+  assert.strictEqual(cut, 0, cut + ' sagas were cut short');
 });

@@ -15,9 +15,9 @@
   const SECRETS = [
     { id: 'illness', label: 'A slow illness', blurb: 'A doctor found something in your bloodwork. It’s slow. It isn’t going away.' },
     { id: 'gambling', label: 'A gambling problem', blurb: 'Cards, horses, anything with odds. You win big on patrol, and you lose big everywhere else.' },
-    { id: 'child', label: 'A child you never met', blurb: 'Somewhere out there is a kid with your eyes. You were nineteen and scared, and you left.' },
-    { id: 'sibling', label: 'A sibling gone bad', blurb: 'Your twin took the same accident differently. They’re out there, and they’re not a hero.' },
-    { id: 'stolen', label: 'A stolen name', blurb: 'The name on your birth certificate belonged to a dead kid. Yours was worse.' },
+    { id: 'child', not: ['time'], label: 'A child you never met', blurb: 'Somewhere out there is a kid with your eyes. You were nineteen and scared, and you left.' },
+    { id: 'sibling', not: ['alien', 'rich', 'time'], label: 'A sibling gone bad', blurb: 'Your twin has powers too. They’re out there, and they’re not a hero.' },
+    { id: 'stolen', not: ['alien', 'rich', 'time', 'legacy'], label: 'A stolen name', blurb: 'The name on your birth certificate belonged to a dead kid. Yours was worse.' },
   ];
 
   const JOBS = [

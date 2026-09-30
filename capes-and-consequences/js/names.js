@@ -61,6 +61,12 @@
     { id: 'mystic', label: 'sorcerer', power: [55, 80], line: 'deals in curses and small print' },
     { id: 'mastermind', label: 'crime boss', power: [40, 65], line: 'owns half the council and all the docks' },
     { id: 'monster', label: 'monster', power: [65, 90], line: 'crawled out of the harbor and stayed' },
+    { id: 'trickster', label: 'trickster', power: [45, 70], line: 'thinks the whole city is a joke, and wants you to laugh' },
+    { id: 'elemental', label: 'living element', power: [60, 88], line: 'stopped being a person a long time ago' },
+    { id: 'beast', label: 'animal hybrid', power: [58, 82], line: 'is more animal every time you see them' },
+    { id: 'assassin', label: 'assassin', power: [55, 80], line: 'has never missed, and doesn’t intend to start' },
+    { id: 'android', label: 'rogue machine', power: [55, 85], line: 'calculated that the world runs better without you' },
+    { id: 'zealot', label: 'cult leader', power: [45, 72], line: 'has three thousand followers who would die for them' },
   ];
 
   // Per-style signatures, so two brutes don't fight the same way.
@@ -69,6 +75,12 @@
     tech: ['a swarm of drone wasps', 'a freeze ray built from a microwave', 'a mech suit with too many arms', 'hijacked traffic lights', 'a shrink cannon that mostly works'],
     mystic: ['cursed playing cards', 'shadows that bite', 'a book that reads you back', 'fog that whispers your secrets', 'puppets made of rope and bad luck'],
     mastermind: ['a city council on the payroll', 'a web of blackmail files', 'hired muscle in matching suits', 'a trick cane and a trick smile', 'an army of lawyers'],
+    trickster: ['joy buzzers that stop hearts', 'laughing gas in the ventilation', 'a deck of razor-edged playing cards', 'balloons full of something green', 'a trick flower that sprays acid'],
+    elemental: ['a body of living fire', 'skin of cracking ice', 'a storm inside their chest', 'sand that pours through any crack', 'a touch that turns things to glass'],
+    beast: ['claws that go through steel', 'a howl that summons the city’s strays', 'a bite with a venom nobody can cure', 'a nose that can track you across the state', 'wings, recently'],
+    assassin: ['a blade for every occasion', 'a sniper rifle and infinite patience', 'poisons nobody has catalogued', 'a list with your name at the top', 'the ability to stand perfectly still for days'],
+    android: ['a mind that runs a million simulations a second', 'a body they can rebuild overnight', 'control of every traffic light and elevator', 'a copy of your fighting style, improved', 'a face that can be anyone’s'],
+    zealot: ['followers in every police precinct', 'sermons broadcast on every channel', 'a relic that makes people believe', 'a prophecy with your name in it', 'a compound nobody who enters ever leaves'],
     monster: ['acid spit', 'tentacles from the storm drains', 'a hide that eats bullets', 'a hunger for copper wire', 'a scream only dogs can hear, and then everyone'],
   };
   const EPITHETS = ['the Undefeated', 'Prime', 'the Unbroken', 'Supreme', 'the Returned', 'Ascendant', 'the Hero-Breaker'];
@@ -99,8 +111,28 @@
     return rng.chance(0.3) ? rng.pick(TITLES) + ' ' + core : core;
   }
 
-  function villainName(rng, taken) {
+  // Names that fit each kind of villain; otherwise the general pool.
+  const STYLE_NAMES = {
+    brute: ['Bulldozer', 'Slab', 'Ironjaw', 'Rhinoceros', 'Juggernaut Jones', 'Mauler', 'Tonnage'],
+    tech: ['Doctor Voltage', 'Gearhead', 'The Tinkerer', 'Professor Null', 'Circuitbreaker', 'Mechanika'],
+    mystic: ['The Hexmonger', 'Baron Grimoire', 'Madame Vesper', 'The Hollow Saint', 'Mister Midnight', 'Crowley Crane'],
+    mastermind: ['The Chairman', 'Kingpin Kale', 'The Broker', 'Mister Sterling', 'The Accountant', 'Silk'],
+    monster: ['Leviathan', 'The Thing in the Harbor', 'Gorgorath', 'Mandible', 'Brackwater', 'The Swarm'],
+    trickster: ['The Harlequin', 'Mister Giggles', 'Punchline', 'Jackanapes', 'The Merry Widow', 'Whoopee'],
+    elemental: ['Pyre', 'Hoarfrost', 'Maelstrom', 'Sandstorm', 'Cinder', 'Glassblower'],
+    beast: ['The Jackal', 'Rat King', 'Komodo', 'Nighthawk', 'Wolfsbane', 'The Mongrel'],
+    assassin: ['Silhouette', 'Red Wraith', 'Deadline', 'Nine Lives', 'The Undertaker', 'Quietus'],
+    android: ['Unit Zero', 'MANTIS', 'Replicant', 'Omnitron', 'The Perfect Machine', 'Sentinel-7'],
+    zealot: ['The Shepherd', 'Father Ember', 'The Prophet', 'Mother Mercy', 'The Hierophant', 'Brother Ash'],
+  };
+  function villainName(rng, taken, style) {
+    const own = STYLE_NAMES[style];
     for (let i = 0; i < 20; i++) {
+      if (own && i < 10 && rng.chance(0.65)) {
+        const n = rng.pick(own);
+        if (!taken || !taken.includes(n)) return n;
+        continue;
+      }
       const core = rng.pick(VILLAIN_CORE);
       const name = rng.chance(0.45) ? rng.pick(VILLAIN_PREFIX) + ' ' + core : core;
       if (!taken || !taken.includes(name)) return name;

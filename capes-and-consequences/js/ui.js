@@ -84,7 +84,7 @@
     const era = E.eraFor(p.mods && p.mods.includes('grim') ? { eraLock: 'grim' } : null, year);
     const lg = world.legacy || {};
     const cityT = HC.world.CITY_TYPES.find((c) => c.id === (world.cityType || s.cityType));
-    const secret = HC.world.SECRETS.find((x) => x.id === s.secret);
+    const secret = HC.world.SECRETS.find((x) => x.id === E.secretFor(s, p.originId));
     const modes = HC.world.MODES.filter((m) => (ui.meta.unlocks.modes || []).includes(m.id));
     const legacyBits = [];
     if (lg.statue) legacyBits.push('A statue of <b>' + esc(lg.statue.heroName) + '</b> stands in Liberty Park.');
@@ -253,6 +253,8 @@
         (res.game ? '<div class="game-sum">' + esc(res.game.summary) + '</div>' : '') +
         '<p>' + esc(res.text) + '</p>' +
         (res.echo ? '<p class="echo">' + esc(res.echo) + '</p>' : '') +
+        (res.teaser ? '<div class="teaser"><b>NEXT ISSUE:</b> ' + esc(res.teaser) + '</div>' : '') +
+        (res.omen ? '<div class="rumor"><b>RUMOR:</b> ' + esc(res.omen) + '</div>' : '') +
         (res.notes.length ? '<div class="notes">' + res.notes.map((n) => '<span>' + esc(n) + '</span>').join('') + '</div>' : '') +
         '</div>' +
         '<div class="deltas">' + deltaChips(res.deltas) + (res.traits || []).map((t) => '<span class="tag sig">' + esc(t.toUpperCase()) + '</span>').join('') +

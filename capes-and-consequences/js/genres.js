@@ -104,7 +104,7 @@
     {
       id: 'g_whatif_never', genre: 'whatif', kindLabel: 'What If…?', title: 'What If {first} Never Got Their Powers?', scene: 'purple', art: 'home', sfx: 'WHAT IF…?', cover: 'WHAT IF…?',
       caption: 'A story that never happened.',
-      text: 'Imagine a world where the accident never happened. {first} is {age}, with a normal job, a normal apartment and a normal life. And in that world, the night of the first fire you ever put out, nobody came.',
+      text: 'Imagine a world where {first} never became {hero}. No powers, no mask. {first} is {age}, with a normal job, a normal apartment and a normal life. And in that world, the night of the first fire you ever put out, nobody came.',
       choices: [
         { label: 'Look at that life for a while', fx: { burnout: -12, bondAll: 5 }, text: 'Birthdays. Weekends. Sleep. You wake up with tears on your face, and you go to work anyway.' },
         { label: 'Look at the fire nobody put out', fx: { burnout: 6, city: 3, power: 2 }, text: 'You can’t look away from it. You wake up and put your costume on before you’ve even had coffee.' },

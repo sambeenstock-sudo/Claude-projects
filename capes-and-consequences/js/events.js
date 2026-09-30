@@ -729,11 +729,36 @@
       ],
     },
     {
-      id: 'last_call', forced: true, title: 'Last Call', scene: 'paper', art: 'home', sfx: '…', when: (run) => run.age >= 62 && !run.flags.lastCall,
-      text: 'You’re {age}. Your costume has been let out three times. The kids in capes call you "sir" now.',
+      id: 'last_call', forced: true, title: 'Last Call', scene: 'paper', art: 'home', sfx: '…',
+      when: (run, q) => !run.flags.lastCall && (q.years >= HC.engine.careerSpan(run) || run.age >= 74),
+      text: (run) => {
+        const y = HC.engine.careerYears(run);
+        if (run.age >= 55) return 'You’re {age}. Your costume has been let out three times. The kids in capes call you “sir” now. After ' + y + ' years, you can feel it: the end is close.';
+        if (HC.engine.chronicCount(run) >= 2) return 'You’re only {age}, but your body has kept score for ' + y + ' years. The people who love you watch you climb the stairs one step at a time, and nobody says anything.';
+        return y + ' years behind the mask. You’re {age}, and one morning you wake up and realize you don’t want to put it on today. Or tomorrow.';
+      },
       choices: [
-        { label: 'Retire with dignity', fx: { retire: 'retired at {age}' }, text: 'A long career. A good one.' },
-        { label: 'Die with your boots on', fx: { flag: 'lastCall', city: 3 }, text: 'You tighten the belt one more notch.' },
+        { label: 'Hang it up while you still can', fx: { retire: 'retired at {age} after {career} years' }, text: 'A good career. You got out on your own terms. Not everyone does.' },
+        { label: 'Not yet', fx: { flag: 'lastCall', city: 3, burnout: 6 }, text: 'You tighten the belt one more notch. Somewhere, a clock starts ticking.' },
+      ],
+    },
+    {
+      id: 'final_bell', forced: true, title: 'The Final Bell', scene: 'night', art: 'hospital', sfx: '…',
+      when: (run, q) => run.flags.lastCall && (q.years >= HC.engine.careerSpan(run) + 3 + (HC.hashString(run.seed) % 6) || run.age >= 78),
+      text: ['It happens on an ordinary night. A fall you’d have shrugged off twenty years ago, a long time getting up, and a paramedic who recognizes you.', 'Your heart stutters on a rooftop in the rain. It keeps going, but it’s made its point.', 'A kid half your age catches the same bank robber you were chasing, and helps you to your feet afterward. They’re very polite about it.'],
+      choices: [
+        { label: 'Finally, let it go', fx: { retire: 'retired at {age} after {career} years' }, text: 'You fold the costume one last time. It’s smaller than you remember.' },
+        { label: 'Disappear, so they remember you in your prime', fx: { end: { fate: 'vanished', cause: 'walked away after {career} years and was never seen in costume again' } }, text: 'No press conference. No goodbye. Just an empty rooftop, and a legend.' },
+        { label: 'One last patrol', fx: { die: 'died on one last patrol after {career} years' }, text: 'They find you at dawn on your favorite rooftop, facing the city.' },
+      ],
+    },
+    {
+      id: 'crossroads', title: 'Another Life', scene: 'yellow', art: 'home', sfx: '…', w: (run, q) => (q.years >= 10 ? 1.6 + Math.max(0, 6 - q.spanLeft) * 0.4 : 0), cd: 18,
+      text: ['Someone who loves you found you a job listing: normal hours, a pension, weekends off. It’s sitting on the kitchen table, circled in red.', 'A younger hero has been covering your nights while you healed, and the city barely noticed you were gone. You aren’t sure how that feels.', 'An old friend offers you a partnership in a hardware store upstate. “You could just stop, you know. People do.”', 'You fall asleep in the costume, in a chair, at 6 a.m. on a Tuesday, and wake up wondering how many more years you have in you.'],
+      choices: [
+        { label: 'Take the other life', fx: { retire: 'walked away at {age} for a quieter life' }, text: 'You don’t tell anyone for a week. Then you do, and the world keeps turning, and so do you.' },
+        { label: 'Not yet. The city still needs you.', fx: { burnout: 4, city: 2 }, text: 'You put the listing in a drawer. You don’t throw it away.' },
+        { label: 'Start training your replacement', when: (run, q) => q.has('sidekick') || q.has('ally'), fx: { bondAll: 6, burnout: -6, flag: 'heirReady' }, text: 'Someone will have to carry this. You might as well make sure they’re good at it.' },
       ],
     },
     {

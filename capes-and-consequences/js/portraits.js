@@ -556,8 +556,13 @@
       g += '<path ' + ink(shade(skin, -0.12), 2) + ' d="M66 86 Q100 74 134 86 L130 92 Q100 84 70 92Z"/>';
       g += eyes(accent, 'angry', false, rng.pick([0, 1])) + brows(LINE, 'angry') + nose(skin, rng.pick([0, 2])) + mouth(skin, 'sneer');
       g += '<path ' + line(2, shadow(skin)) + ' d="M118 104 L128 124"/><path ' + line(1.4, shadow(skin)) + ' d="M120 110 L126 108 M122 116 L128 114"/>';
-      if (rng.chance(0.5)) g += hair(3, hairC, f, false);
-      else g += '<path ' + line(1.4, shade(skin, -0.3)) + ' d="M80 56 L84 52 L88 56 L92 52 L96 56 L100 52"/>';
+      const top = rng.pick(['bald', 'scars', 'helmet', 'mohawk', 'hair']);
+      if (top === 'bald') g += hair(3, hairC, f, false);
+      else if (top === 'scars') g += '<path ' + line(1.4, shade(skin, -0.3)) + ' d="M80 56 L84 52 L88 56 L92 52 L96 56 L100 52"/>';
+      else if (top === 'helmet') g += '<path ' + ink('#6f7c8c') + ' d="M' + (100 - f.cw - 3) + ' 90 Q' + (100 - f.cw - 4) + ' 38 100 34 Q' + (100 + f.cw + 4) + ' 38 ' + (100 + f.cw + 3) + ' 90 L' + (100 + f.cw - 4) + ' 84 Q100 76 ' + (100 - f.cw + 4) + ' 84Z"/><path ' + ink('#e8e2d4', 1.8) + ' d="M' + (100 - f.cw + 2) + ' 52 Q' + (100 - f.cw - 14) + ' 30 ' + (100 - f.cw - 6) + ' 16 Q' + (100 - f.cw) + ' 34 ' + (100 - f.cw + 12) + ' 44Z"/><path ' + ink('#e8e2d4', 1.8) + ' d="M' + (100 + f.cw - 2) + ' 52 Q' + (100 + f.cw + 14) + ' 30 ' + (100 + f.cw + 6) + ' 16 Q' + (100 + f.cw) + ' 34 ' + (100 + f.cw - 12) + ' 44Z"/>';
+      else if (top === 'mohawk') g += '<path ' + ink(accent, 1.8) + ' d="M92 72 L90 40 L96 46 L98 30 L102 44 L106 32 L108 48 L112 42 L108 72Z"/>';
+      else g += hair(rng.pick([1, 4]), hairC, f, false);
+      if (rng.chance(0.3)) g += '<path ' + ink('#9aa7b8', 1.8) + ' d="M' + (100 - f.jw - 6) + ' 116 L' + (100 + f.jw + 6) + ' 116 L' + (100 + f.jw) + ' ' + (f.jy + 4) + ' Q100 ' + (f.chin + 4) + ' ' + (100 - f.jw) + ' ' + (f.jy + 4) + 'Z"/><path ' + line(1.2, '#5e6a78') + ' d="M88 122 L88 134 M96 122 L96 138 M104 122 L104 138 M112 122 L112 134"/>';
     } else if (style === 'tech') {
       const metal = rng.pick(['#9aa7b8', '#b08a3e', '#6f7c8c', '#c2c8cf']);
       g += torso(metal, suit, 0, false, false, 1);
@@ -566,15 +571,30 @@
       for (const [x, y] of [[40, 196], [160, 196], [58, 180], [142, 180], [72, 236], [128, 236]]) g += '<circle ' + ink(shade(metal, 0.3), 1) + ' cx="' + x + '" cy="' + y + '" r="2.4"/>';
       g += '<path ' + line(3, '#2a2a34') + ' d="M84 150 Q70 136 66 120 M116 150 Q130 136 134 120"/><path ' + line(1.2, accent) + ' d="M84 150 Q70 136 66 120"/>';
       g += neck(shade(metal, -0.2), true);
-      g += '<path ' + ink(metal) + ' d="M60 120 Q56 40 100 36 Q144 40 140 120 Q132 144 100 148 Q68 144 60 120Z"/>';
-      g += '<path ' + flat(shadow(metal)) + ' d="M124 44 Q142 60 140 120 Q132 144 104 148 Q128 118 124 44Z"/>';
-      g += '<path ' + line(2, shade(metal, 0.4)) + ' d="M70 60 Q78 46 94 42"/>';
-      g += '<path ' + ink(LINE, 2) + ' d="M66 86 Q100 78 134 86 L132 104 Q100 98 68 104Z"/>';
-      g += '<path ' + flat(accent) + ' d="M72 90 Q100 83 128 90 L127 98 Q100 93 73 98Z"/><path ' + line(2, shade(accent, 0.6)) + ' d="M78 90 L96 88"/>';
-      g += '<path ' + line(1.8) + ' d="M100 36 L100 78 M82 118 L118 118 M86 126 L114 126 M90 134 L110 134"/>';
-      for (const [x, y] of [[66, 70], [134, 70], [64, 112], [136, 112]]) g += '<circle ' + ink(shade(metal, 0.3), 1) + ' cx="' + x + '" cy="' + y + '" r="2.2"/>';
-      g += '<path ' + ink(accent, 2) + ' d="M100 36 L100 20"/><circle ' + ink(accent, 2) + ' cx="100" cy="18" r="4"/>';
-      if (nScars) g += '<path ' + line(1.6, LINE) + ' d="M112 50 L118 60 L114 66 L120 74"/>';
+      const helm = rng.pick(['visor', 'visor', 'fishbowl', 'skull']);
+      if (helm === 'fishbowl') {
+        const skin = rng.pick(HUMAN);
+        const f = FACES[rng.pick([0, 1, 4])];
+        g += '<path ' + ink(skin) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(skin)) + ' d="' + faceShadow(f) + '"/>' + faceDetail(f, skin, 55);
+        g += eyes('#3a2a1a', 'angry', false, 2) + brows('#e8e2d4', 'angry') + nose(skin, 2) + mouth(skin, 'grin') + hair(4, '#e8e2d4', f, false);
+        g += '<circle cx="100" cy="92" r="60" fill="#cfe6f5" opacity=".25" stroke="' + LINE + '" stroke-width="2.4"/><path ' + line(4, '#ffffff', 0.8) + ' d="M60 70 Q70 44 96 36"/><path ' + ink(metal, 2) + ' d="M50 140 Q100 160 150 140 L146 152 Q100 170 54 152Z"/>';
+      } else if (helm === 'skull') {
+        g += '<path ' + ink(metal) + ' d="M62 116 Q58 40 100 36 Q142 40 138 116 Q126 150 100 150 Q74 150 62 116Z"/><path ' + flat(shadow(metal)) + ' d="M124 44 Q142 60 138 116 Q126 150 104 150 Q128 116 124 44Z"/>';
+        g += '<path ' + flat(LINE) + ' d="M72 84 Q84 76 96 86 L92 100 Q80 104 72 96Z"/><path ' + flat(LINE) + ' d="M128 84 Q116 76 104 86 L108 100 Q120 104 128 96Z"/><circle cx="84" cy="90" r="3.4" fill="' + accent + '"/><circle cx="116" cy="90" r="3.4" fill="' + accent + '"/>';
+        g += '<path ' + flat(LINE) + ' d="M100 104 L94 116 L106 116Z"/><path ' + line(1.8) + ' d="M78 128 L122 128 M84 122 L84 136 M92 122 L92 138 M100 122 L100 138 M108 122 L108 138 M116 122 L116 136"/>';
+        g += '<path ' + ink(accent, 1.6) + ' d="M66 60 L50 30 L78 50Z"/><path ' + ink(accent, 1.6) + ' d="M134 60 L150 30 L122 50Z"/>';
+      }
+      if (helm === 'visor') g += '<path ' + ink(metal) + ' d="M60 120 Q56 40 100 36 Q144 40 140 120 Q132 144 100 148 Q68 144 60 120Z"/>';
+      if (helm === 'visor') {
+        g += '<path ' + flat(shadow(metal)) + ' d="M124 44 Q142 60 140 120 Q132 144 104 148 Q128 118 124 44Z"/>';
+        g += '<path ' + line(2, shade(metal, 0.4)) + ' d="M70 60 Q78 46 94 42"/>';
+        g += '<path ' + ink(LINE, 2) + ' d="M66 86 Q100 78 134 86 L132 104 Q100 98 68 104Z"/>';
+        g += '<path ' + flat(accent) + ' d="M72 90 Q100 83 128 90 L127 98 Q100 93 73 98Z"/><path ' + line(2, shade(accent, 0.6)) + ' d="M78 90 L96 88"/>';
+        g += '<path ' + line(1.8) + ' d="M100 36 L100 78 M82 118 L118 118 M86 126 L114 126 M90 134 L110 134"/>';
+        for (const [x, y] of [[66, 70], [134, 70], [64, 112], [136, 112]]) g += '<circle ' + ink(shade(metal, 0.3), 1) + ' cx="' + x + '" cy="' + y + '" r="2.2"/>';
+        g += '<path ' + ink(accent, 2) + ' d="M100 36 L100 20"/><circle ' + ink(accent, 2) + ' cx="100" cy="18" r="4"/>';
+        if (nScars) g += '<path ' + line(1.6, LINE) + ' d="M112 50 L118 60 L114 66 L120 74"/>';
+      }
     } else if (style === 'mystic') {
       const skin = rng.pick(['#d9d3c6', '#b8a99a', '#8fa3a8']);
       const f = FACES[rng.pick([0, 6, 7, 8])];
@@ -592,10 +612,14 @@
       for (const [x, y] of [[30, 60], [170, 70], [24, 120], [176, 130], [44, 34], [158, 30]]) g += '<path ' + line(1.6, accent, 0.9) + ' d="M' + x + ' ' + y + ' l4 -6 l4 6 m-8 -2 l8 0"/>';
       for (const [x, y] of [[40, 90], [162, 100], [58, 50], [146, 52], [36, 150]]) g += '<circle cx="' + x + '" cy="' + y + '" r="1.8" fill="' + accent + '" opacity=".8"/>';
       g += mouth(skin, 'smug');
+      const extra = rng.pick(['none', 'horns', 'skull', 'crown']);
+      if (extra === 'horns') g += '<path ' + ink('#e8e2d4', 1.8) + ' d="M70 70 Q48 40 60 14 Q66 40 84 58Z"/><path ' + ink('#e8e2d4', 1.8) + ' d="M130 70 Q152 40 140 14 Q134 40 116 58Z"/>';
+      if (extra === 'skull') g += '<path ' + ink('#efe9dc', 1.6) + ' d="M78 112 Q100 104 122 112 L118 132 Q106 146 100 146 Q94 146 82 132Z"/><path ' + line(1.4) + ' d="M88 132 L112 132 M92 128 L92 138 M100 128 L100 140 M108 128 L108 138"/>';
+      if (extra === 'crown') for (let k = 0; k < 7; k++) g += '<path ' + ink(accent, 1.2) + ' d="M' + (70 + k * 10) + ' 50 L' + (74 + k * 10) + ' ' + (30 - (k === 3 ? 10 : 0)) + ' L' + (78 + k * 10) + ' 50Z"/>';
     } else if (style === 'mastermind') {
       const skin = rng.pick(HUMAN);
       const f = FACES[rng.pick([1, 2, 4, 6, 8])];
-      const jacket = '#23222b';
+      const jacket = rng.pick(['#23222b', '#f3efe4', '#5b2a86', '#7c1d2a', '#2f3a78']);
       g += '<path ' + ink(jacket) + ' d="M4 240 L9 200 Q16 176 50 169 L81 159 L100 200 L119 159 L150 169 Q184 176 191 200 L196 240Z"/>';
       g += '<path ' + flat(shadow(jacket)) + ' d="M119 160 L150 170 Q184 177 190 200 L194 238 L146 238 Q150 206 124 172Z"/>';
       for (let x = 20; x < 190; x += 12) g += '<path ' + line(0.8, '#55556a', 0.8) + ' d="M' + x + ' 190 L' + (x - 4) + ' 240"/>';
@@ -609,10 +633,139 @@
       g += faceDetail(f, skin, 50);
       g += eyes('#3a2a1a', null, false, rng.pick([0, 1, 2])) + brows(hairC, 'smug') + nose(skin, rng.pick([0, 1, 2])) + mouth(skin, 'smug');
       g += '<path ' + ink(hairC, 2) + ' d="M92 134 Q100 150 108 134 Q100 140 92 134Z"/>';
-      g += '<circle ' + line(2.4, '#c9a14a') + ' cx="116" cy="95" r="11"/><circle ' + flat('#e8f0ff', 0.35) + ' cx="116" cy="95" r="9.5"/><path ' + line(1.4, '#c9a14a') + ' d="M127 98 Q134 130 128 160"/>';
-      g += '<path ' + ink(hairC) + ' d="M' + (100 - f.cw) + ' 80 Q' + (100 - f.cw - 2) + ' 38 100 36 Q' + (100 + f.cw + 4) + ' 38 ' + (100 + f.cw) + ' 80 Q' + (100 + f.cw - 6) + ' 56 100 54 Q80 54 ' + (100 - f.cw) + ' 80Z"/>';
-      g += '<path ' + line(2, shade(hairC, 0.4)) + ' d="M78 50 Q96 42 118 46 M80 58 Q98 50 120 54"/><path ' + line(1.2, shadow(hairC)) + ' d="M72 64 Q90 50 124 50"/>';
+      const acc = rng.pick(['monocle', 'eyepatch', 'shades', 'cigar', 'none']);
+      if (acc === 'monocle') g += '<circle ' + line(2.4, '#c9a14a') + ' cx="116" cy="95" r="11"/><circle ' + flat('#e8f0ff', 0.35) + ' cx="116" cy="95" r="9.5"/><path ' + line(1.4, '#c9a14a') + ' d="M127 98 Q134 130 128 160"/>';
+      if (acc === 'eyepatch') g += '<path ' + ink(LINE, 1) + ' d="M106 88 Q116 84 126 90 Q124 104 116 104 Q106 102 106 88Z"/><path ' + line(2, LINE) + ' d="M' + (100 - f.cw) + ' 80 L106 90 M126 90 L' + (100 + f.cw) + ' 96"/>';
+      if (acc === 'shades') g += '<path ' + ink('#16120f', 1.6) + ' d="M72 88 L128 88 L126 100 Q116 106 106 98 L94 98 Q84 106 74 100Z"/><path ' + line(1.6, '#8fe0f0', 0.8) + ' d="M78 91 L86 91 M110 91 L118 91"/>';
+      if (acc === 'cigar') g += '<path ' + ink('#7a4a2a', 1.4) + ' d="M106 128 L130 124 L131 129 L107 132Z"/><circle cx="131" cy="126" r="2.4" fill="#ff7a1a"/><path ' + line(1.4, '#cfcfd4', 0.7) + ' d="M133 122 Q138 112 132 104 Q128 96 134 88"/>';
+      const hairStyle = rng.pick(['slick', 'slick', 'bald', 'mane']);
+      if (hairStyle === 'slick') {
+        g += '<path ' + ink(hairC) + ' d="M' + (100 - f.cw) + ' 80 Q' + (100 - f.cw - 2) + ' 38 100 36 Q' + (100 + f.cw + 4) + ' 38 ' + (100 + f.cw) + ' 80 Q' + (100 + f.cw - 6) + ' 56 100 54 Q80 54 ' + (100 - f.cw) + ' 80Z"/>';
+        g += '<path ' + line(2, shade(hairC, 0.4)) + ' d="M78 50 Q96 42 118 46 M80 58 Q98 50 120 54"/><path ' + line(1.2, shadow(hairC)) + ' d="M72 64 Q90 50 124 50"/>';
+      } else if (hairStyle === 'mane') g += hair(2, '#e8e2d4', f, false);
+      else g += hair(3, hairC, f, false);
       if (nScars) g += '<path ' + line(1.8, '#b05060') + ' d="M78 84 L88 108"/>';
+    } else if (style === 'trickster') {
+      const paint = '#f4efe6';
+      const f = FACES[rng.pick([0, 1, 7, 8])];
+      const hairT = rng.pick(['#3fae5a', '#7a3fb0', '#e2334f', '#1a9fd8', '#ff7a1a']);
+      g += torso(suit, accent, rng.int(0, 3), false, false, 0);
+      for (let x = 60; x <= 128; x += 12) g += '<path ' + ink('#fdfbf6', 1.8) + ' d="M' + x + ' 160 q6 14 12 0 Z"/>';
+      g += neck(paint, false) + ears(f, paint);
+      g += '<path ' + ink(paint) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(paint)) + ' d="' + faceShadow(f) + '"/>';
+      g += '<polygon ' + ink(accent, 1.4) + ' points="84,78 90,95 84,112 78,95"/><polygon ' + ink(accent, 1.4) + ' points="116,78 122,95 116,112 110,95"/>';
+      g += eyes(rng.pick(['#3fae5a', '#e2334f', '#1a9fd8']), 'smug', false, 1) + brows(LINE, 'smug');
+      if (rng.chance(0.5)) g += '<circle ' + ink('#e4222b', 1.6) + ' cx="100" cy="110" r="6"/><circle cx="98" cy="108" r="1.6" fill="#fff"/>';
+      else g += nose(paint, 1);
+      g += '<path ' + ink('#fdfbf6', 2) + ' d="M76 119 Q100 146 124 119 Q100 129 76 119Z"/><path ' + line(1.2) + ' d="M86 125 L86 131 M93 127 L93 134 M100 128 L100 135 M107 127 L107 134 M114 125 L114 131"/>';
+      g += '<path ' + line(3, '#c0203a') + ' d="M72 117 Q100 150 128 117"/><path ' + line(1.6, '#c0203a') + ' d="M72 117 L66 110 M128 117 L134 110"/>';
+      if (rng.chance(0.55)) {
+        g += '<path ' + ink(accent) + ' d="M70 66 Q48 36 26 40 Q48 54 64 78Z"/><path ' + ink(suit) + ' d="M86 56 Q100 8 114 56Z"/><path ' + ink(accent) + ' d="M130 66 Q152 36 174 40 Q152 54 136 78Z"/>';
+        g += '<path ' + ink(suit) + ' d="M' + (100 - f.cw - 2) + ' 80 Q100 44 ' + (100 + f.cw + 2) + ' 80 L' + (100 + f.cw) + ' 70 Q100 50 ' + (100 - f.cw) + ' 70Z"/>';
+        for (const [x, y] of [[26, 40], [100, 8], [174, 40]]) g += '<circle ' + ink('#ffd21f', 1.6) + ' cx="' + x + '" cy="' + y + '" r="5"/>';
+      } else g += hair(4, hairT, f, false);
+    } else if (style === 'elemental') {
+      const el = rng.pick(['fire', 'ice', 'storm', 'sand']);
+      const P = { fire: ['#ff7a1a', '#ffd21f', '#b8301a'], ice: ['#8fd8ee', '#f0fcff', '#3a8fb8'], storm: ['#3a4a8a', '#8fe0f0', '#1d2250'], sand: ['#c9a14a', '#f3dea0', '#7a5a2a'] }[el];
+      const f = FACES[rng.pick([2, 3, 8])];
+      g += '<path ' + ink(P[0]) + ' d="M-6 240 L0 196 Q12 166 58 160 L80 150 Q100 160 120 150 L142 160 Q188 166 200 196 L206 240Z"/>';
+      g += '<path ' + flat(P[2], 0.55) + ' d="M120 150 L142 160 Q188 166 200 196 L204 238 L150 238 Q156 200 126 164Z"/>';
+      g += '<path ' + flat(P[1], 0.55) + ' d="M60 240 Q70 196 100 184 Q130 196 140 240Z"/>';
+      g += '<path ' + ink(P[0]) + ' d="' + headPath(f) + '"/><path ' + flat(P[2], 0.5) + ' d="' + faceShadow(f) + '"/>';
+      g += '<ellipse ' + flat(P[1], 0.45) + ' cx="94" cy="100" rx="18" ry="24"/>';
+      if (el === 'fire') for (const [x, h] of [[70, 40], [84, 60], [100, 74], [116, 58], [130, 42]]) g += '<path ' + ink(P[0], 1.8) + ' d="M' + (x - 10) + ' 70 Q' + (x - 6) + ' ' + (70 - h / 2) + ' ' + x + ' ' + (70 - h) + ' Q' + (x + 6) + ' ' + (70 - h / 2) + ' ' + (x + 10) + ' 70Z"/><path ' + flat(P[1]) + ' d="M' + (x - 5) + ' 70 Q' + x + ' ' + (70 - h / 2) + ' ' + (x + 5) + ' 70Z"/>';
+      if (el === 'ice') for (const [x, h, t] of [[70, 30, -8], [86, 50, -3], [102, 64, 0], [118, 46, 4], [132, 28, 8]]) g += '<polygon ' + ink(P[1], 1.6) + ' points="' + (x - 7) + ',66 ' + (x + t) + ',' + (66 - h) + ' ' + (x + 7) + ',66"/>';
+      if (el === 'storm') g += '<path ' + ink(P[2], 2) + ' d="M60 70 Q56 40 80 42 Q90 22 110 34 Q132 24 140 48 Q156 52 142 72Z"/><path ' + ink('#ffd21f', 1.4) + ' d="M104 34 L94 54 L104 54 L96 72 L114 48 L104 48 L110 34Z"/>';
+      if (el === 'sand') for (let k = 0; k < 16; k++) g += '<circle cx="' + (60 + k * 5.5) + '" cy="' + (60 - (k % 4) * 5) + '" r="' + (2 + (k % 3)) + '" fill="' + P[0] + '" stroke="' + LINE + '" stroke-width="1"/>';
+      g += alienEyes('glow', P[1]);
+      g += '<path ' + ink(P[2], 1.6) + ' d="M86 126 L92 122 L97 127 L103 122 L108 127 L114 123 L112 130 Q100 136 88 130Z"/>';
+      for (let k = 0; k < 10; k++) g += '<circle cx="' + rng.int(14, 186) + '" cy="' + rng.int(20, 150) + '" r="' + rng.int(1, 3) + '" fill="' + P[1] + '" opacity=".85"/>';
+    } else if (style === 'beast') {
+      const an = rng.pick(['wolf', 'rat', 'lizard', 'hawk', 'cat']);
+      const fur = { wolf: rng.pick(['#7a7f8a', '#5e4a3a', '#2f2f36']), rat: rng.pick(['#8a7d70', '#5d5650']), lizard: rng.pick(['#4f9a4a', '#7aa84a', '#3f7a6a']), hawk: rng.pick(['#7a4a2a', '#e8e2d4']), cat: rng.pick(['#e2874a', '#2f2f36', '#c9a14a']) }[an];
+      const f = FACES[rng.pick([3, 5, 9])];
+      const light = shade(fur, 0.35);
+      g += torso(suit, accent, 3, false, true, 0);
+      g += '<path ' + ink(fur, 2) + ' d="M50 172 L60 150 L68 166 L78 146 L88 164 L100 144 L112 164 L122 146 L132 166 L140 150 L150 172 Q100 186 50 172Z"/>';
+      g += neck(fur, true);
+      if (an === 'wolf' || an === 'cat') g += '<path ' + ink(fur) + ' d="M' + (100 - f.cw + 2) + ' 70 L' + (100 - f.cw - 6) + ' 26 L' + (100 - f.cw + 22) + ' 52Z"/><path ' + ink(fur) + ' d="M' + (100 + f.cw - 2) + ' 70 L' + (100 + f.cw + 6) + ' 26 L' + (100 + f.cw - 22) + ' 52Z"/><path ' + flat('#e79aa6') + ' d="M' + (100 - f.cw + 4) + ' 62 L' + (100 - f.cw - 1) + ' 36 L' + (100 - f.cw + 14) + ' 52Z"/>';
+      if (an === 'rat') g += '<circle ' + ink(fur) + ' cx="' + (100 - f.cw - 2) + '" cy="58" r="20"/><circle ' + ink(fur) + ' cx="' + (100 + f.cw + 2) + '" cy="58" r="20"/><circle ' + flat('#e79aa6') + ' cx="' + (100 - f.cw - 2) + '" cy="58" r="12"/><circle ' + flat('#e79aa6') + ' cx="' + (100 + f.cw + 2) + '" cy="58" r="12"/>';
+      g += '<path ' + ink(fur) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(fur)) + ' d="' + faceShadow(f) + '"/>';
+      if (an === 'lizard') for (let k = 0; k < 5; k++) g += '<polygon ' + ink(accent, 1.4) + ' points="' + (84 + k * 8) + ',' + (46 - (k % 2) * 2) + ' ' + (88 + k * 8) + ',' + (30 - (k === 2 ? 8 : 0)) + ' ' + (92 + k * 8) + ',' + (46 - (k % 2) * 2) + '"/>';
+      if (an === 'hawk') for (let k = 0; k < 5; k++) g += '<path ' + ink(k % 2 ? light : fur, 1.4) + ' d="M' + (78 + k * 11) + ' 50 Q' + (80 + k * 11) + ' ' + (22 - (k === 2 ? 10 : 0)) + ' ' + (90 + k * 11) + ' 18 Q' + (88 + k * 11) + ' 36 ' + (88 + k * 11) + ' 50Z"/>';
+      g += eyes('#ffd21f', 'angry', false, an === 'lizard' ? 2 : 0) + '<path ' + line(1.6) + ' d="M84 91 L84 99 M116 91 L116 99"/>' + brows(shadow(fur), 'angry');
+      if (an === 'hawk') g += '<path ' + ink('#ffd21f') + ' d="M92 100 Q100 94 108 100 L104 122 Q100 130 96 120Z"/><path ' + flat(shadow('#ffd21f')) + ' d="M100 98 L108 100 L104 122 Q102 126 100 124Z"/>';
+      else if (an === 'lizard') g += '<path ' + line(1.6) + ' d="M96 110 L98 112 M104 110 L102 112"/><path ' + line(2) + ' d="M82 126 Q100 134 118 126"/><path ' + line(1.6, '#c0203a') + ' d="M100 130 L100 142 M100 142 L96 148 M100 142 L104 148"/>';
+      else {
+        g += '<ellipse ' + ink(light, 2) + ' cx="100" cy="120" rx="' + (an === 'rat' ? 14 : 18) + '" ry="' + (an === 'rat' ? 16 : 13) + '"/>';
+        g += '<path ' + ink(LINE, 1) + ' d="M93 110 L107 110 L100 118Z"/><path ' + line(1.6) + ' d="M100 118 L100 124 M88 126 Q100 134 112 126"/>';
+        g += '<path ' + ink('#fdfbf6', 1.2) + ' d="M91 127 L94 136 L97 128Z"/><path ' + ink('#fdfbf6', 1.2) + ' d="M103 128 L106 136 L109 127Z"/>';
+        if (an !== 'wolf') g += '<path ' + line(1, LINE, 0.7) + ' d="M84 118 L60 112 M84 122 L60 124 M116 118 L140 112 M116 122 L140 124"/>';
+      }
+      if (an === 'lizard') for (let x = 76; x < 126; x += 9) for (let y = 70; y < 90; y += 8) g += '<path ' + line(1, shadow(fur), 0.8) + ' d="M' + x + ' ' + y + ' q4 -4 8 0"/>';
+    } else if (style === 'assassin') {
+      const kind = rng.pick(['skull', 'visor', 'bandana']);
+      const dark = rng.pick(['#1c1b22', '#2a2233', '#23302a', '#3a1e24']);
+      const f = FACES[rng.pick([0, 1, 6])];
+      const skin = rng.pick(HUMAN);
+      g += torso(dark, accent, 3, false, false, 1);
+      g += '<path ' + ink('#3a3a44', 2) + ' d="M50 170 L150 236 L140 240 L42 176Z"/><path ' + ink('#3a3a44', 2) + ' d="M150 170 L50 236 L60 240 L158 176Z"/>';
+      g += '<path ' + ink('#c2c8cf', 1.6) + ' d="M40 150 L58 170 L54 174 L36 154Z"/><path ' + ink('#5e4a2a', 1.4) + ' d="M28 140 L40 150 L36 154 L24 144Z"/>';
+      for (const [x, y] of [[92, 202], [108, 212], [120, 224]]) g += '<path ' + ink('#c2c8cf', 1.2) + ' d="M' + x + ' ' + y + ' l6 -3 l-2 6Z"/>';
+      g += neck(kind === 'bandana' ? skin : dark, false);
+      if (rng.chance(0.6)) g += '<path ' + ink(dark) + ' d="M52 168 Q42 70 100 32 Q158 70 148 168 Q130 150 126 118 Q100 124 74 118 Q70 150 52 168Z"/><path ' + flat(shadow(dark)) + ' d="M112 40 Q158 70 148 168 Q134 154 128 118 Q132 76 112 40Z"/>';
+      if (kind === 'skull') {
+        g += '<path ' + ink('#efe9dc') + ' d="' + headPath(f) + '"/><path ' + flat('#cfc7b6') + ' d="' + faceShadow(f) + '"/>';
+        g += '<ellipse ' + flat(LINE) + ' cx="84" cy="95" rx="10" ry="9"/><ellipse ' + flat(LINE) + ' cx="116" cy="95" rx="10" ry="9"/><circle cx="84" cy="96" r="2" fill="#e4222b"/><circle cx="116" cy="96" r="2" fill="#e4222b"/>';
+        g += '<path ' + flat(LINE) + ' d="M100 104 L95 116 L105 116Z"/><path ' + line(1.6) + ' d="M84 128 L116 128 M88 124 L88 134 M94 124 L94 135 M100 124 L100 135 M106 124 L106 135 M112 124 L112 134"/>';
+      } else if (kind === 'visor') {
+        g += '<path ' + ink('#2a2a33') + ' d="' + headPath(f) + '"/><path ' + flat('#16151c') + ' d="' + faceShadow(f) + '"/>';
+        g += '<path ' + ink('#16120f', 1.6) + ' d="M' + (100 - f.cw + 2) + ' 90 L' + (100 + f.cw - 2) + ' 90 L' + (100 + f.cw - 4) + ' 100 L' + (100 - f.cw + 4) + ' 100Z"/>';
+        g += '<path ' + flat(accent) + ' d="M' + (100 - f.cw + 6) + ' 93 L' + (100 + f.cw - 6) + ' 93 L' + (100 + f.cw - 7) + ' 97 L' + (100 - f.cw + 7) + ' 97Z"/><path ' + flat(accent, 0.3) + ' d="M' + (100 - f.cw) + ' 88 L' + (100 + f.cw) + ' 88 L' + (100 + f.cw) + ' 102 L' + (100 - f.cw) + ' 102Z"/>';
+        g += '<path ' + line(1.2, '#4a4a55') + ' d="M100 46 L100 86 M80 112 L120 112 M84 120 L116 120"/>';
+      } else {
+        g += ears(f, skin) + '<path ' + ink(skin) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(skin)) + ' d="' + faceShadow(f) + '"/>';
+        g += eyes(rng.pick(['#3a2a1a', '#2f6f9f', '#7a8a96']), 'angry', false, 1) + brows(LINE, 'angry');
+        g += '<path ' + ink(accent) + ' d="M' + (100 - f.cw - 1) + ' 104 L' + (100 + f.cw + 1) + ' 104 L' + (100 + f.jw + 4) + ' ' + (f.jy + 2) + ' Q100 ' + (f.chin + 4) + ' ' + (100 - f.jw - 4) + ' ' + (f.jy + 2) + 'Z"/>';
+        g += '<path ' + line(1.2, shadow(accent)) + ' d="M86 112 Q100 118 114 112 M88 124 Q100 130 112 124"/>';
+        g += '<path ' + ink(dark) + ' d="M' + (100 - f.cw - 2) + ' 80 Q100 40 ' + (100 + f.cw + 2) + ' 80 L' + (100 + f.cw) + ' 74 Q100 54 ' + (100 - f.cw) + ' 74Z"/><path ' + ink(dark, 1.4) + ' d="M' + (100 + f.cw) + ' 78 L' + (100 + f.cw + 22) + ' 90 L' + (100 + f.cw + 18) + ' 96 L' + (100 + f.cw) + ' 84Z"/>';
+      }
+    } else if (style === 'android') {
+      const metal = rng.pick(['#d8dde3', '#b8c0c8', '#e8d9a8', '#f4f4f4', '#9aa7b8']);
+      const f = FACES[rng.pick([0, 1, 6, 8])];
+      const damaged = rng.chance(0.5);
+      g += torso(metal, accent, 1, false, false, 2);
+      g += '<circle ' + ink('#23222b', 2) + ' cx="100" cy="206" r="12"/><circle cx="100" cy="206" r="7" fill="' + accent + '"/><circle cx="100" cy="206" r="12" fill="' + accent + '" opacity=".25"/>';
+      g += '<path ' + ink(shade(metal, -0.2)) + ' d="M86 122 L84 166 Q100 172 116 166 L114 122Z"/><path ' + line(1.4, shade(metal, -0.4)) + ' d="M85 134 L115 134 M85 146 L115 146 M85 158 L115 158"/>';
+      g += '<path ' + ink(metal) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(metal)) + ' d="' + faceShadow(f) + '"/>';
+      g += '<path ' + line(1.3, shade(metal, -0.35)) + ' d="M100 ' + (f.top + 2) + ' L100 88 M' + (100 - f.cw + 4) + ' 104 L' + (100 - f.jw - 2) + ' ' + f.jy + ' M' + (100 + f.cw - 4) + ' 104 L' + (100 + f.jw + 2) + ' ' + f.jy + ' M' + (100 - f.cw + 2) + ' 84 L' + (100 + f.cw - 2) + ' 84"/>';
+      g += '<path ' + line(2.4, shade(metal, 0.5)) + ' d="M' + (100 - f.cw + 8) + ' 60 Q86 50 100 48"/>';
+      if (damaged) {
+        g += '<path ' + ink('#23222b', 1.8) + ' d="M104 76 L' + (100 + f.cw - 1) + ' 72 L' + (100 + f.cw - 2) + ' 120 L112 128 L106 108 L108 92Z"/>';
+        g += '<path ' + line(1.4, accent) + ' d="M110 86 L120 86 L120 96 L128 96 M112 112 L124 112 L124 104"/><circle cx="128" cy="96" r="1.8" fill="' + accent + '"/><circle cx="116" cy="95" r="5" fill="#e4222b"/><circle cx="116" cy="95" r="9" fill="#e4222b" opacity=".3"/>';
+        g += '<ellipse cx="84" cy="95" rx="8" ry="4" fill="' + accent + '"/><ellipse cx="84" cy="95" rx="12" ry="7" fill="' + accent + '" opacity=".3"/>';
+      } else {
+        for (const x of [84, 116]) g += '<ellipse cx="' + x + '" cy="95" rx="8" ry="4" fill="' + accent + '"/><ellipse cx="' + x + '" cy="95" rx="12" ry="7" fill="' + accent + '" opacity=".3"/>';
+      }
+      g += '<path ' + line(1.6, '#3a3a44') + ' d="M90 124 L110 124 M92 128 L108 128 M94 132 L106 132"/>';
+    } else if (style === 'zealot') {
+      const robe = rng.pick(['#e8e2d4', '#7c1d2a', '#2a2a33', '#c9a14a', '#f3efe4']);
+      const f = FACES[rng.pick([1, 6, 8, 2])];
+      const skin = rng.pick(HUMAN);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        g += '<polygon points="100,92 ' + (100 + 120 * Math.cos(a - 0.08)).toFixed(1) + ',' + (92 + 120 * Math.sin(a - 0.08)).toFixed(1) + ' ' + (100 + 120 * Math.cos(a + 0.08)).toFixed(1) + ',' + (92 + 120 * Math.sin(a + 0.08)).toFixed(1) + '" fill="' + accent + '" opacity=".35"/>';
+      }
+      g += '<circle cx="100" cy="88" r="58" fill="none" stroke="' + accent + '" stroke-width="4" opacity=".8"/>';
+      g += '<path ' + ink(robe) + ' d="M-4 240 L6 196 Q20 168 66 158 L100 190 L134 158 Q180 168 194 196 L204 240Z"/><path ' + flat(shadow(robe)) + ' d="M106 184 L134 158 Q180 168 194 196 L202 238 L150 238 Q148 206 112 186Z"/>';
+      g += '<path ' + ink(shade(robe, -0.15)) + ' d="M66 158 L82 140 L100 166 L118 140 L134 158 L100 192Z"/>';
+      g += '<path ' + line(1.6, '#c9a14a') + ' d="M84 170 Q100 196 116 170"/><circle ' + ink('#e8c14a', 1.6) + ' cx="100" cy="200" r="9"/><path ' + ink(accent, 1.2) + ' d="M94 200 Q100 194 106 200 Q100 206 94 200Z"/>';
+      g += neck(skin, false) + ears(f, skin);
+      g += '<path ' + ink(skin) + ' d="' + headPath(f) + '"/><path ' + flat(shadow(skin)) + ' d="' + faceShadow(f) + '"/>' + faceDetail(f, skin, 50);
+      g += eyes('#fdfbf6', null, false, 1) + brows(LINE, 'smug') + nose(skin, rng.pick([0, 2])) + mouth(skin, 'smug');
+      g += '<path ' + ink(accent, 1.4) + ' d="M92 70 Q100 62 108 70 Q100 78 92 70Z"/><circle cx="100" cy="70" r="2.4" fill="' + LINE + '"/>';
+      if (rng.chance(0.4)) g += facialHair(3, rng.pick(['#e8e2d4', '#16120f', '#8a8a90']), f);
+      if (rng.chance(0.4)) g += '<path ' + ink(robe) + ' d="M' + (100 - f.cw - 6) + ' 118 Q' + (100 - f.cw - 10) + ' 42 100 34 Q' + (100 + f.cw + 10) + ' 42 ' + (100 + f.cw + 6) + ' 118 Q' + (100 + f.cw - 4) + ' 76 100 62 Q' + (100 - f.cw + 4) + ' 76 ' + (100 - f.cw - 6) + ' 118Z"/>';
     } else {
       const skin = rng.pick(EXOTIC);
       g += '<path ' + ink(skin) + ' d="M-6 240 L0 196 Q10 168 56 160 L80 150 Q100 160 120 150 L144 160 Q190 168 200 196 L206 240Z"/>';
@@ -624,7 +777,17 @@
       for (let x = 70; x < 132; x += 10) for (let y = 48; y < 80; y += 10) g += '<path ' + line(1, shadow(skin), 0.7) + ' d="M' + x + ' ' + y + ' q4 -4 8 0"/>';
       g += '<path ' + ink(accent, 2) + ' d="M62 70 L40 40 L76 56Z"/><path ' + ink(shadow(accent), 2) + ' d="M138 70 L160 40 L124 56Z"/>';
       g += '<path ' + ink(accent, 1.6) + ' d="M92 32 L96 18 L100 30 L104 16 L108 32"/>';
-      if (rng.chance(0.5)) {
+      const head = rng.pick(['cyclops', 'fangs', 'insect', 'fish']);
+      if (head === 'insect') {
+        for (const x of [80, 120]) {
+          g += '<ellipse ' + ink('#2a1a38', 2) + ' cx="' + x + '" cy="88" rx="16" ry="20"/>';
+          for (let k = 0; k < 9; k++) g += '<circle cx="' + (x - 8 + (k % 3) * 8) + '" cy="' + (78 + Math.floor(k / 3) * 9) + '" r="3" fill="' + accent + '" opacity=".75"/>';
+        }
+        g += '<path ' + ink('#3a2a1a', 1.8) + ' d="M86 124 Q76 144 90 150 Q88 138 96 130Z"/><path ' + ink('#3a2a1a', 1.8) + ' d="M114 124 Q124 144 110 150 Q112 138 104 130Z"/>';
+      } else if (head === 'fish') {
+        g += '<path ' + ink(accent, 1.8) + ' d="M58 90 L30 76 L38 100 L28 118 L60 110Z"/><path ' + ink(accent, 1.8) + ' d="M142 90 L170 76 L162 100 L172 118 L140 110Z"/>';
+        g += '<circle ' + ink('#fdfbf6') + ' cx="80" cy="84" r="11"/><circle cx="80" cy="84" r="6" fill="' + LINE + '"/><circle ' + ink('#fdfbf6') + ' cx="120" cy="84" r="11"/><circle cx="120" cy="84" r="6" fill="' + LINE + '"/>';
+      } else if (head === 'cyclops') {
         g += '<ellipse ' + ink('#fdfbf6') + ' cx="100" cy="86" rx="20" ry="15"/><circle cx="100" cy="87" r="8" fill="' + accent + '"/><path ' + flat(LINE) + ' d="M98 80 L102 80 L101 94 L99 94Z"/><circle cx="96" cy="83" r="2" fill="#fff"/>';
         g += '<path ' + line(3) + ' d="M78 76 Q100 62 122 76"/>';
       } else {
@@ -637,7 +800,7 @@
       g += '<path ' + line(1.6, shadow(skin)) + ' d="M70 104 Q76 110 72 116 M130 104 Q124 110 128 116"/>';
     }
     // Battle scars from every time the hero beat them.
-    if (nScars && (style === 'brute' || style === 'mystic' || style === 'monster')) {
+    if (nScars && ['brute', 'mystic', 'monster', 'beast', 'trickster', 'zealot'].includes(style)) {
       g += '<path ' + line(1.8, '#b05060') + ' d="M112 70 L122 92"/>';
       if (nScars >= 2) g += '<path ' + line(1.8, '#b05060') + ' d="M80 110 L90 122"/>';
     }
