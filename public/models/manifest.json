@@ -1,0 +1,44 @@
+[
+  {
+    "name": "crystal",
+    "file": "models/crystal.glb",
+    "color": "#a0edff",
+    "triangles": 284
+  },
+  {
+    "name": "orb",
+    "file": "models/orb.glb",
+    "color": "#ffb3e1",
+    "triangles": 960
+  },
+  {
+    "name": "torus",
+    "file": "models/torus.glb",
+    "color": "#ffdd7c",
+    "triangles": 1120
+  },
+  {
+    "name": "jelly",
+    "file": "models/jelly.glb",
+    "color": "#b3ffc4",
+    "triangles": 1920
+  },
+  {
+    "name": "pebble",
+    "file": "models/pebble.glb",
+    "color": "#ceb3ff",
+    "triangles": 768
+  },
+  {
+    "name": "capsule",
+    "file": "models/capsule.glb",
+    "color": "#ffaa95",
+    "triangles": 624
+  },
+  {
+    "name": "star",
+    "file": "models/star.glb",
+    "color": "#fff9b3",
+    "triangles": 1920
+  }
+]
