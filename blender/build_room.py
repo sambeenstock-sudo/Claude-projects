@@ -552,30 +552,34 @@ def build_shell(M, coll):
     mb.poly([(x0, Y, z1), (x0, Y + d, z1), (x1, Y + d, z1), (x1, Y, z1)], M["wall"])
     # baseboards
     bh, bt = 0.1, 0.015
-    mb.box((-X, -Y, 0), (-X + bt, Y, bh), M["trim"])
-    mb.box((X - bt, -Y, 0), (X, Y, bh), M["trim"])
+    # (pieces butt against each other instead of overlapping: coplanar
+    # overlapping faces cause dark bake artifacts)
+    mb.box((-X, -Y + bt, 0), (-X + bt, Y - bt, bh), M["trim"])
+    mb.box((X - bt, -Y + bt, 0), (X, Y - bt, bh), M["trim"])
     mb.box((-X, -Y, 0), (X, -Y + bt, bh), M["trim"])
     mb.box((-X, Y - bt, 0), (X, Y, bh), M["trim"])
     # crown moulding
-    mb.box((-X, -Y, H - 0.06), (-X + 0.03, Y, H), M["trim"])
-    mb.box((X - 0.03, -Y, H - 0.06), (X, Y, H), M["trim"])
-    mb.box((-X, -Y, H - 0.06), (X, -Y + 0.03, H), M["trim"])
-    mb.box((-X, Y - 0.03, H - 0.06), (X, Y, H), M["trim"])
+    cm = 0.03
+    mb.box((-X, -Y + cm, H - 0.06), (-X + cm, Y - cm, H), M["trim"])
+    mb.box((X - cm, -Y + cm, H - 0.06), (X, Y - cm, H), M["trim"])
+    mb.box((-X, -Y, H - 0.06), (X, -Y + cm, H), M["trim"])
+    mb.box((-X, Y - cm, H - 0.06), (X, Y, H), M["trim"])
     # window frame, mullions, sill
     fy0, fy1 = Y + 0.10, Y + 0.14
     fw = 0.05
-    mb.box((x0, fy0, z0), (x1, fy1, z0 + fw), M["trim"])
-    mb.box((x0, fy0, z1 - fw), (x1, fy1, z1), M["trim"])
     mb.box((x0, fy0, z0), (x0 + fw, fy1, z1), M["trim"])
     mb.box((x1 - fw, fy0, z0), (x1, fy1, z1), M["trim"])
+    mb.box((x0 + fw, fy0, z0), (x1 - fw, fy1, z0 + fw), M["trim"])
+    mb.box((x0 + fw, fy0, z1 - fw), (x1 - fw, fy1, z1), M["trim"])
     xm = (x0 + x1) / 2
     zm = z0 + (z1 - z0) * 0.62
-    mb.box((xm - 0.02, fy0, z0), (xm + 0.02, fy1, z1), M["trim"])
-    mb.box((x0, fy0, zm - 0.02), (x1, fy1, zm + 0.02), M["trim"])
+    mb.box((xm - 0.02, fy0, z0 + fw), (xm + 0.02, fy1, z1 - fw), M["trim"])
+    mb.box((x0 + fw, fy0, zm - 0.02), (xm - 0.02, fy1, zm + 0.02), M["trim"])
+    mb.box((xm + 0.02, fy0, zm - 0.02), (x1 - fw, fy1, zm + 0.02), M["trim"])
     # interior casing around the window
     cw = 0.07
-    mb.box((x0 - cw, Y - 0.02, z0 - 0.02), (x0, Y, z1 + cw), M["trim"])
-    mb.box((x1, Y - 0.02, z0 - 0.02), (x1 + cw, Y, z1 + cw), M["trim"])
+    mb.box((x0 - cw, Y - 0.02, z0), (x0, Y, z1), M["trim"])
+    mb.box((x1, Y - 0.02, z0), (x1 + cw, Y, z1), M["trim"])
     mb.box((x0 - cw, Y - 0.02, z1), (x1 + cw, Y, z1 + cw), M["trim"])
     mb.box((x0 - 0.1, Y - 0.14, z0 - 0.03), (x1 + 0.1, Y + 0.1, z0), M["trim"], bevel=0.006)   # sill
     # door on the south wall
@@ -635,8 +639,9 @@ def build_couch(M, coll):
     x0, x1, y0, y1 = -1.96, -1.08, -1.0, 1.0
     for (lx, ly) in ((x0 + 0.06, y0 + 0.06), (x0 + 0.06, y1 - 0.06), (x1 - 0.06, y0 + 0.06), (x1 - 0.06, y1 - 0.06)):
         mb.cyl((lx, ly, 0.0), 0.025, 0.018, 0.13, M["wood_dark"], seg=10)
-    mb.box((x0, y0, 0.12), (x1, y1, 0.40), M["couch"], bevel=0.03, seg=3)                 # base
-    mb.box((x0, y0, 0.38), (x0 + 0.2, y1, 0.92), M["couch"], bevel=0.05, seg=3)           # back
+    # base and back are inset so none of their faces coincide with the arms'
+    mb.box((x0 + 0.01, y0 + 0.1, 0.13), (x1 - 0.012, y1 - 0.1, 0.40), M["couch"], bevel=0.03, seg=3)
+    mb.box((x0, y0 + 0.01, 0.38), (x0 + 0.2, y1 - 0.01, 0.92), M["couch"], bevel=0.05, seg=3)
     mb.box((x0, y0, 0.12), (x1, y0 + 0.18, 0.64), M["couch"], bevel=0.06, seg=3)          # arms
     mb.box((x0, y1 - 0.18, 0.12), (x1, y1, 0.64), M["couch"], bevel=0.06, seg=3)
     # seat cushions
@@ -1301,9 +1306,9 @@ def bake_all(scene, room, hidden, args):
         h.hide_render = False
     hid_col = new_float_image("hidden_bake", HS)
     hid_alb = new_float_image("hidden_albedo", HS)
-    bake(scene, hidden, hid_col, "COMBINED", 6, args.samples,
+    bake(scene, hidden, hid_col, "COMBINED", 3, args.samples,
          {"EMIT", "DIRECT", "INDIRECT", "DIFFUSE"})
-    bake(scene, hidden, hid_alb, "DIFFUSE", 6, 1, {"COLOR"})
+    bake(scene, hidden, hid_alb, "DIFFUSE", 3, 1, {"COLOR"})
     # found objects are shown up close; lift the shadows a little so they read well
     col = pixels(hid_col)
     alb = pixels(hid_alb)
@@ -1391,7 +1396,7 @@ def main():
     print(f"room mesh: {len(room.data.polygons)} faces, "
           f"{sum(len(h.data.polygons) for h in hidden)} faces in hidden objects")
     lightmap_unwrap([room], 6, args.size, shrink={"sky_backdrop": 0.3, "ceiling": 0.55})
-    lightmap_unwrap(hidden, 4, args.hidden_size)
+    lightmap_unwrap(hidden, 3, args.hidden_size)
     bake_all(scene, room, hidden, args)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK_DIR, "room_baked.blend"))
     export_glb(scene, room, hidden, os.path.join(PUBLIC, "room.glb"))

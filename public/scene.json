@@ -1,0 +1,191 @@
+{
+ "version": 1790758963,
+ "files": {
+  "room.glb": 104516,
+  "room.jpg": 508523,
+  "hidden.jpg": 74621
+ },
+ "eyeHeight": 1.6,
+ "bounds": {
+  "min": [
+   -2.0,
+   0,
+   -2.5
+  ],
+  "max": [
+   2.0,
+   2.6,
+   2.5
+  ]
+ },
+ "spawn": {
+  "position": [
+   0.7,
+   1.6,
+   1.9
+  ],
+  "yaw": 0.3491
+ },
+ "colliders": [
+  {
+   "name": "couch",
+   "min": [
+    -1.96,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    -1.08,
+    0.9964,
+    1.0
+   ]
+  },
+  {
+   "name": "coffee_table",
+   "min": [
+    -0.95,
+    0.0,
+    -0.6
+   ],
+   "max": [
+    -0.35,
+    0.56,
+    0.6
+   ]
+  },
+  {
+   "name": "side_table",
+   "min": [
+    -1.96,
+    0.0,
+    1.1
+   ],
+   "max": [
+    -1.5,
+    0.66,
+    1.56
+   ]
+  },
+  {
+   "name": "bookshelf",
+   "min": [
+    1.62,
+    0.0,
+    -0.7
+   ],
+   "max": [
+    1.99,
+    1.9,
+    0.3
+   ]
+  },
+  {
+   "name": "plant",
+   "min": [
+    1.33,
+    0.0,
+    -2.28
+   ],
+   "max": [
+    1.77,
+    1.3459,
+    -1.84
+   ]
+  },
+  {
+   "name": "floor_lamp",
+   "min": [
+    -1.94,
+    0.0,
+    -1.66
+   ],
+   "max": [
+    -1.46,
+    1.68,
+    -1.18
+   ]
+  }
+ ],
+ "hidden": [
+  {
+   "name": "hidden_key",
+   "label": "Key",
+   "icon": "🔑",
+   "position": [
+    -1.06,
+    0.0,
+    -0.33
+   ]
+  },
+  {
+   "name": "hidden_coin",
+   "label": "Coin",
+   "icon": "🪙",
+   "position": [
+    1.1,
+    0.918,
+    -2.415
+   ]
+  },
+  {
+   "name": "hidden_duck",
+   "label": "Rubber duck",
+   "icon": "🦆",
+   "position": [
+    1.8,
+    0.45,
+    -0.03
+   ]
+  },
+  {
+   "name": "hidden_watch",
+   "label": "Pocket watch",
+   "icon": "⏱️",
+   "position": [
+    -1.62,
+    0.56,
+    1.2
+   ]
+  },
+  {
+   "name": "hidden_car",
+   "label": "Toy car",
+   "icon": "🚗",
+   "position": [
+    -0.46,
+    0.12,
+    0.44
+   ]
+  },
+  {
+   "name": "hidden_gem",
+   "label": "Gem",
+   "icon": "💎",
+   "position": [
+    1.43,
+    0.318,
+    -1.98
+   ]
+  },
+  {
+   "name": "hidden_cat",
+   "label": "Cat figurine",
+   "icon": "🐈",
+   "position": [
+    -1.56,
+    0.55,
+    -0.36
+   ]
+  },
+  {
+   "name": "hidden_crane",
+   "label": "Paper crane",
+   "icon": "🕊️",
+   "position": [
+    1.8,
+    1.56,
+    -0.47
+   ]
+  }
+ ]
+}
