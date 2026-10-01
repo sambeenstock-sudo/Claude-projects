@@ -50,6 +50,7 @@ Private Const PY_COL_NAME As String = "PY"
 Private Const PY_SHEET As String = "ELR Tabular"
 Private Const PY_SHEET_PROGRAM_COL As String = "B"
 Private Const PY_SHEET_PY_COL As String = "C"
+Private Const PY_SHEET_YEAR_COL As String = "E"      ' year number (matches X in PYX)
 Private Const PY_SHEET_CURRENT_COL As String = "F"   ' 1 = the program's current PY
 Private Const PY_SHEET_SEGMENT_COL As String = "G"
 Private Const PY_SHEET_TREATY_COL As String = "H"    ' "Pass Through" / "Retained"
@@ -531,9 +532,9 @@ End Function
 ' 2. For each chosen program (list order):
 '      X    = the program's current PY number: the "PY<number>" in column C on
 '             its row(s) with Current (column F) = 1.
-'      MaxX = the highest "PY<number>" in column C on the program's rows.
-'    Its segments are the distinct column G values on the program's PY<MaxX>
-'    rows. For each segment, writes 3 rows to Controls at the first empty row:
+'    Its segments are the distinct column G values on the program's rows where
+'    column E (Year) = X. For each segment, writes 3 rows to Controls at the
+'    first empty row:
 '
 '      Controls  Row 1             Row 2                     Row 3
 '      A         program           program                   program
@@ -543,7 +544,7 @@ End Function
 '      E         1                 0                         0
 '      F         segment           segment                   segment
 '      G         most common "Pass Through"/"Retained" in column H on the
-'                program's PY<MaxX> rows (same on all 3 rows)
+'                program's rows where column E = X (same on all 3 rows)
 '      H         1/1/1999
 '      I         NEW_ROW_COL_I
 '      J         X+1               7                         8
@@ -552,7 +553,7 @@ End Function
 '    Rows 2 and 3 use the program's own text from column C for those labels
 '    when it has one (so line breaks etc. match), otherwise EXTRA_PY_VALUES.
 '    Programs with no Current = 1 row that has a "PY<number>", or no segment
-'    on their PY<MaxX> rows, are skipped and listed at the end.
+'    on their column E = X rows, are skipped and listed at the end.
 '
 ' No SQL connection is used. Needs the UserForm from
 ' excel-macros/frmPickPrograms.txt in the workbook.
@@ -561,7 +562,7 @@ Public Sub AddNextPYRows()
     Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
     Dim src As Variant, lastRow As Long, r As Long
     Dim cProg As Long, cPY As Long, cCurrent As Long, cSeg As Long, cTreaty As Long, cCode As Long
-    Dim byProgram As Object, segSeen As Object, segments As Collection, maxX As Long
+    Dim byProgram As Object, segSeen As Object, segments As Collection, cYear As Long
     Dim key As String, v As Variant, entry As Variant, rowList As Collection
     Dim programs() As Variant, names() As Variant, nPrograms As Long
     Dim i As Long, j As Long, tmp As Variant
@@ -578,6 +579,7 @@ Public Sub AddNextPYRows()
     cProg = wsPY.Columns(PY_SHEET_PROGRAM_COL).Column
     cPY = wsPY.Columns(PY_SHEET_PY_COL).Column
     cCurrent = wsPY.Columns(PY_SHEET_CURRENT_COL).Column
+    cYear = wsPY.Columns(PY_SHEET_YEAR_COL).Column
     cSeg = wsPY.Columns(PY_SHEET_SEGMENT_COL).Column
     cTreaty = wsPY.Columns(PY_SHEET_TREATY_COL).Column
     cCode = wsPY.Columns(PY_SHEET_CODE_COL).Column
@@ -661,33 +663,27 @@ Public Sub AddNextPYRows()
         entry = byProgram.Item(programs(idx))
         Set rowList = entry(1)
 
-        ' X = highest PY number on this program's Current = 1 rows;
-        ' MaxX = highest PY number on any of this program's rows
+        ' X = highest PY number on this program's Current = 1 rows
         x = -1
-        maxX = -1
         For Each v In rowList
-            If Not IsError(src(v, cPY)) Then
+            If IsCurrentFlag(src(v, cCurrent)) And Not IsError(src(v, cPY)) Then
                 If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
-                    If num > maxX Then maxX = num
-                    If IsCurrentFlag(src(v, cCurrent)) And num > x Then x = num
+                    If num > x Then x = num
                 End If
             End If
         Next v
 
-        ' Segments = distinct column G values on the program's PY<MaxX> rows (first-seen order)
+        ' Segments = distinct column G values on the program's rows where
+        ' column E (Year) = X (first-seen order)
         Set segments = New Collection
         Set segSeen = CreateObject("Scripting.Dictionary")
-        If maxX >= 0 Then
+        If x >= 0 Then
             For Each v In rowList
-                If Not IsError(src(v, cPY)) And Not IsError(src(v, cSeg)) And Not IsEmpty(src(v, cSeg)) Then
-                    If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
-                        If num = maxX Then
-                            key = LCase$(NormalizeText(CStr(src(v, cSeg))))
-                            If Len(key) > 0 And Not segSeen.Exists(key) Then
-                                segSeen.Add key, True
-                                segments.Add src(v, cSeg)
-                            End If
-                        End If
+                If YearIs(src(v, cYear), x) And Not IsError(src(v, cSeg)) And Not IsEmpty(src(v, cSeg)) Then
+                    key = LCase$(NormalizeText(CStr(src(v, cSeg))))
+                    If Len(key) > 0 And Not segSeen.Exists(key) Then
+                        segSeen.Add key, True
+                        segments.Add src(v, cSeg)
                     End If
                 End If
             Next v
@@ -697,7 +693,7 @@ Public Sub AddNextPYRows()
             skipped = skipped & vbNewLine & "  " & CStr(program) & " (no Current = 1 row with a PY<number>)"
         ElseIf segments.Count = 0 Then
             skipped = skipped & vbNewLine & "  " & CStr(program) & " (no segment in column " & _
-                      PY_SHEET_SEGMENT_COL & " on its PY" & maxX & " rows)"
+                      PY_SHEET_SEGMENT_COL & " on rows where column " & PY_SHEET_YEAR_COL & " = " & x & ")"
         Else
             ' PY labels and column J values for the 3 rows
             ReDim labels(0 To UBound(labelPats) + 1): ReDim colJ(0 To UBound(labelPats) + 1)
@@ -708,7 +704,7 @@ Public Sub AddNextPYRows()
                 colJ(k + 1) = CLng(labelJ(k))
             Next k
 
-            treaty = TreatyMode(src, rowList, cPY, cTreaty, maxX)
+            treaty = TreatyMode(src, rowList, cYear, cTreaty, x)
             code = Empty
             For Each v In rowList
                 If Not IsError(src(v, cCode)) And Not IsEmpty(src(v, cCode)) Then
@@ -776,25 +772,22 @@ Private Function StoredLabel(src As Variant, rowList As Collection, ByVal cPY As
 End Function
 
 ' Most common "Pass Through" / "Retained" in column cTreaty on the program's
-' rows whose PY is PY<x>. Ties go to the value seen first. "" if neither appears.
-Private Function TreatyMode(src As Variant, rowList As Collection, ByVal cPY As Long, _
+' rows whose year (column cYear) = x. Ties go to the value seen first.
+' "" if neither appears.
+Private Function TreatyMode(src As Variant, rowList As Collection, ByVal cYear As Long, _
                             ByVal cTreaty As Long, ByVal x As Long) As String
-    Dim v As Variant, num As Long, t As String
+    Dim v As Variant, t As String
     Dim nPass As Long, nRet As Long, first As String
 
     For Each v In rowList
-        If Not IsError(src(v, cPY)) And Not IsError(src(v, cTreaty)) Then
-            If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
-                If num = x Then
-                    t = LCase$(NormalizeText(CStr(src(v, cTreaty))))
-                    If t = "pass through" Then
-                        nPass = nPass + 1
-                        If Len(first) = 0 Then first = "Pass Through"
-                    ElseIf t = "retained" Then
-                        nRet = nRet + 1
-                        If Len(first) = 0 Then first = "Retained"
-                    End If
-                End If
+        If YearIs(src(v, cYear), x) And Not IsError(src(v, cTreaty)) Then
+            t = LCase$(NormalizeText(CStr(src(v, cTreaty))))
+            If t = "pass through" Then
+                nPass = nPass + 1
+                If Len(first) = 0 Then first = "Pass Through"
+            ElseIf t = "retained" Then
+                nRet = nRet + 1
+                If Len(first) = 0 Then first = "Retained"
             End If
         End If
     Next v
@@ -806,6 +799,12 @@ Private Function TreatyMode(src As Variant, rowList As Collection, ByVal cPY As 
     Else
         TreatyMode = first
     End If
+End Function
+
+' True if a Year cell holds the number x (as a number or numeric text).
+Private Function YearIs(ByVal v As Variant, ByVal x As Long) As Boolean
+    If IsError(v) Or IsEmpty(v) Then Exit Function
+    If IsNumeric(v) Then YearIs = (CDbl(v) = x)
 End Function
 
 ' True if a Current cell means "current" (1, "1" or TRUE).
