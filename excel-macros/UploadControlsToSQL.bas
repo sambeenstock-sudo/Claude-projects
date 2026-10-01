@@ -4,10 +4,9 @@ Attribute VB_Name = "UploadControlsToSQL"
 '
 ' 1. Reads sheet "Controls", columns A:K. Row 1 holds the column names, which
 '    must match column names in the SQL table. Rows 2+ are the data.
-' 2. For rows whose PY is "Prospective Rate Change" or "CAT Loss+ALAE Ratio*",
-'    deletes any existing row in the table with the same Program and PY, so the
-'    new row replaces it. (The Program and PY columns are found by their row 1
-'    headers on Controls.)
+' 2. For every Program + PY combination being uploaded, deletes the existing
+'    rows in the table with that Program and PY, so the new rows replace them.
+'    (The Program and PY columns are found by their row 1 headers on Controls.)
 ' 3. Inserts the data rows into [dbo].[ELR Tabular] (creating the table on the
 '    first run if it doesn't exist) on
 '    obsidian-sql-1.database.windows.net / Actuary_ProgramPolicies, signing in
@@ -39,9 +38,10 @@ Private Const SOURCE_COLS As String = "A:K"
 Private Const DEST_SHEET As String = "ELR Tabular"   ' sheet that receives the copied rows
 Private Const DEST_COL As String = "B"
 
-' Rows with one of these PY values replace the existing row for the same Program.
-' Compared ignoring case, line breaks and extra spaces; "*" means "anything".
-Private Const REPLACE_PY_VALUES As String = "Prospective Rate Change|CAT Loss+ALAE Ratio*"
+' AddNextPYRows: the PY labels written after PY(X+1), and the column J value for
+' each. Matched ignoring case, line breaks and extra spaces; "*" = "anything".
+Private Const EXTRA_PY_VALUES As String = "Prospective Rate Change|CAT Loss+ALAE Ratio*"
+Private Const EXTRA_PY_COLJ As String = "7|8"
 ' Program / PY column names: used in SQL and to find those columns in Controls row 1.
 Private Const PROGRAM_COL_NAME As String = "Program"
 Private Const PY_COL_NAME As String = "PY"
@@ -51,6 +51,12 @@ Private Const PY_SHEET As String = "ELR Tabular"
 Private Const PY_SHEET_PROGRAM_COL As String = "B"
 Private Const PY_SHEET_PY_COL As String = "C"
 Private Const PY_SHEET_CURRENT_COL As String = "F"   ' 1 = the program's current PY
+Private Const PY_SHEET_SEGMENT_COL As String = "G"
+Private Const PY_SHEET_TREATY_COL As String = "H"    ' "Pass Through" / "Retained"
+Private Const PY_SHEET_CODE_COL As String = "L"      ' program code
+
+' AddNextPYRows: fixed text for Controls column I on every new row (H gets 1/1/1999).
+Private Const NEW_ROW_COL_I As String = "Expected Loss+ALAE Ratio                                     "
 ' ------------------------------------------------------------------------------
 
 ' ADO constants (late binding)
@@ -292,8 +298,8 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
     InsertRows = total
 End Function
 
-' For each row to upload whose PY is one of REPLACE_PY_VALUES, deletes rows in
-' SQL_TABLE with the same Program and PY. Returns rows deleted.
+' For each Program + PY being uploaded, deletes the rows in SQL_TABLE with that
+' Program and PY (once per combination). Returns rows deleted.
 Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As Variant) As Long
     Dim rs As Object, cmd As Object, done As Object
     Dim r As Long, py As String, key As String, affected As Variant
@@ -313,7 +319,7 @@ Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As 
     For r = 1 To UBound(data, 1)
         If Not RowIsBlank(data, r) Then
             py = NormalizeText(CStr(data(r, pyCol)))
-            If IsReplacePy(py) Then
+            If Len(py) > 0 Then
                 key = LCase$(CStr(data(r, programCol))) & "|" & LCase$(py)
                 If Not done.Exists(key) Then
                     done.Add key, True
@@ -344,16 +350,6 @@ Private Function HeaderIndex(headers As Variant, ByVal name As String) As Long
         End If
     Next c
     Err.Raise vbObjectError + 515, , "No column headed '" & name & "' in row 1 of '" & SOURCE_SHEET & "'."
-End Function
-
-Private Function IsReplacePy(ByVal normalizedPy As String) As Boolean
-    Dim pattern As Variant
-    For Each pattern In Split(REPLACE_PY_VALUES, "|")
-        If LCase$(normalizedPy) Like LCase$(NormalizeText(CStr(pattern))) Then
-            IsReplacePy = True
-            Exit Function
-        End If
-    Next pattern
 End Function
 
 ' Line breaks, tabs and non-breaking spaces become spaces; runs of spaces collapse; trimmed.
@@ -532,15 +528,27 @@ End Function
 '
 ' 1. Shows a checklist (UserForm "frmPickPrograms") of every distinct program
 '    name in column B of the "ELR Tabular" sheet.
-' 2. For each chosen program, in list order:
-'      - looks only at that program's rows on "ELR Tabular" and finds the
-'        current PY: the "PY<number>" in column C on the row where Current
-'        (column F) = 1 (the highest, if several rows are flagged),
-'      - writes 3 rows to Controls at the first empty row: the program name in
-'        the Program column and, beside it in the PY column:
-'          "PY<number + 1>", "Prospective Rate Change", "CAT Loss+ALAE Ratio*".
-'        The last two use the program's own text from column C when it has one
-'        (so line breaks etc. match), otherwise the text in REPLACE_PY_VALUES.
+' 2. Makes the list of distinct segments in column G of "ELR Tabular".
+' 3. For each chosen program (list order), for each segment, writes 3 rows to
+'    Controls at the first empty row. X is the program's current PY number: the
+'    "PY<number>" in column C on its row(s) with Current (column F) = 1.
+'
+'      Controls  Row 1             Row 2                     Row 3
+'      A         program           program                   program
+'      B         PY(X+1)           Prospective Rate Change   CAT Loss+ALAE Ratio*
+'      C         (left blank)
+'      D         X+1               0                         0
+'      E         1                 0                         0
+'      F         segment           segment                   segment
+'      G         most common "Pass Through"/"Retained" in column H on the
+'                program's PYX rows (same on all 3 rows)
+'      H         1/1/1999
+'      I         NEW_ROW_COL_I
+'      J         X+1               7                         8
+'      K         program code from column L (same on all 3 rows)
+'
+'    Rows 2 and 3 use the program's own text from column C for those labels
+'    when it has one (so line breaks etc. match), otherwise EXTRA_PY_VALUES.
 '    Programs with no Current = 1 row that has a "PY<number>" are skipped and
 '    listed at the end.
 '
@@ -549,46 +557,55 @@ End Function
 '===============================================================================
 Public Sub AddNextPYRows()
     Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
-    Dim srcPrograms As Variant, srcPYs As Variant, srcCurrent As Variant, lastRow As Long, r As Long
-    Dim byProgram As Object, key As String, v As Variant, entry As Variant
-    Dim programs() As Variant, nPrograms As Long, i As Long, j As Long, tmp As Variant
-    Dim ctlHeaders As Variant, ctlProgramCol As Long, ctlPYCol As Long
-    Dim idx As Variant, program As Variant, pys As Collection
-    Dim programPYs As Collection, currentPYs As Collection
-    Dim outRow As Long, outA() As Variant, outPY() As Variant, n As Long
+    Dim src As Variant, lastRow As Long, r As Long
+    Dim cProg As Long, cPY As Long, cCur As Long, cSeg As Long, cTreaty As Long, cCode As Long
+    Dim byProgram As Object, segSeen As Object, segments As New Collection
+    Dim key As String, v As Variant, entry As Variant, rowList As Collection
+    Dim programs() As Variant, names() As Variant, nPrograms As Long
+    Dim i As Long, j As Long, tmp As Variant
+    Dim idx As Variant, program As Variant, x As Long, num As Long
+    Dim labels() As Variant, colJ() As Variant, labelPats As Variant, labelJ As Variant
+    Dim treaty As String, code As Variant, seg As Variant
+    Dim outRow As Long, out() As Variant, n As Long, k As Long
     Dim added As Long, skipped As String
 
     On Error GoTo Fail
     Set wsPY = ThisWorkbook.Worksheets(PY_SHEET)
     Set wsCtl = ThisWorkbook.Worksheets(SOURCE_SHEET)
 
-    ctlHeaders = wsCtl.Range(SOURCE_COLS).Rows(1).Value
-    ctlProgramCol = HeaderIndex(ctlHeaders, PROGRAM_COL_NAME)
-    ctlPYCol = HeaderIndex(ctlHeaders, PY_COL_NAME)
+    cProg = wsPY.Columns(PY_SHEET_PROGRAM_COL).Column
+    cPY = wsPY.Columns(PY_SHEET_PY_COL).Column
+    cCur = wsPY.Columns(PY_SHEET_CURRENT_COL).Column
+    cSeg = wsPY.Columns(PY_SHEET_SEGMENT_COL).Column
+    cTreaty = wsPY.Columns(PY_SHEET_TREATY_COL).Column
+    cCode = wsPY.Columns(PY_SHEET_CODE_COL).Column
 
-    ' ---- Group the sheet's PY values by program (case/space-insensitive) ----
     lastRow = wsPY.Cells(wsPY.Rows.Count, PY_SHEET_PROGRAM_COL).End(xlUp).Row
     If lastRow < 2 Then
         MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
         Exit Sub
     End If
-    srcPrograms = wsPY.Range(PY_SHEET_PROGRAM_COL & "1:" & PY_SHEET_PROGRAM_COL & lastRow).Value
-    srcPYs = wsPY.Range(PY_SHEET_PY_COL & "1:" & PY_SHEET_PY_COL & lastRow).Value
-    srcCurrent = wsPY.Range(PY_SHEET_CURRENT_COL & "1:" & PY_SHEET_CURRENT_COL & lastRow).Value
+    src = wsPY.Range(wsPY.Cells(1, 1), wsPY.Cells(lastRow, cCode)).Value
 
-    ' entry = Array(name as written, all PY values, PY values on Current = 1 rows)
-    Set byProgram = CreateObject("Scripting.Dictionary")
-    For r = 2 To lastRow                                  ' row 1 = headers
-        v = srcPrograms(r, 1)
+    ' ---- Rows per program, and the distinct segments (first-seen order) ----
+    Set byProgram = CreateObject("Scripting.Dictionary")   ' key -> Array(name, row numbers)
+    Set segSeen = CreateObject("Scripting.Dictionary")
+    For r = 2 To lastRow                                    ' row 1 = headers
+        v = src(r, cProg)
         If Not IsError(v) And Not IsEmpty(v) Then
             key = LCase$(NormalizeText(CStr(v)))
             If Len(key) > 0 Then
-                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection, New Collection)
-                If Not IsError(srcPYs(r, 1)) And Not IsEmpty(srcPYs(r, 1)) Then
-                    entry = byProgram.Item(key)
-                    entry(1).Add srcPYs(r, 1)
-                    If IsCurrentFlag(srcCurrent(r, 1)) Then entry(2).Add srcPYs(r, 1)
-                End If
+                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection)
+                entry = byProgram.Item(key)
+                entry(1).Add r
+            End If
+        End If
+        v = src(r, cSeg)
+        If Not IsError(v) And Not IsEmpty(v) Then
+            key = LCase$(NormalizeText(CStr(v)))
+            If Len(key) > 0 And Not segSeen.Exists(key) Then
+                segSeen.Add key, True
+                segments.Add v
             End If
         End If
     Next r
@@ -598,8 +615,12 @@ Public Sub AddNextPYRows()
         MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
         Exit Sub
     End If
+    If segments.Count = 0 Then
+        MsgBox "No segments found in column " & PY_SHEET_SEGMENT_COL & " of '" & PY_SHEET & "'.", vbInformation
+        Exit Sub
+    End If
 
-    ' Program keys, sorted alphabetically
+    ' Program keys sorted alphabetically, and the names as written on the sheet
     ReDim programs(0 To nPrograms - 1)
     i = 0
     For Each v In byProgram.Keys
@@ -616,9 +637,6 @@ Public Sub AddNextPYRows()
         Loop
         programs(j + 1) = tmp
     Next i
-
-    ' Names to show (as written on the sheet)
-    Dim names() As Variant
     ReDim names(0 To nPrograms - 1)
     For i = 0 To nPrograms - 1
         entry = byProgram.Item(programs(i))
@@ -646,23 +664,65 @@ Public Sub AddNextPYRows()
     outRow = LastUsedRow(wsCtl.Range(SOURCE_COLS)) + 1
     If outRow < 2 Then outRow = 2
 
+    labelPats = Split(EXTRA_PY_VALUES, "|")
+    labelJ = Split(EXTRA_PY_COLJ, "|")
+
     For Each idx In frm.SelectedIndexes
         program = names(idx)
         entry = byProgram.Item(programs(idx))
-        Set programPYs = entry(1)
-        Set currentPYs = entry(2)
-        Set pys = NextPYRows(programPYs, currentPYs)
-        If pys Is Nothing Then
+        Set rowList = entry(1)
+
+        ' X = highest PY number on this program's Current = 1 rows
+        x = -1
+        For Each v In rowList
+            If IsCurrentFlag(src(v, cCur)) And Not IsError(src(v, cPY)) Then
+                If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
+                    If num > x Then x = num
+                End If
+            End If
+        Next v
+
+        If x < 0 Then
             skipped = skipped & vbNewLine & "  " & CStr(program)
         Else
-            n = pys.Count
-            ReDim outA(1 To n, 1 To 1): ReDim outPY(1 To n, 1 To 1)
-            For i = 1 To n
-                outA(i, 1) = program
-                outPY(i, 1) = pys(i)
-            Next i
-            wsCtl.Cells(outRow, ctlProgramCol).Resize(n, 1).Value = outA
-            wsCtl.Cells(outRow, ctlPYCol).Resize(n, 1).Value = outPY
+            ' PY labels and column J values for the 3 rows
+            ReDim labels(0 To UBound(labelPats) + 1): ReDim colJ(0 To UBound(labelPats) + 1)
+            labels(0) = "PY" & (x + 1)
+            colJ(0) = x + 1
+            For k = 0 To UBound(labelPats)
+                labels(k + 1) = StoredLabel(src, rowList, cPY, CStr(labelPats(k)))
+                colJ(k + 1) = CLng(labelJ(k))
+            Next k
+
+            treaty = TreatyMode(src, rowList, cPY, cTreaty, x)
+            code = Empty
+            For Each v In rowList
+                If Not IsError(src(v, cCode)) And Not IsEmpty(src(v, cCode)) Then
+                    code = src(v, cCode)
+                    Exit For
+                End If
+            Next v
+
+            n = segments.Count * (UBound(labels) + 1)
+            ReDim out(1 To n, 1 To 11)
+            i = 0
+            For Each seg In segments
+                For k = 0 To UBound(labels)
+                    i = i + 1
+                    out(i, 1) = program                         ' A
+                    out(i, 2) = labels(k)                       ' B
+                    '                                             C: left blank
+                    out(i, 4) = IIf(k = 0, x + 1, 0)            ' D
+                    out(i, 5) = IIf(k = 0, 1, 0)                ' E
+                    out(i, 6) = seg                             ' F
+                    out(i, 7) = treaty                          ' G
+                    out(i, 8) = DateSerial(1999, 1, 1)          ' H
+                    out(i, 9) = NEW_ROW_COL_I                   ' I
+                    out(i, 10) = colJ(k)                        ' J
+                    out(i, 11) = code                           ' K
+                Next k
+            Next seg
+            wsCtl.Cells(outRow, 1).Resize(n, 11).Value = out
             outRow = outRow + n
             added = added + n
         End If
@@ -684,36 +744,54 @@ Fail:
     MsgBox "AddNextPYRows failed." & vbNewLine & vbNewLine & msg, vbCritical
 End Sub
 
-' Returns the PY values for the new rows: "PY<current + 1>" (current = highest
-' PY<number> among currentPYs), then one value per entry in REPLACE_PY_VALUES
-' (the program's stored text for it in pys if it has one, otherwise the entry
-' itself). Returns Nothing if currentPYs has no "PY<number>" value.
-Private Function NextPYRows(pys As Collection, currentPYs As Collection) As Collection
-    Dim result As New Collection
-    Dim v As Variant, pattern As Variant, s As String, chosen As Variant
-    Dim num As Long, maxNum As Long, found As Boolean
-
-    For Each v In currentPYs
-        If PYNumber(NormalizeText(CStr(v)), num) Then
-            If Not found Or num > maxNum Then maxNum = num
-            found = True
+' The program's own column-C text matching pattern (so line breaks etc. match
+' what's stored), or the pattern itself if the program has none.
+Private Function StoredLabel(src As Variant, rowList As Collection, ByVal cPY As Long, _
+                             ByVal pattern As String) As Variant
+    Dim v As Variant, p As String
+    p = LCase$(NormalizeText(pattern))
+    StoredLabel = pattern
+    For Each v In rowList
+        If Not IsError(src(v, cPY)) And Not IsEmpty(src(v, cPY)) Then
+            If LCase$(NormalizeText(CStr(src(v, cPY)))) Like p Then
+                StoredLabel = src(v, cPY)
+                Exit Function
+            End If
         End If
     Next v
-    If Not found Then Exit Function
+End Function
 
-    result.Add "PY" & (maxNum + 1)
-    For Each pattern In Split(REPLACE_PY_VALUES, "|")
-        chosen = pattern
-        For Each v In pys
-            s = NormalizeText(CStr(v))
-            If LCase$(s) Like LCase$(NormalizeText(CStr(pattern))) Then
-                chosen = v
-                Exit For
+' Most common "Pass Through" / "Retained" in column cTreaty on the program's
+' rows whose PY is PY<x>. Ties go to the value seen first. "" if neither appears.
+Private Function TreatyMode(src As Variant, rowList As Collection, ByVal cPY As Long, _
+                            ByVal cTreaty As Long, ByVal x As Long) As String
+    Dim v As Variant, num As Long, t As String
+    Dim nPass As Long, nRet As Long, first As String
+
+    For Each v In rowList
+        If Not IsError(src(v, cPY)) And Not IsError(src(v, cTreaty)) Then
+            If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
+                If num = x Then
+                    t = LCase$(NormalizeText(CStr(src(v, cTreaty))))
+                    If t = "pass through" Then
+                        nPass = nPass + 1
+                        If Len(first) = 0 Then first = "Pass Through"
+                    ElseIf t = "retained" Then
+                        nRet = nRet + 1
+                        If Len(first) = 0 Then first = "Retained"
+                    End If
+                End If
             End If
-        Next v
-        result.Add chosen
-    Next pattern
-    Set NextPYRows = result
+        End If
+    Next v
+
+    If nPass > nRet Then
+        TreatyMode = "Pass Through"
+    ElseIf nRet > nPass Then
+        TreatyMode = "Retained"
+    Else
+        TreatyMode = first
+    End If
 End Function
 
 ' True if a Current cell means "current" (1, "1" or TRUE).
