@@ -67,7 +67,8 @@
       "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Type"]
     },
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
-    {"calculate": "datum.CurrentFlag == 1", "as": "IsCurrent"},
+    // Inactive programs are never "current", so they never get the orange outline
+    {"calculate": "datum.CurrentFlag == 1 && datum.IsActive", "as": "IsCurrent"},
     {"calculate": "datum.Type === 100", "as": "IsRateChange"},
     {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, '+.1%')", "as": "RateLabel"},
     {"calculate": "upper(datum.Programs) + ' PROGRAMS'", "as": "SectionLabel"},
