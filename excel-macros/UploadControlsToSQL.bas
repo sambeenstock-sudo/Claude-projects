@@ -538,6 +538,7 @@ Public Sub AddNextPYRows()
     End If
     frm.LoadItems programs
     frm.Show
+    StopListWheel                     ' safety: the form also stops it when it closes
     If frm.Cancelled Then
         Unload frm
         conn.Close
@@ -663,4 +664,87 @@ Private Function OpenSqlConnection() As Object
     conn.Open BuildConnectionString(sqlUser)
     Application.StatusBar = False
     Set OpenSqlConnection = conn
+End Function
+
+'===============================================================================
+' Mouse-wheel scrolling for the checklist. MSForms list boxes ignore the wheel,
+' so while the form is open a low-level mouse hook turns wheel turns into
+' scrolling of that list. The form calls StartListWheel when it opens and
+' StopListWheel when it closes. (Hook callbacks must live in a standard module.)
+'===============================================================================
+Private Const WH_MOUSE_LL As Long = 14
+Private Const WM_MOUSEWHEEL As Long = &H20A
+Private Const WHEEL_ROWS_PER_NOTCH As Long = 3
+
+#If VBA7 Then
+Private Type MSLLHOOKSTRUCT
+    ptX As Long
+    ptY As Long
+    mouseData As Long
+    flags As Long
+    time As Long
+    dwExtraInfo As LongPtr
+End Type
+Private Declare PtrSafe Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
+    (ByVal idHook As Long, ByVal lpfn As LongPtr, ByVal hmod As LongPtr, ByVal dwThreadId As Long) As LongPtr
+Private Declare PtrSafe Function CallNextHookEx Lib "user32" _
+    (ByVal hHook As LongPtr, ByVal nCode As Long, ByVal wParam As LongPtr, ByRef lParam As Any) As LongPtr
+Private Declare PtrSafe Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As LongPtr) As Long
+Private mWheelHook As LongPtr
+#Else
+Private Type MSLLHOOKSTRUCT
+    ptX As Long
+    ptY As Long
+    mouseData As Long
+    flags As Long
+    time As Long
+    dwExtraInfo As Long
+End Type
+Private Declare Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
+    (ByVal idHook As Long, ByVal lpfn As Long, ByVal hmod As Long, ByVal dwThreadId As Long) As Long
+Private Declare Function CallNextHookEx Lib "user32" _
+    (ByVal hHook As Long, ByVal nCode As Long, ByVal wParam As Long, ByRef lParam As Any) As Long
+Private Declare Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As Long) As Long
+Private mWheelHook As Long
+#End If
+
+Private mWheelList As Object
+
+Public Sub StartListWheel(lst As Object)
+    StopListWheel
+    Set mWheelList = lst
+#If VBA7 Then
+    mWheelHook = SetWindowsHookEx(WH_MOUSE_LL, AddressOf WheelHookProc, Application.HinstancePtr, 0)
+#Else
+    mWheelHook = SetWindowsHookEx(WH_MOUSE_LL, AddressOf WheelHookProc, Application.Hinstance, 0)
+#End If
+End Sub
+
+Public Sub StopListWheel()
+    If mWheelHook <> 0 Then UnhookWindowsHookEx mWheelHook
+    mWheelHook = 0
+    Set mWheelList = Nothing
+End Sub
+
+#If VBA7 Then
+Private Function WheelHookProc(ByVal nCode As Long, ByVal wParam As LongPtr, ByRef lParam As MSLLHOOKSTRUCT) As LongPtr
+#Else
+Private Function WheelHookProc(ByVal nCode As Long, ByVal wParam As Long, ByRef lParam As MSLLHOOKSTRUCT) As Long
+#End If
+    Dim delta As Long, rows As Long, top As Long
+    On Error Resume Next
+
+    If nCode = 0 And wParam = WM_MOUSEWHEEL And Not mWheelList Is Nothing Then
+        delta = lParam.mouseData \ &H10000              ' +120 per notch up, -120 down
+        rows = (delta * WHEEL_ROWS_PER_NOTCH) \ 120
+        If rows = 0 Then rows = Sgn(delta)               ' fine-grained touchpads
+        top = mWheelList.TopIndex - rows
+        If top > mWheelList.ListCount - 1 Then top = mWheelList.ListCount - 1
+        If top < 0 Then top = 0
+        mWheelList.TopIndex = top
+        WheelHookProc = 1                                ' handled: don't scroll the sheet behind
+        Exit Function
+    End If
+
+    WheelHookProc = CallNextHookEx(mWheelHook, nCode, wParam, lParam)
 End Function

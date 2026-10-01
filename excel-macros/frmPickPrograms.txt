@@ -84,17 +84,27 @@ Private Sub btnNone_Click()
     For i = 0 To lst.ListCount - 1: lst.Selected(i) = False: Next i
 End Sub
 
+Private Sub UserForm_Activate()
+    StartListWheel lst                     ' mouse-wheel scrolling (in UploadControlsToSQL)
+End Sub
+
+Private Sub UserForm_Terminate()
+    StopListWheel
+End Sub
+
 Private Sub btnOK_Click()
     If SelectedIndexes.Count = 0 Then
         MsgBox "Check at least one program.", vbExclamation
         Exit Sub
     End If
     mCancelled = False
+    StopListWheel
     Me.Hide
 End Sub
 
 Private Sub btnCancel_Click()
     mCancelled = True
+    StopListWheel
     Me.Hide
 End Sub
 
@@ -102,6 +112,7 @@ Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
     If CloseMode = vbFormControlMenu Then   ' the X button
         Cancel = True
         mCancelled = True
+        StopListWheel
         Me.Hide
     End If
 End Sub
