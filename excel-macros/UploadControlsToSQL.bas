@@ -4,16 +4,19 @@ Attribute VB_Name = "UploadControlsToSQL"
 '
 ' 1. Reads sheet "Controls", columns A:K. Row 1 holds the column names, which
 '    must match column names in the SQL table. Rows 2+ are the data.
-' 2. Inserts the data rows into [dbo].[ELR Tabular] (creating the table on the
+' 2. For rows whose column C (PY) is "Prospective Rate Change" or
+'    "CAT Loss+ALAE Ratio*", deletes any existing row in the table with the same
+'    Program (column A) and PY, so the new row replaces it.
+' 3. Inserts the data rows into [dbo].[ELR Tabular] (creating the table on the
 '    first run if it doesn't exist) on
 '    obsidian-sql-1.database.windows.net / Actuary_ProgramPolicies, signing in
 '    with Microsoft Entra MFA (interactive pop-up). All rows go in one
 '    transaction, so either everything is uploaded or nothing is.
-' 3. Pastes the same data rows (values, no header) into DEST_SHEET starting in
+' 4. Pastes the same data rows (values, no header) into DEST_SHEET starting in
 '    column B at the first empty row.
-' 4. Clears Controls A:K from row 2 down (row 1 is kept).
+' 5. Clears Controls A:K from row 2 down (row 1 is kept).
 '
-' Steps 3 and 4 only run if the upload succeeds.
+' Steps 4 and 5 only run if the upload succeeds.
 '
 ' Requirements:
 '   - Microsoft OLE DB Driver 19 for SQL Server (MSOLEDBSQL19). Driver 18.3+
@@ -34,6 +37,14 @@ Private Const SOURCE_SHEET As String = "Controls"
 Private Const SOURCE_COLS As String = "A:K"
 Private Const DEST_SHEET As String = "Data"      ' <-- change to the sheet that receives the copied rows
 Private Const DEST_COL As String = "B"
+
+' Rows with one of these PY values replace the existing row for the same Program.
+' Compared ignoring case, line breaks and extra spaces; "*" means "anything".
+Private Const REPLACE_PY_VALUES As String = "Prospective Rate Change|CAT Loss+ALAE Ratio*"
+Private Const PROGRAM_COL_NAME As String = "Program"   ' SQL column matched against Controls column A
+Private Const PY_COL_NAME As String = "PY"             ' SQL column matched against Controls column C
+Private Const PROGRAM_SRC_COL As Long = 1              ' column A
+Private Const PY_SRC_COL As Long = 3                   ' column C
 ' ------------------------------------------------------------------------------
 
 ' ADO constants (late binding)
@@ -58,7 +69,7 @@ Public Sub UploadControls()
     Dim lastRow As Long, destRow As Long, nRows As Long, nCols As Long
     Dim headers As Variant, data As Variant
     Dim conn As Object, inTrans As Boolean
-    Dim uploaded As Long
+    Dim uploaded As Long, replaced As Long
     Dim sqlUser As String
 
     On Error GoTo Fail
@@ -93,7 +104,7 @@ Public Sub UploadControls()
 
     conn.BeginTrans
     inTrans = True
-    uploaded = InsertRows(conn, headers, data)
+    uploaded = InsertRows(conn, headers, data, replaced)
     conn.CommitTrans
     inTrans = False
     conn.Close
@@ -109,6 +120,7 @@ Public Sub UploadControls()
 
     Application.StatusBar = False
     MsgBox uploaded & " row(s) uploaded to " & SQL_TABLE & "." & vbNewLine & _
+           replaced & " existing row(s) deleted and replaced." & vbNewLine & _
            "Copied to '" & DEST_SHEET & "' starting at " & DEST_COL & destRow & ".", vbInformation
     Exit Sub
 
@@ -166,7 +178,9 @@ End Sub
 
 ' Inserts every non-blank row of data as multi-row parameterized INSERTs.
 ' Parameter types are taken from the table's own column definitions.
-Private Function InsertRows(conn As Object, headers As Variant, data As Variant) As Long
+' Returns the number of rows inserted; deleted gets the number of rows replaced.
+Private Function InsertRows(conn As Object, headers As Variant, data As Variant, _
+                            ByRef deleted As Long) As Long
     Dim nCols As Long, c As Long, r As Long
     Dim colList As String, rowMarkers As String
     Dim fieldTypes() As Long, fieldPrec() As Long, fieldScale() As Long
@@ -199,6 +213,9 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant)
     Next c
     rs.Close
 
+    ' Remove the rows these PY values replace (same transaction as the insert).
+    deleted = DeleteReplacedRows(conn, data)
+
     rowsPerBatch = MAX_PARAMS_PER_BATCH \ nCols
 
     For r = 1 To UBound(data, 1)
@@ -228,6 +245,78 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant)
 
     If Not cmd Is Nothing Then RunBatch cmd, colList, values
     InsertRows = total
+End Function
+
+' For each row to upload whose PY (column C) is one of REPLACE_PY_VALUES, deletes
+' rows in SQL_TABLE with the same Program (column A) and PY. Returns rows deleted.
+Private Function DeleteReplacedRows(conn As Object, data As Variant) As Long
+    Dim rs As Object, cmd As Object, done As Object
+    Dim r As Long, py As String, key As String, affected As Variant
+    Dim programType As Long, programPrec As Long, programScale As Long
+    Dim total As Long
+
+    Set rs = conn.Execute("SELECT TOP (0) " & QuoteName(PROGRAM_COL_NAME) & " FROM " & SQL_TABLE)
+    programType = rs.Fields(0).Type
+    programPrec = rs.Fields(0).Precision
+    programScale = rs.Fields(0).NumericScale
+    rs.Close
+
+    Set done = CreateObject("Scripting.Dictionary")
+    For r = 1 To UBound(data, 1)
+        If Not RowIsBlank(data, r) Then
+            py = NormalizeText(CStr(data(r, PY_SRC_COL)))
+            If IsReplacePy(py) Then
+                key = LCase$(CStr(data(r, PROGRAM_SRC_COL))) & "|" & LCase$(py)
+                If Not done.Exists(key) Then
+                    done.Add key, True
+                    Set cmd = CreateObject("ADODB.Command")
+                    Set cmd.ActiveConnection = conn
+                    cmd.CommandType = adCmdText
+                    cmd.CommandText = "DELETE FROM " & SQL_TABLE & _
+                                      " WHERE " & QuoteName(PROGRAM_COL_NAME) & " = ?" & _
+                                      " AND " & SqlNormalize(QuoteName(PY_COL_NAME)) & " = ?"
+                    cmd.Parameters.Append MakeParam(cmd, data(r, PROGRAM_SRC_COL), programType, programPrec, programScale)
+                    cmd.Parameters.Append MakeParam(cmd, py, adVarWChar, 0, 0)
+                    cmd.Execute affected, , adCmdText + adExecuteNoRecords
+                    If Not IsEmpty(affected) Then total = total + CLng(affected)
+                End If
+            End If
+        End If
+    Next r
+    DeleteReplacedRows = total
+End Function
+
+Private Function IsReplacePy(ByVal normalizedPy As String) As Boolean
+    Dim pattern As Variant
+    For Each pattern In Split(REPLACE_PY_VALUES, "|")
+        If LCase$(normalizedPy) Like LCase$(NormalizeText(CStr(pattern))) Then
+            IsReplacePy = True
+            Exit Function
+        End If
+    Next pattern
+End Function
+
+' Line breaks, tabs and non-breaking spaces become spaces; runs of spaces collapse; trimmed.
+Private Function NormalizeText(ByVal s As String) As String
+    s = Replace(s, vbCr, " ")
+    s = Replace(s, vbLf, " ")
+    s = Replace(s, vbTab, " ")
+    s = Replace(s, ChrW$(160), " ")
+    Do While InStr(s, "  ") > 0
+        s = Replace(s, "  ", " ")
+    Loop
+    NormalizeText = Trim$(s)
+End Function
+
+' SQL expression doing the same as NormalizeText to a column (handles runs of up to 16 spaces).
+Private Function SqlNormalize(ByVal col As String) As String
+    Dim e As String, i As Long
+    e = "REPLACE(REPLACE(REPLACE(REPLACE(CAST(" & col & " AS NVARCHAR(MAX))," & _
+        "NCHAR(13),N' '),NCHAR(10),N' '),NCHAR(9),N' '),NCHAR(160),N' ')"
+    For i = 1 To 4
+        e = "REPLACE(" & e & ",N'  ',N' ')"
+    Next i
+    SqlNormalize = "LTRIM(RTRIM(" & e & "))"
 End Function
 
 ' Creates SQL_TABLE if it doesn't exist. Column names come from row 1; each
