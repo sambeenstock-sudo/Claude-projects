@@ -69,6 +69,45 @@ Private Const adLongVarWChar As Long = 203
 ' SQL Server allows 2100 parameters per statement; stay under it.
 Private Const MAX_PARAMS_PER_BATCH As Long = 2000
 
+' Mouse-wheel hook for the checklist (see StartListWheel at the end of the module).
+Private Const WH_MOUSE_LL As Long = 14
+Private Const WM_MOUSEWHEEL As Long = &H20A
+Private Const WHEEL_ROWS_PER_NOTCH As Long = 3
+
+#If VBA7 Then
+Private Type MSLLHOOKSTRUCT
+    ptX As Long
+    ptY As Long
+    mouseData As Long
+    flags As Long
+    time As Long
+    dwExtraInfo As LongPtr
+End Type
+Private Declare PtrSafe Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
+    (ByVal idHook As Long, ByVal lpfn As LongPtr, ByVal hmod As LongPtr, ByVal dwThreadId As Long) As LongPtr
+Private Declare PtrSafe Function CallNextHookEx Lib "user32" _
+    (ByVal hHook As LongPtr, ByVal nCode As Long, ByVal wParam As LongPtr, ByRef lParam As Any) As LongPtr
+Private Declare PtrSafe Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As LongPtr) As Long
+Private mWheelHook As LongPtr
+#Else
+Private Type MSLLHOOKSTRUCT
+    ptX As Long
+    ptY As Long
+    mouseData As Long
+    flags As Long
+    time As Long
+    dwExtraInfo As Long
+End Type
+Private Declare Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
+    (ByVal idHook As Long, ByVal lpfn As Long, ByVal hmod As Long, ByVal dwThreadId As Long) As Long
+Private Declare Function CallNextHookEx Lib "user32" _
+    (ByVal hHook As Long, ByVal nCode As Long, ByVal wParam As Long, ByRef lParam As Any) As Long
+Private Declare Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As Long) As Long
+Private mWheelHook As Long
+#End If
+
+Private mWheelList As Object
+
 Public Sub UploadControls()
     Dim wsSrc As Worksheet, wsDst As Worksheet
     Dim lastRow As Long, destRow As Long, nRows As Long, nCols As Long
@@ -685,44 +724,6 @@ End Function
 ' scrolling of that list. The form calls StartListWheel when it opens and
 ' StopListWheel when it closes. (Hook callbacks must live in a standard module.)
 '===============================================================================
-Private Const WH_MOUSE_LL As Long = 14
-Private Const WM_MOUSEWHEEL As Long = &H20A
-Private Const WHEEL_ROWS_PER_NOTCH As Long = 3
-
-#If VBA7 Then
-Private Type MSLLHOOKSTRUCT
-    ptX As Long
-    ptY As Long
-    mouseData As Long
-    flags As Long
-    time As Long
-    dwExtraInfo As LongPtr
-End Type
-Private Declare PtrSafe Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
-    (ByVal idHook As Long, ByVal lpfn As LongPtr, ByVal hmod As LongPtr, ByVal dwThreadId As Long) As LongPtr
-Private Declare PtrSafe Function CallNextHookEx Lib "user32" _
-    (ByVal hHook As LongPtr, ByVal nCode As Long, ByVal wParam As LongPtr, ByRef lParam As Any) As LongPtr
-Private Declare PtrSafe Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As LongPtr) As Long
-Private mWheelHook As LongPtr
-#Else
-Private Type MSLLHOOKSTRUCT
-    ptX As Long
-    ptY As Long
-    mouseData As Long
-    flags As Long
-    time As Long
-    dwExtraInfo As Long
-End Type
-Private Declare Function SetWindowsHookEx Lib "user32" Alias "SetWindowsHookExA" _
-    (ByVal idHook As Long, ByVal lpfn As Long, ByVal hmod As Long, ByVal dwThreadId As Long) As Long
-Private Declare Function CallNextHookEx Lib "user32" _
-    (ByVal hHook As Long, ByVal nCode As Long, ByVal wParam As Long, ByRef lParam As Any) As Long
-Private Declare Function UnhookWindowsHookEx Lib "user32" (ByVal hHook As Long) As Long
-Private mWheelHook As Long
-#End If
-
-Private mWheelList As Object
-
 Public Sub StartListWheel(lst As Object)
     StopListWheel
     Set mWheelList = lst
