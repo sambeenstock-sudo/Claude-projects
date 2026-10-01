@@ -528,10 +528,12 @@ End Function
 '
 ' 1. Shows a checklist (UserForm "frmPickPrograms") of every distinct program
 '    name in column B of the "ELR Tabular" sheet.
-' 2. Makes the list of distinct segments in column G of "ELR Tabular".
-' 3. For each chosen program (list order), for each segment, writes 3 rows to
-'    Controls at the first empty row. X is the program's current PY number: the
-'    "PY<number>" in column C on its row(s) with Current (column F) = 1.
+' 2. For each chosen program (list order):
+'      X    = the program's current PY number: the "PY<number>" in column C on
+'             its row(s) with Current (column F) = 1.
+'      MaxX = the highest "PY<number>" in column C on the program's rows.
+'    Its segments are the distinct column G values on the program's PY<MaxX>
+'    rows. For each segment, writes 3 rows to Controls at the first empty row:
 '
 '      Controls  Row 1             Row 2                     Row 3
 '      A         program           program                   program
@@ -541,7 +543,7 @@ End Function
 '      E         1                 0                         0
 '      F         segment           segment                   segment
 '      G         most common "Pass Through"/"Retained" in column H on the
-'                program's PYX rows (same on all 3 rows)
+'                program's PY<MaxX> rows (same on all 3 rows)
 '      H         1/1/1999
 '      I         NEW_ROW_COL_I
 '      J         X+1               7                         8
@@ -549,8 +551,8 @@ End Function
 '
 '    Rows 2 and 3 use the program's own text from column C for those labels
 '    when it has one (so line breaks etc. match), otherwise EXTRA_PY_VALUES.
-'    Programs with no Current = 1 row that has a "PY<number>" are skipped and
-'    listed at the end.
+'    Programs with no Current = 1 row that has a "PY<number>", or no segment
+'    on their PY<MaxX> rows, are skipped and listed at the end.
 '
 ' No SQL connection is used. Needs the UserForm from
 ' excel-macros/frmPickPrograms.txt in the workbook.
@@ -559,7 +561,7 @@ Public Sub AddNextPYRows()
     Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
     Dim src As Variant, lastRow As Long, r As Long
     Dim cProg As Long, cPY As Long, cCurrent As Long, cSeg As Long, cTreaty As Long, cCode As Long
-    Dim byProgram As Object, segSeen As Object, segments As New Collection
+    Dim byProgram As Object, segSeen As Object, segments As Collection, maxX As Long
     Dim key As String, v As Variant, entry As Variant, rowList As Collection
     Dim programs() As Variant, names() As Variant, nPrograms As Long
     Dim i As Long, j As Long, tmp As Variant
@@ -587,9 +589,8 @@ Public Sub AddNextPYRows()
     End If
     src = wsPY.Range(wsPY.Cells(1, 1), wsPY.Cells(lastRow, cCode)).Value
 
-    ' ---- Rows per program, and the distinct segments (first-seen order) ----
+    ' ---- Rows per program ----
     Set byProgram = CreateObject("Scripting.Dictionary")   ' key -> Array(name, row numbers)
-    Set segSeen = CreateObject("Scripting.Dictionary")
     For r = 2 To lastRow                                    ' row 1 = headers
         v = src(r, cProg)
         If Not IsError(v) And Not IsEmpty(v) Then
@@ -600,23 +601,11 @@ Public Sub AddNextPYRows()
                 entry(1).Add r
             End If
         End If
-        v = src(r, cSeg)
-        If Not IsError(v) And Not IsEmpty(v) Then
-            key = LCase$(NormalizeText(CStr(v)))
-            If Len(key) > 0 And Not segSeen.Exists(key) Then
-                segSeen.Add key, True
-                segments.Add v
-            End If
-        End If
     Next r
 
     nPrograms = byProgram.Count
     If nPrograms = 0 Then
         MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
-        Exit Sub
-    End If
-    If segments.Count = 0 Then
-        MsgBox "No segments found in column " & PY_SHEET_SEGMENT_COL & " of '" & PY_SHEET & "'.", vbInformation
         Exit Sub
     End If
 
@@ -672,18 +661,43 @@ Public Sub AddNextPYRows()
         entry = byProgram.Item(programs(idx))
         Set rowList = entry(1)
 
-        ' X = highest PY number on this program's Current = 1 rows
+        ' X = highest PY number on this program's Current = 1 rows;
+        ' MaxX = highest PY number on any of this program's rows
         x = -1
+        maxX = -1
         For Each v In rowList
-            If IsCurrentFlag(src(v, cCurrent)) And Not IsError(src(v, cPY)) Then
+            If Not IsError(src(v, cPY)) Then
                 If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
-                    If num > x Then x = num
+                    If num > maxX Then maxX = num
+                    If IsCurrentFlag(src(v, cCurrent)) And num > x Then x = num
                 End If
             End If
         Next v
 
+        ' Segments = distinct column G values on the program's PY<MaxX> rows (first-seen order)
+        Set segments = New Collection
+        Set segSeen = CreateObject("Scripting.Dictionary")
+        If maxX >= 0 Then
+            For Each v In rowList
+                If Not IsError(src(v, cPY)) And Not IsError(src(v, cSeg)) And Not IsEmpty(src(v, cSeg)) Then
+                    If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
+                        If num = maxX Then
+                            key = LCase$(NormalizeText(CStr(src(v, cSeg))))
+                            If Len(key) > 0 And Not segSeen.Exists(key) Then
+                                segSeen.Add key, True
+                                segments.Add src(v, cSeg)
+                            End If
+                        End If
+                    End If
+                End If
+            Next v
+        End If
+
         If x < 0 Then
-            skipped = skipped & vbNewLine & "  " & CStr(program)
+            skipped = skipped & vbNewLine & "  " & CStr(program) & " (no Current = 1 row with a PY<number>)"
+        ElseIf segments.Count = 0 Then
+            skipped = skipped & vbNewLine & "  " & CStr(program) & " (no segment in column " & _
+                      PY_SHEET_SEGMENT_COL & " on its PY" & maxX & " rows)"
         Else
             ' PY labels and column J values for the 3 rows
             ReDim labels(0 To UBound(labelPats) + 1): ReDim colJ(0 To UBound(labelPats) + 1)
@@ -694,7 +708,7 @@ Public Sub AddNextPYRows()
                 colJ(k + 1) = CLng(labelJ(k))
             Next k
 
-            treaty = TreatyMode(src, rowList, cPY, cTreaty, x)
+            treaty = TreatyMode(src, rowList, cPY, cTreaty, maxX)
             code = Empty
             For Each v In rowList
                 If Not IsError(src(v, cCode)) And Not IsEmpty(src(v, cCode)) Then
@@ -731,7 +745,7 @@ Public Sub AddNextPYRows()
     Unload frm
     MsgBox added & " row(s) added to '" & SOURCE_SHEET & "'." & _
            IIf(Len(skipped) > 0, vbNewLine & vbNewLine & _
-               "Skipped (no Current = 1 row with a PY<number>):" & skipped, ""), vbInformation
+               "Skipped:" & skipped, ""), vbInformation
     Exit Sub
 
 Fail:
