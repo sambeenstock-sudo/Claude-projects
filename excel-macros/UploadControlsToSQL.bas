@@ -550,7 +550,7 @@ Public Sub AddNextPYRows()
     Dim byProgram As Object, key As String, v As Variant, entry As Variant
     Dim programs() As Variant, nPrograms As Long, i As Long, j As Long, tmp As Variant
     Dim ctlHeaders As Variant, ctlProgramCol As Long, ctlPYCol As Long
-    Dim idx As Variant, program As Variant, pys As Collection
+    Dim idx As Variant, program As Variant, pys As Collection, programPYs As Collection
     Dim outRow As Long, outA() As Variant, outPY() As Variant, n As Long
     Dim added As Long, skipped As String
 
@@ -642,7 +642,8 @@ Public Sub AddNextPYRows()
     For Each idx In frm.SelectedIndexes
         program = names(idx)
         entry = byProgram.Item(programs(idx))
-        Set pys = NextPYRows(entry(1))
+        Set programPYs = entry(1)
+        Set pys = NextPYRows(programPYs)
         If pys Is Nothing Then
             skipped = skipped & vbNewLine & "  " & CStr(program)
         Else
