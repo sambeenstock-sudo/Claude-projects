@@ -474,10 +474,13 @@ End Function
 '    in ELR Tabular.
 ' 2. For each chosen Program, in list order:
 '      - gets its distinct PY values from ELR Tabular,
-'      - finds the highest "PY<number>" and adds "PY<number + 1>",
-'      - writes the Program name once per PY value in Controls column A,
-'        starting at the first empty row, with the PY values beside it in
-'        column PY_DEST_COL (same rows).
+'      - finds the highest "PY<number>",
+'      - writes 3 rows to Controls at the first empty row: the Program name in
+'        column A and, beside it in column PY_DEST_COL:
+'          "PY<number + 1>", "Prospective Rate Change", "CAT Loss+ALAE Ratio*".
+'        The last two use the program's own stored text when it has one (so
+'        line breaks etc. match what is in the table), otherwise the text in
+'        REPLACE_PY_VALUES.
 '    Programs without any "PY<number>" value are skipped and listed at the end.
 '
 ' Needs the UserForm from excel-macros/frmPickPrograms.txt in the workbook.
@@ -564,7 +567,7 @@ Public Sub AddNextPYRows()
         Loop
         rs.Close
 
-        Set pys = PYListWithNext(pys)
+        Set pys = NextPYRows(pys)
         If pys Is Nothing Then
             skipped = skipped & vbNewLine & "  " & CStr(program)
         Else
@@ -602,29 +605,35 @@ Fail:
     MsgBox "AddNextPYRows failed." & vbNewLine & vbNewLine & msg, vbCritical
 End Sub
 
-' Returns the PY values ordered PY1, PY2, ... PYn, then PY(n+1), then any other
-' values (e.g. "Prospective Rate Change") alphabetically.
-' Returns Nothing if there is no "PY<number>" value.
-Private Function PYListWithNext(pys As Collection) As Collection
-    Dim numbered As New Collection, others As New Collection, result As New Collection
-    Dim v As Variant, s As String, num As Long, maxNum As Long, found As Boolean
+' Returns the PY values for the new rows: "PY<highest + 1>", then one value per
+' entry in REPLACE_PY_VALUES (the program's stored text for it if it has one,
+' otherwise the entry itself). Returns Nothing if there is no "PY<number>" value.
+Private Function NextPYRows(pys As Collection) As Collection
+    Dim result As New Collection
+    Dim v As Variant, pattern As Variant, s As String, chosen As Variant
+    Dim num As Long, maxNum As Long, found As Boolean
 
     For Each v In pys
-        s = NormalizeText(CStr(v))
-        If PYNumber(s, num) Then
-            numbered.Add Array(num, v)
+        If PYNumber(NormalizeText(CStr(v)), num) Then
             If Not found Or num > maxNum Then maxNum = num
             found = True
-        Else
-            others.Add Array(LCase$(s), v)
         End If
     Next v
     If Not found Then Exit Function
 
-    AddSorted numbered, result
     result.Add "PY" & (maxNum + 1)
-    AddSorted others, result
-    Set PYListWithNext = result
+    For Each pattern In Split(REPLACE_PY_VALUES, "|")
+        chosen = pattern
+        For Each v In pys
+            s = NormalizeText(CStr(v))
+            If LCase$(s) Like LCase$(NormalizeText(CStr(pattern))) Then
+                chosen = v
+                Exit For
+            End If
+        Next v
+        result.Add chosen
+    Next pattern
+    Set NextPYRows = result
 End Function
 
 ' True if s is "PY" followed by a whole number (e.g. "PY3", "py 12"); num gets the number.
@@ -637,26 +646,6 @@ Private Function PYNumber(ByVal s As String, ByRef num As Long) As Boolean
     num = CLng(rest)
     PYNumber = True
 End Function
-
-' Appends the values of (sortKey, value) pairs to result, ordered by sortKey.
-Private Sub AddSorted(pairs As Collection, result As Collection)
-    Dim arr() As Variant, tmp As Variant, i As Long, j As Long, n As Long
-    n = pairs.Count
-    If n = 0 Then Exit Sub
-    ReDim arr(1 To n)
-    For i = 1 To n: arr(i) = pairs(i): Next i
-    For i = 2 To n
-        tmp = arr(i)
-        j = i - 1
-        Do While j >= 1
-            If arr(j)(0) <= tmp(0) Then Exit Do
-            arr(j + 1) = arr(j)
-            j = j - 1
-        Loop
-        arr(j + 1) = tmp
-    Next i
-    For i = 1 To n: result.Add arr(i)(1): Next i
-End Sub
 
 ' Asks for the login if needed and opens the connection (MFA sign-in).
 ' Returns Nothing if the user cancels the login prompt.
