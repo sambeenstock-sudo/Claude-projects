@@ -18,6 +18,8 @@ from .odds import american_to_prob, devig, expected_value, kelly_fraction
 from .td.odds import DATA_DIR
 
 SEEN = DATA_DIR / "best_bets_seen.json"
+YARDAGE = ("Rushing yards", "Receiving yards", "Passing yards", "Rush + rec yards")
+TABS = ("ML / Spread", "Over / Under", "Top TD bets", "Player yardage", "Other props")
 GROUPS = {"Moneyline": "Game", "Spread": "Game", "Total": "Game", "Team total": "Game", "Anytime TD": "TD",
           "First TD": "TD", "2+ TDs": "TD"}
 
@@ -33,6 +35,37 @@ def _fair(odds, other):
     return american_to_prob(odds) or np.nan
 
 
+def roles(p: pd.DataFrame) -> pd.DataFrame:
+    """Depth role per player this week from projected opportunities (after injured players' shares are handed out),
+    and whether he is starting caliber. Columns: player_id, role (e.g. 'RB1', 'WR3'), starter (bool).
+
+    Ranked within team and position by expected touches (carries + catches; pass attempts for QBs):
+      QB1; RB1, plus RB2 when he gets ≥ 60% of RB1's touches (a real committee); WR1-3 with ≥ 2 expected catches;
+      TE1, plus TE2 with ≥ 3 expected catches; anyone else with ≥ 8 expected touches. Fullbacks never count.
+    A backup becomes a starter automatically when the injury report rules the starter out."""
+    if p is None or p.empty:
+        return pd.DataFrame(columns=["player_id", "role", "starter"])
+    d = p[["player_id", "team", "position", "pos_group"]].copy()
+    d["touches"] = p.get("exp_ratt", 0).fillna(0) + p.get("exp_recs", 0).fillna(0)
+    d["volume"] = np.where(d["pos_group"] == "QB", p.get("exp_patt", 0).fillna(0), d["touches"])
+    d = d.sort_values("volume", ascending=False)
+    d["rank"] = d.groupby(["team", "pos_group"]).cumcount() + 1
+    top = d[d["rank"] == 1].set_index(["team", "pos_group"])["volume"]
+    lead = [top.get((t, g), np.nan) for t, g in zip(d["team"], d["pos_group"])]
+    recs = p.set_index("player_id")["exp_recs"].reindex(d["player_id"]).fillna(0).values
+    g, r = d["pos_group"].values, d["rank"].values
+    starter = (
+        ((g == "QB") & (r == 1))
+        | ((g == "RB") & ((r == 1) | ((r == 2) & (d["volume"].values >= 0.6 * np.asarray(lead, float)))))
+        | ((g == "WR") & (r <= 3) & (recs >= 2.0))
+        | ((g == "TE") & ((r == 1) | ((r == 2) & (recs >= 3.0))))
+        | (d["touches"].values >= 8.0)
+    ) & (d["position"].values != "FB")
+    d["role"] = d["pos_group"] + d["rank"].astype(str)
+    d["starter"] = starter
+    return d[["player_id", "role", "starter"]].drop_duplicates("player_id")
+
+
 def _row(market, label, game, gid, team, p, odds, fair, leg, book=None, line=None, extra="", raw=None):
     ev = expected_value(p, odds) if p is not None and pd.notna(p) and odds is not None and pd.notna(odds) else np.nan
     if leg is not None and book:
@@ -41,7 +74,8 @@ def _row(market, label, game, gid, team, p, odds, fair, leg, book=None, line=Non
             "team": team, "model_p": p, "book_p": fair, "odds": odds, "book": book, "line": line,
             "edge": (p - fair) if p is not None and pd.notna(p) and pd.notna(fair) else np.nan, "ev": ev,
             "kelly": kelly_fraction(p, odds) if pd.notna(ev) else np.nan, "note": extra, "leg": leg,
-            "raw_p": p if raw is None else raw}
+            "raw_p": p if raw is None else raw, "player_id": (leg or {}).get("player_id"),
+            "side": (leg or {}).get("side"), "team_line": np.nan}
 
 
 def game_bets(cfg, season: int, week: int) -> list[dict]:
@@ -65,6 +99,7 @@ def game_bets(cfg, season: int, week: int) -> list[dict]:
         s = store.get(w["game_id"]) or {}
         for name, leg in legs.items():
             m = leg["market"]
+            n0 = len(out)
             if m == "Moneyline":
                 home = leg["team"] == w["home_team"]
                 fair = w["vegas_p_home"] if home else (1 - w["vegas_p_home"] if pd.notna(w["vegas_p_home"]) else np.nan)
@@ -87,6 +122,9 @@ def game_bets(cfg, season: int, week: int) -> list[dict]:
                 out.append(_row(m, f"{game} {name}", game, w["game_id"], None, leg["model_prob"], leg["vegas_odds"],
                                 _fair(o if pd.notna(o) else -110, other if pd.notna(other) else -110), leg,
                                 line=leg["line"]))
+            if len(out) > n0 and leg.get("team") and pd.notna(w["home_spread"]):
+                # the team's own Vegas spread (+7 = a 7-point underdog), for the ML / spread tab's underdog cut
+                out[-1]["team_line"] = float(w["home_spread"]) if leg["team"] == w["home_team"] else -float(w["home_spread"])
     for _, r in teams.iterrows() if len(teams) else []:
         if r.get("locked") or pd.isna(r.get("tt_line")) or not isinstance(r.get("tt_pick"), str):
             continue
@@ -157,7 +195,7 @@ def stat_bets(cfg, season: int, week: int) -> list[dict]:
 
 
 def collect(cfg, season: int, week: int) -> tuple[pd.DataFrame, list[str]]:
-    """All priced bets for the week and a list of any parts that failed to load."""
+    """All priced bets for the week (with each player's depth role) and a list of any parts that failed to load."""
     rows, errors = [], []
     for name, fn in (("game lines", game_bets), ("TD props", td_bets), ("stat props", stat_bets)):
         try:
@@ -168,7 +206,47 @@ def collect(cfg, season: int, week: int) -> tuple[pd.DataFrame, list[str]]:
     if df.empty:
         return df, errors
     df = df[df["odds"].notna() & df["model_p"].notna()]
+    try:
+        from .yards import ui as yui
+        rl = roles(yui.week_projections(cfg, season, week, True)[0])
+    except Exception as e:
+        rl = roles(None)
+        errors.append(f"depth roles: {type(e).__name__}: {e}")
+    df = df.merge(rl, on="player_id", how="left")
+    df["starter"] = df["starter"].astype("boolean").fillna(False).astype(bool)
     return df.sort_values("ev", ascending=False).reset_index(drop=True), errors
+
+
+def tab_of(market: str) -> str:
+    if market in ("Moneyline", "Spread"):
+        return "ML / Spread"
+    if market in ("Total", "Team total"):
+        return "Over / Under"
+    if market in ("Anytime TD", "First TD", "2+ TDs"):
+        return "Top TD bets"
+    return "Player yardage" if market in YARDAGE else "Other props"
+
+
+def categorize(df: pd.DataFrame, dog_limit: float = 7.0, low_total: float = 40.5, low_team_total: float = 17.5) -> dict:
+    """Bets per Best-bets tab, with that tab's exclusions applied:
+
+    * ML / Spread: not on a team that is a ``dog_limit``+ point underdog (by its Vegas spread).
+    * Over / Under: no unders on low lines (game total ≤ ``low_total``, team total ≤ ``low_team_total``).
+    * Top TD bets, Player yardage, Other props: starting-caliber players only (see ``roles``).
+    Sorted by EV, except TD bets: by model probability (most likely first)."""
+    if df.empty:
+        return {t: df for t in TABS}
+    tab = df["market"].map(tab_of)
+    out = {}
+    ml = df[tab == "ML / Spread"]
+    out["ML / Spread"] = ml[~(ml["team_line"] >= dog_limit)]
+    ou = df[tab == "Over / Under"]
+    low = np.where(ou["market"] == "Team total", low_team_total, low_total)
+    out["Over / Under"] = ou[~((ou["side"] == "Under") & (ou["line"] <= low))]
+    for t in ("Top TD bets", "Player yardage", "Other props"):
+        out[t] = df[(tab == t) & df["starter"]]
+    out["Top TD bets"] = out["Top TD bets"].sort_values("model_p", ascending=False)
+    return out
 
 
 # ----------------------------------------------------------------------------- alerts

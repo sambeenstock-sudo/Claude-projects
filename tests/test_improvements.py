@@ -132,3 +132,47 @@ def test_pregame_window_picks_only_imminent_games():
                       "gametime": ["13:00", "16:25", "09:30"], "home_team": "A", "away_team": "B"})
     assert list(pick_games(s, 2026, 4, now, 100)["game_id"]) == ["early"]
     assert list(pick_games(s, 2026, 4, now, None)["game_id"]) == ["early", "late"]
+
+
+# ------------------------------------------------------------------ best bets tabs
+def test_roles_keep_starters_and_drop_depth_players():
+    from nfl_elo import best_bets as bb
+    p = pd.DataFrame([
+        # player_id, team, position, pos_group, exp_ratt, exp_recs, exp_patt
+        ("qb1", "KC", "QB", "QB", 3, 0, 34), ("qb2", "KC", "QB", "QB", 1, 0, 3),
+        ("rb1", "KC", "RB", "RB", 15, 3, 0), ("rb2", "KC", "RB", "RB", 9, 2, 0), ("rb3", "KC", "RB", "RB", 2, 0.5, 0),
+        ("wr1", "KC", "WR", "WR", 0, 6, 0), ("wr2", "KC", "WR", "WR", 0, 4, 0), ("wr3", "KC", "WR", "WR", 0, 2.5, 0),
+        ("wr4", "KC", "WR", "WR", 0, 1.5, 0), ("te1", "KC", "TE", "TE", 0, 4, 0), ("te2", "KC", "TE", "TE", 0, 1, 0),
+        ("fb", "KC", "FB", "RB", 0.5, 0.5, 0),
+        ("rb1b", "GB", "RB", "RB", 18, 3, 0), ("rb2b", "GB", "RB", "RB", 5, 1, 0),  # RB2 well below 60% of RB1
+    ], columns=["player_id", "team", "position", "pos_group", "exp_ratt", "exp_recs", "exp_patt"])
+    r = bb.roles(p).set_index("player_id")
+    starters = set(r.index[r["starter"]])
+    assert starters == {"qb1", "rb1", "rb2", "wr1", "wr2", "wr3", "te1", "rb1b"}
+    assert r.loc["rb3", "role"] == "RB3" and r.loc["wr2", "role"] == "WR2"
+
+
+def test_categorize_tab_rules():
+    from nfl_elo import best_bets as bb
+    rows = [
+        dict(market="Moneyline", bet="NE ML", team_line=7.0, side=None, line=np.nan, starter=False, model_p=0.3, ev=9.0),
+        dict(market="Spread", bet="BUF -7", team_line=-7.0, side=None, line=-7.0, starter=False, model_p=0.5, ev=3.0),
+        dict(market="Spread", bet="NYJ +6.5", team_line=6.5, side=None, line=6.5, starter=False, model_p=0.5, ev=2.0),
+        dict(market="Total", bet="Under 38.5", team_line=np.nan, side="Under", line=38.5, starter=False, model_p=0.5, ev=8),
+        dict(market="Total", bet="Over 38.5", team_line=np.nan, side="Over", line=38.5, starter=False, model_p=0.5, ev=1),
+        dict(market="Total", bet="Under 47", team_line=np.nan, side="Under", line=47.0, starter=False, model_p=0.5, ev=4),
+        dict(market="Team total", bet="TT Under 16.5", team_line=np.nan, side="Under", line=16.5, starter=False,
+             model_p=0.5, ev=5),
+        dict(market="Anytime TD", bet="RB3 TD", team_line=np.nan, side=None, line=np.nan, starter=False, model_p=0.2, ev=9),
+        dict(market="Anytime TD", bet="RB1 TD", team_line=np.nan, side=None, line=np.nan, starter=True, model_p=0.5, ev=-5),
+        dict(market="Anytime TD", bet="WR1 TD", team_line=np.nan, side=None, line=np.nan, starter=True, model_p=0.4, ev=2),
+        dict(market="Rushing yards", bet="RB1 o", team_line=np.nan, side="Over", line=60, starter=True, model_p=0.5, ev=3),
+        dict(market="Receptions", bet="WR4 o", team_line=np.nan, side="Over", line=2.5, starter=False, model_p=0.5, ev=6),
+        dict(market="Longest rush", bet="RB1 lr", team_line=np.nan, side="Over", line=12.5, starter=True, model_p=0.5,
+             ev=2),
+    ]
+    c = bb.categorize(pd.DataFrame(rows))
+    assert list(c["ML / Spread"]["bet"]) == ["BUF -7", "NYJ +6.5"]
+    assert set(c["Over / Under"]["bet"]) == {"Over 38.5", "Under 47"}
+    assert list(c["Top TD bets"]["bet"]) == ["RB1 TD", "WR1 TD"]  # most likely first, starters only
+    assert list(c["Player yardage"]["bet"]) == ["RB1 o"] and list(c["Other props"]["bet"]) == ["RB1 lr"]

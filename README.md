@@ -62,7 +62,7 @@ The app opens on **Best bets**. Pages are grouped in the sidebar:
 
 | Group | Page | What it shows |
 |---|---|---|
-| | **Best bets** | Every priced bet this week (sides, totals, team totals, TD and stat props) ranked by EV at the best price, as cards or a table, with one-click "add to parlay" and an alert for new +EV bets since the last odds refresh |
+| | **Best bets** | Every priced bet this week in five tabs: **ML / Spread** (by EV, no 7+ point underdogs), **Over / Under** (by EV, no unders on low totals), **Top TD bets** (most likely first), **Player yardage** and **Other props** (by EV); the three player tabs show starting-caliber players only (QB1, RB1 and a committee RB2, WR1-3, TE1, or 8+ projected touches, after injured players' touches are reassigned). Cards or a table, one-click "add to parlay" / "track bet", and an alert for new +EV bets since the last odds refresh |
 | Games | **This week** | Game cards (logos, team colors) with badges for rest, travel, weather, QB/injury news, line movement and a model-confidence grade; compact one-line view or full odds boards, plus the "why" breakdown |
 | | **Model vs Vegas** | Dumbbell chart, then cards or a table: edge, EV, Kelly, line move (open → now), best moneyline at any book |
 | | **Over / under** | Game and team totals vs Vegas, weather, calibrated leans |

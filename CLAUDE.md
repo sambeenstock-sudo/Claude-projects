@@ -33,7 +33,9 @@ nfl_elo/
   blend.py          prop edges use w·model + (1−w)·book; w re-fit on graded pre-kickoff prices (scorecard), data/blend_fit.json
   teasers.py        teaser legs (margin model at the teased number, model- and market-centered) and pricing
   scheduled.py      scheduled odds refresh + model lock CLI (scripts/refresh_odds.bat, scripts/install_windows_tasks.ps1)
-  best_bets.py      every priced bet of the week (games, team totals, TD, stat props) + alerts for new +EV bets
+  best_bets.py      every priced bet of the week (games, team totals, TD, stat props) + alerts for new +EV bets;
+                    roles() = depth role / starting caliber from projected touches; categorize() = the page's five tabs
+                    and their exclusions (7+ point dogs, unders on low totals, non-starters)
   arbs.py           arbitrage and middles from per-book prices (oddsapi store "books", yardage store rows)
   halves.py         1H / 1Q model: linear in full-game margin/total + empirical residuals; CLI: python -m nfl_elo.halves
   futures.py        season Monte Carlo (hot Elo updates, strength noise, 7-team playoffs) + picture(): odds if a team
