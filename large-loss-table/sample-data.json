@@ -1,0 +1,362 @@
+[
+ {
+  "Claim Number": "01702482101.1.1",
+  "State": "MT",
+  "Date of Loss": "2025-10-24T00:00:00",
+  "Large Loss Incurred": 1220200.0,
+  "Description of Loss": "REPORTED AS AIRCRAFT DAMAGE.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025757.1.1",
+  "State": "GA",
+  "Date of Loss": "2026-02-06T00:00:00",
+  "Large Loss Incurred": 1019500.0,
+  "Description of Loss": "REPORTED AS BIRD STRIKE IN FLIGHT WHILE INSURAD WAS GETTING HIS IPC",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017026762.1.1",
+  "State": "KS",
+  "Date of Loss": "2025-04-23T00:00:00",
+  "Large Loss Incurred": 836490.0,
+  "Description of Loss": "PLANE WAS DRAGGED UNTIL STOPPED BY TRUCK. PLANE IS TOTAL LOSS. BODILY INJURIES REPORTED TO PILOT AND ONE PASSENGER.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.027742",
+  "State": "TX",
+  "Date of Loss": "2024-11-11T00:00:00",
+  "Large Loss Incurred": 833929.91,
+  "Description of Loss": "Hard landing incident that occurred on November 11, 2024. The helicopter sustained damage to the tail boom and main rotor blades.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.024694",
+  "State": "AR",
+  "Date of Loss": "2024-04-16T00:00:00",
+  "Large Loss Incurred": 775000.0,
+  "Description of Loss": "Aircraft Accident - Details to be determined - Fatality reported",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.030034",
+  "State": "NC",
+  "Date of Loss": "2025-03-06T00:00:00",
+  "Large Loss Incurred": 759886.97,
+  "Description of Loss": "On landing in North Myrtle Beach, SC, KCRE, gusty day, attempted go around, ended up skidding off the runway into the grass.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025546.1.1",
+  "State": "UT",
+  "Date of Loss": "2026-01-18T00:00:00",
+  "Large Loss Incurred": 731017.25,
+  "Description of Loss": "REPORTED AS A TOTAL LOSS TO INSURED'S HELICOPTER.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.036994",
+  "State": "MS",
+  "Date of Loss": "2025-08-22T00:00:00",
+  "Large Loss Incurred": 515983.3,
+  "Description of Loss": "Had a loss of power causing a hard landing resulting in damage to the skids and underbelly. Tail rotor also struck the ground.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025765.1.1",
+  "State": "IN",
+  "Date of Loss": "2026-02-08T00:00:00",
+  "Large Loss Incurred": 438599.6,
+  "Description of Loss": "ICE & SNOW OBSCURING THE AIRPORT RUNWAY /ENVIRONMENT CAUSING NOSE GEAR COLLAPSE ON LANDING ROLLOUT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.030202",
+  "State": "NM",
+  "Date of Loss": "2025-03-11T00:00:00",
+  "Large Loss Incurred": 390049.51,
+  "Description of Loss": "Gear up landing damage",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.031267",
+  "State": "MN",
+  "Date of Loss": "2025-05-06T00:00:00",
+  "Large Loss Incurred": 344960.62,
+  "Description of Loss": "Damage caused by hard landing/prop strike",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025744.1.1",
+  "State": "AR",
+  "Date of Loss": "2026-01-25T00:00:00",
+  "Large Loss Incurred": 300550.0,
+  "Description of Loss": "REPORTED AS HANGAR COLLAPSED ON INSURED'S AIRCRAFT.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017026136.1.1",
+  "State": "SC",
+  "Date of Loss": "2026-03-10T00:00:00",
+  "Large Loss Incurred": 297758.5,
+  "Description of Loss": "REPORTED AS DAMAGE TO AIRCRAFT.",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.028581",
+  "State": "FL",
+  "Date of Loss": "2025-01-03T00:00:00",
+  "Large Loss Incurred": 290000.0,
+  "Description of Loss": "Fire damage caused by hangar fire - Total Burn",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017024878.1.1",
+  "State": "MT",
+  "Date of Loss": "2025-10-31T00:00:00",
+  "Large Loss Incurred": 288505.0,
+  "Description of Loss": "REPORTED AS CRASHED CUB - GROUND LOOP / GEAR COLLAPSE",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025305.1.1",
+  "State": "AZ",
+  "Date of Loss": "2025-11-02T00:00:00",
+  "Large Loss Incurred": 253607.71,
+  "Description of Loss": "REPORTED AS WIND DAMAGE TO PARKED AIRCRAFT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.031982",
+  "State": "WY",
+  "Date of Loss": "2024-09-07T00:00:00",
+  "Large Loss Incurred": 252349.84,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017026851.1.1",
+  "State": "CA",
+  "Date of Loss": "2024-02-18T00:00:00",
+  "Large Loss Incurred": 266282.69,
+  "Description of Loss": "REPORTED AS WIND DAMAGE TO PARKED AIRCRAFT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.027315",
+  "State": "NV",
+  "Date of Loss": "2026-10-02T00:00:00",
+  "Large Loss Incurred": 271775.71,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017020812.1.1",
+  "State": "CO",
+  "Date of Loss": "2024-09-28T00:00:00",
+  "Large Loss Incurred": 255794.29,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.024726",
+  "State": "ID",
+  "Date of Loss": "2024-10-10T00:00:00",
+  "Large Loss Incurred": 271169.26,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017021688.1.1",
+  "State": "WY",
+  "Date of Loss": "2026-11-07T00:00:00",
+  "Large Loss Incurred": 264406.31,
+  "Description of Loss": "REPORTED AS WIND DAMAGE TO PARKED AIRCRAFT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.038493",
+  "State": "TX",
+  "Date of Loss": "2026-04-16T00:00:00",
+  "Large Loss Incurred": 275494.4,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025146.1.1",
+  "State": "WA",
+  "Date of Loss": "2026-08-12T00:00:00",
+  "Large Loss Incurred": 261791.61,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.027998",
+  "State": "CA",
+  "Date of Loss": "2026-05-17T00:00:00",
+  "Large Loss Incurred": 268824.19,
+  "Description of Loss": "Wing struck hangar door",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017027353.1.1",
+  "State": "FL",
+  "Date of Loss": "2026-02-04T00:00:00",
+  "Large Loss Incurred": 269429.58,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.031208",
+  "State": "AZ",
+  "Date of Loss": "2025-07-02T00:00:00",
+  "Large Loss Incurred": 285632.69,
+  "Description of Loss": "REPORTED AS WIND DAMAGE TO PARKED AIRCRAFT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017029143.1.1",
+  "State": "WY",
+  "Date of Loss": "2025-06-23T00:00:00",
+  "Large Loss Incurred": 263606.42,
+  "Description of Loss": "REPORTED AS MIDAIR CONTACT DURING FORMATION FLIGHT - BOTH AIRCRAFT LANDED SAFELY",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.039002",
+  "State": "WA",
+  "Date of Loss": "2024-02-09T00:00:00",
+  "Large Loss Incurred": 268067.54,
+  "Description of Loss": "REPORTED AS WIND DAMAGE TO PARKED AIRCRAFT",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017020994.1.1",
+  "State": "OR",
+  "Date of Loss": "2026-05-21T00:00:00",
+  "Large Loss Incurred": 271806.06,
+  "Description of Loss": "REPORTED AS MIDAIR CONTACT DURING FORMATION FLIGHT - BOTH AIRCRAFT LANDED SAFELY",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.029325",
+  "State": "OR",
+  "Date of Loss": "2025-11-12T00:00:00",
+  "Large Loss Incurred": 251812.27,
+  "Description of Loss": "REPORTED AS MIDAIR CONTACT DURING FORMATION FLIGHT - BOTH AIRCRAFT LANDED SAFELY",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017025823.1.1",
+  "State": "AZ",
+  "Date of Loss": "2026-02-16T00:00:00",
+  "Large Loss Incurred": 253122.36,
+  "Description of Loss": "REPORTED AS ENGINE FAILURE - FORCED LANDING IN FIELD",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.024238",
+  "State": "OR",
+  "Date of Loss": "2024-07-13T00:00:00",
+  "Large Loss Incurred": 284005.38,
+  "Description of Loss": "REPORTED AS MIDAIR CONTACT DURING FORMATION FLIGHT - BOTH AIRCRAFT LANDED SAFELY",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017021320.1.1",
+  "State": "AZ",
+  "Date of Loss": "2025-07-18T00:00:00",
+  "Large Loss Incurred": 261002.21,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.034107",
+  "State": "ID",
+  "Date of Loss": "2025-12-14T00:00:00",
+  "Large Loss Incurred": 286512.81,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017023780.1.1",
+  "State": "AZ",
+  "Date of Loss": "2024-03-05T00:00:00",
+  "Large Loss Incurred": 259350.45,
+  "Description of Loss": "Hail damage while tied down",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.020395",
+  "State": "WA",
+  "Date of Loss": "2026-03-09T00:00:00",
+  "Large Loss Incurred": 261149.51,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017026864.1.1",
+  "State": "ID",
+  "Date of Loss": "2025-10-19T00:00:00",
+  "Large Loss Incurred": 262470.02,
+  "Description of Loss": "Runway excursion during crosswind landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "TPA.036891",
+  "State": "WY",
+  "Date of Loss": "2026-11-24T00:00:00",
+  "Large Loss Incurred": 252943.74,
+  "Description of Loss": "Nose gear collapse on landing",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ },
+ {
+  "Claim Number": "017026521.1.1",
+  "State": "OK",
+  "Date of Loss": "2025-02-16T00:00:00",
+  "Large Loss Incurred": 273834.42,
+  "Description of Loss": "Prop strike on taxi",
+  "Program Name": "Mission Aviation",
+  "Clean Line of Business": "Aviation"
+ }
+]
