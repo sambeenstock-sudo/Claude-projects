@@ -1,0 +1,43 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// ELR print buttons - one URL measure per print report.
+// Opens the print report with the same LOB / basis selections as the ELR tab.
+// Add the measures to the main report (Modeling → New measure).
+// ─────────────────────────────────────────────────────────────────────────────
+
+ELR Print Filter =
+// Builds the ?filter= part from the ELR tab's two slicers.
+// Table / column names in URLs: a space becomes _x0020_  (PY LDF Calc → PY_x0020_LDF_x0020_Calc)
+VAR _tbl = "PY_x0020_LDF_x0020_Calc"                                                 // <-- REPLACE (table of the slicer columns)
+VAR _lob =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Level 1] ),                                         // <-- REPLACE (LOB slicer column)
+        _tbl & "/Level_x0020_1 in ("                                                   // <-- REPLACE (column name, spaces as _x0020_)
+            & CONCATENATEX (
+                VALUES ( 'PY LDF Calc'[Level 1] ),                                     // <-- REPLACE
+                "'" & SUBSTITUTE ( SUBSTITUTE ( 'PY LDF Calc'[Level 1], "'", "''" ), "&", "%26" ) & "'",   // <-- REPLACE
+                ","
+            ) & ")"
+    )
+VAR _basis =
+    IF (
+        ISFILTERED ( 'PY LDF Calc'[Pass Thru] ),                                       // <-- REPLACE (Retained / Pass Thru slicer column)
+        _tbl & "/Pass_x0020_Thru in ("                                                 // <-- REPLACE
+            & CONCATENATEX (
+                VALUES ( 'PY LDF Calc'[Pass Thru] ),                                   // <-- REPLACE
+                "'" & SUBSTITUTE ( 'PY LDF Calc'[Pass Thru], "'", "''" ) & "'",        // <-- REPLACE (drop the quotes if the column is a number)
+                ","
+            ) & ")"
+    )
+VAR _all = _lob & IF ( _lob <> "" && _basis <> "", " and " ) & _basis
+RETURN
+    IF ( _all <> "", "?filter=" & _all )
+
+
+ELR Print URL - Programs =
+"https://app.powerbi.com/groups/<workspace-id>/reports/<programs-print-report-id>/<page-id>"   // <-- REPLACE (copy from the browser)
+    & [ELR Print Filter]
+
+
+ELR Print URL - LOBs =
+"https://app.powerbi.com/groups/<workspace-id>/reports/<lobs-print-report-id>/<page-id>"       // <-- REPLACE (copy from the browser)
+    & [ELR Print Filter]
