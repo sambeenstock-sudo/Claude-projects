@@ -29,8 +29,6 @@ Option Explicit
 Private Const SQL_SERVER As String = "obsidian-sql-1.database.windows.net"
 Private Const SQL_DATABASE As String = "Actuary_ProgramPolicies"
 Private Const SQL_TABLE As String = "[dbo].[ELR Tabular]"
-Private Const SQL_USER As String = ""            ' your Entra login, e.g. "you@company.com".
-                                                 ' Leave blank to be asked once; the answer is remembered.
 Private Const OLEDB_PROVIDER As String = "MSOLEDBSQL19"
 
 Private Const SOURCE_SHEET As String = "Controls"
@@ -202,31 +200,16 @@ Private Function BuildConnectionString(ByVal sqlUser As String) As String
         "User ID=" & sqlUser & ";"
 End Function
 
-' Returns SQL_USER if set; otherwise the login saved on this PC, asking for it
-' (and saving it) the first time. Returns "" if the user cancels.
+' Asks for the user's Entra login (work email) on every run, pre-filled with the
+' last one used on this PC. Returns "" if the user cancels or leaves it blank.
 Private Function GetSqlUser() As String
     Dim u As String
-    If Len(SQL_USER) > 0 Then
-        GetSqlUser = SQL_USER
-        Exit Function
-    End If
-
     u = GetSetting("UploadControlsToSQL", "Login", "User", "")
-    If Len(u) = 0 Then
-        u = Trim$(InputBox("Enter your Microsoft Entra login (work email) for " & SQL_SERVER & ":", _
-                           "SQL sign-in"))
-        If Len(u) > 0 Then SaveSetting "UploadControlsToSQL", "Login", "User", u
-    End If
+    u = Trim$(InputBox("Enter your work email (Microsoft Entra login) for " & SQL_SERVER & ":", _
+                       "SQL sign-in", u))
+    If Len(u) > 0 Then SaveSetting "UploadControlsToSQL", "Login", "User", u
     GetSqlUser = u
 End Function
-
-' Run this if you typed the wrong login; you'll be asked again on the next upload.
-Public Sub ResetSqlLogin()
-    On Error Resume Next
-    DeleteSetting "UploadControlsToSQL", "Login", "User"
-    On Error GoTo 0
-    MsgBox "Saved SQL login cleared.", vbInformation
-End Sub
 
 ' Inserts every non-blank row of data as multi-row parameterized INSERTs.
 ' Parameter types are taken from the table's own column definitions.
