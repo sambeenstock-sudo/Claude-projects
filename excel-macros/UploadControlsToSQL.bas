@@ -25,7 +25,8 @@ Option Explicit
 Private Const SQL_SERVER As String = "obsidian-sql-1.database.windows.net"
 Private Const SQL_DATABASE As String = "Actuary_ProgramPolicies"
 Private Const SQL_TABLE As String = "[dbo].[ELR Tabular]"
-Private Const SQL_USER As String = ""            ' optional, e.g. "you@company.com" (pre-fills the sign-in)
+Private Const SQL_USER As String = ""            ' your Entra login, e.g. "you@company.com".
+                                                 ' Leave blank to be asked once; the answer is remembered.
 Private Const OLEDB_PROVIDER As String = "MSOLEDBSQL19"
 
 Private Const SOURCE_SHEET As String = "Controls"
@@ -57,6 +58,7 @@ Public Sub UploadControls()
     Dim headers As Variant, data As Variant
     Dim conn As Object, inTrans As Boolean
     Dim uploaded As Long
+    Dim sqlUser As String
 
     On Error GoTo Fail
 
@@ -76,11 +78,17 @@ Public Sub UploadControls()
     CheckForCellErrors data
 
     ' ---- Upload ----
+    sqlUser = GetSqlUser()
+    If Len(sqlUser) = 0 Then
+        MsgBox "Upload cancelled - an Entra login (email) is required.", vbExclamation
+        Exit Sub
+    End If
+
     Application.StatusBar = "Connecting to " & SQL_SERVER & " (complete the MFA sign-in)..."
     Set conn = CreateObject("ADODB.Connection")
     conn.ConnectionTimeout = 120                  ' time to complete the MFA prompt
     conn.CommandTimeout = 300
-    conn.Open BuildConnectionString()
+    conn.Open BuildConnectionString(sqlUser)
 
     conn.BeginTrans
     inTrans = True
@@ -120,15 +128,40 @@ Fail:
     MsgBox "Upload failed - nothing was uploaded, copied or cleared." & vbNewLine & vbNewLine & msg, vbCritical
 End Sub
 
-Private Function BuildConnectionString() As String
-    Dim s As String
-    s = "Provider=" & OLEDB_PROVIDER & ";" & _
+' ActiveDirectoryInteractive requires a User ID (the Entra login / email).
+Private Function BuildConnectionString(ByVal sqlUser As String) As String
+    BuildConnectionString = "Provider=" & OLEDB_PROVIDER & ";" & _
         "Data Source=tcp:" & SQL_SERVER & ",1433;" & _
         "Initial Catalog=" & SQL_DATABASE & ";" & _
-        "Authentication=ActiveDirectoryInteractive;"
-    If Len(SQL_USER) > 0 Then s = s & "User ID=" & SQL_USER & ";"
-    BuildConnectionString = s
+        "Authentication=ActiveDirectoryInteractive;" & _
+        "User ID=" & sqlUser & ";"
 End Function
+
+' Returns SQL_USER if set; otherwise the login saved on this PC, asking for it
+' (and saving it) the first time. Returns "" if the user cancels.
+Private Function GetSqlUser() As String
+    Dim u As String
+    If Len(SQL_USER) > 0 Then
+        GetSqlUser = SQL_USER
+        Exit Function
+    End If
+
+    u = GetSetting("UploadControlsToSQL", "Login", "User", "")
+    If Len(u) = 0 Then
+        u = Trim$(InputBox("Enter your Microsoft Entra login (work email) for " & SQL_SERVER & ":", _
+                           "SQL sign-in"))
+        If Len(u) > 0 Then SaveSetting "UploadControlsToSQL", "Login", "User", u
+    End If
+    GetSqlUser = u
+End Function
+
+' Run this if you typed the wrong login; you'll be asked again on the next upload.
+Public Sub ResetSqlLogin()
+    On Error Resume Next
+    DeleteSetting "UploadControlsToSQL", "Login", "User"
+    On Error GoTo 0
+    MsgBox "Saved SQL login cleared.", vbInformation
+End Sub
 
 ' Inserts every non-blank row of data as multi-row parameterized INSERTs.
 ' Parameter types are taken from the table's own column definitions.
