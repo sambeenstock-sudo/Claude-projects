@@ -1,0 +1,107 @@
+' =============================================================================
+' Code for the UserForm "frmPickPrograms" used by the AddNextPYRows macro.
+'
+' Setup (one time, per workbook):
+'   1. In the VBA editor (Alt+F11): Insert > UserForm.
+'   2. In the Properties window (F4) set (Name) to:  frmPickPrograms
+'   3. Leave the form empty - the code below adds the list and buttons itself.
+'   4. Double-click the form, delete whatever code is there, and paste
+'      everything below the line of dashes.
+' -----------------------------------------------------------------------------
+Option Explicit
+
+Private lst As MSForms.ListBox
+Private WithEvents btnAll As MSForms.CommandButton
+Private WithEvents btnNone As MSForms.CommandButton
+Private WithEvents btnOK As MSForms.CommandButton
+Private WithEvents btnCancel As MSForms.CommandButton
+Private mCancelled As Boolean
+
+Private Sub UserForm_Initialize()
+    Me.Caption = "Choose programs"
+    Me.Width = 340
+    Me.Height = 420
+    mCancelled = True
+
+    Set lst = Me.Controls.Add("Forms.ListBox.1", "lstPrograms")
+    With lst
+        .Left = 8
+        .Top = 8
+        .Width = Me.InsideWidth - 16
+        .Height = Me.InsideHeight - 50
+        .MultiSelect = fmMultiSelectMulti
+        .ListStyle = fmListStyleOption     ' shows a checkbox per item
+    End With
+
+    Set btnAll = AddButton("btnAll", "Select all", 8)
+    Set btnNone = AddButton("btnNone", "Clear all", 80)
+    Set btnOK = AddButton("btnOK", "OK", Me.InsideWidth - 152)
+    Set btnCancel = AddButton("btnCancel", "Cancel", Me.InsideWidth - 80)
+    btnOK.Default = True
+    btnCancel.Cancel = True
+End Sub
+
+Private Function AddButton(ByVal name As String, ByVal caption As String, ByVal leftPos As Single) As MSForms.CommandButton
+    Dim b As MSForms.CommandButton
+    Set b = Me.Controls.Add("Forms.CommandButton.1", name)
+    b.Caption = caption
+    b.Left = leftPos
+    b.Top = Me.InsideHeight - 34
+    b.Width = 72
+    b.Height = 24
+    Set AddButton = b
+End Function
+
+' Fills the checklist from a 0-based array of values.
+Public Sub LoadItems(items As Variant)
+    Dim i As Long
+    lst.Clear
+    For i = LBound(items) To UBound(items)
+        lst.AddItem CStr(items(i))
+    Next i
+End Sub
+
+Public Property Get Cancelled() As Boolean
+    Cancelled = mCancelled
+End Property
+
+' 0-based positions of the checked items, in list order.
+Public Property Get SelectedIndexes() As Collection
+    Dim c As New Collection, i As Long
+    For i = 0 To lst.ListCount - 1
+        If lst.Selected(i) Then c.Add i
+    Next i
+    Set SelectedIndexes = c
+End Property
+
+Private Sub btnAll_Click()
+    Dim i As Long
+    For i = 0 To lst.ListCount - 1: lst.Selected(i) = True: Next i
+End Sub
+
+Private Sub btnNone_Click()
+    Dim i As Long
+    For i = 0 To lst.ListCount - 1: lst.Selected(i) = False: Next i
+End Sub
+
+Private Sub btnOK_Click()
+    If SelectedIndexes.Count = 0 Then
+        MsgBox "Check at least one program.", vbExclamation
+        Exit Sub
+    End If
+    mCancelled = False
+    Me.Hide
+End Sub
+
+Private Sub btnCancel_Click()
+    mCancelled = True
+    Me.Hide
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then   ' the X button
+        Cancel = True
+        mCancelled = True
+        Me.Hide
+    End If
+End Sub

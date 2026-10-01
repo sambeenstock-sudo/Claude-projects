@@ -466,3 +466,212 @@ Private Function LastUsedRow(rng As Range) As Long
                          SearchOrder:=xlByRows, SearchDirection:=xlPrevious)
     If Not found Is Nothing Then LastUsedRow = found.Row
 End Function
+
+'===============================================================================
+' AddNextPYRows
+'
+' 1. Shows a checklist (UserForm "frmPickPrograms") of every distinct Program
+'    in ELR Tabular.
+' 2. For each chosen Program, in list order:
+'      - gets its distinct PY values from ELR Tabular,
+'      - finds the highest "PY<number>" and adds "PY<number + 1>",
+'      - writes the Program name once per PY value in Controls column A,
+'        starting at the first empty row, with the PY values beside it in
+'        column PY_DEST_COL (same rows).
+'    Programs without any "PY<number>" value are skipped and listed at the end.
+'
+' Needs the UserForm from excel-macros/frmPickPrograms.txt in the workbook.
+'===============================================================================
+Private Const PY_DEST_COL As String = "C"   ' Controls column for the PY values (upload reads PY from C)
+
+Public Sub AddNextPYRows()
+    Dim conn As Object, rs As Object, cmd As Object, frm As Object
+    Dim wsCtl As Worksheet
+    Dim programs() As Variant, nPrograms As Long
+    Dim programType As Long, programPrec As Long, programScale As Long
+    Dim idx As Variant, program As Variant
+    Dim pys As Collection, outRow As Long, i As Long, n As Long
+    Dim outA() As Variant, outPY() As Variant
+    Dim added As Long, skipped As String
+
+    On Error GoTo Fail
+    Set wsCtl = ThisWorkbook.Worksheets(SOURCE_SHEET)
+
+    Set conn = OpenSqlConnection()
+    If conn Is Nothing Then Exit Sub
+
+    ' ---- Distinct programs ----
+    Application.StatusBar = "Reading programs..."
+    Set rs = conn.Execute("SELECT DISTINCT " & QuoteName(PROGRAM_COL_NAME) & " FROM " & SQL_TABLE & _
+                          " WHERE " & QuoteName(PROGRAM_COL_NAME) & " IS NOT NULL" & _
+                          " ORDER BY " & QuoteName(PROGRAM_COL_NAME))
+    programType = rs.Fields(0).Type
+    programPrec = rs.Fields(0).Precision
+    programScale = rs.Fields(0).NumericScale
+    Do While Not rs.EOF
+        ReDim Preserve programs(nPrograms)
+        programs(nPrograms) = rs.Fields(0).Value
+        nPrograms = nPrograms + 1
+        rs.MoveNext
+    Loop
+    rs.Close
+    Application.StatusBar = False
+
+    If nPrograms = 0 Then
+        conn.Close
+        MsgBox "No programs found in " & SQL_TABLE & ".", vbInformation
+        Exit Sub
+    End If
+
+    ' ---- Checklist ----
+    On Error Resume Next
+    Set frm = VBA.UserForms.Add("frmPickPrograms")
+    On Error GoTo Fail
+    If frm Is Nothing Then
+        conn.Close
+        MsgBox "UserForm 'frmPickPrograms' was not found in this workbook." & vbNewLine & _
+               "Add it as described in excel-macros/frmPickPrograms.txt.", vbExclamation
+        Exit Sub
+    End If
+    frm.LoadItems programs
+    frm.Show
+    If frm.Cancelled Then
+        Unload frm
+        conn.Close
+        Exit Sub
+    End If
+
+    ' ---- First empty row on Controls (below anything in A:K) ----
+    outRow = LastUsedRow(wsCtl.Range(SOURCE_COLS)) + 1
+    If outRow < 2 Then outRow = 2
+
+    For Each idx In frm.SelectedIndexes
+        program = programs(idx)
+        Application.StatusBar = "Reading PY values for " & CStr(program) & "..."
+
+        Set cmd = CreateObject("ADODB.Command")
+        Set cmd.ActiveConnection = conn
+        cmd.CommandType = adCmdText
+        cmd.CommandText = "SELECT DISTINCT " & QuoteName(PY_COL_NAME) & " FROM " & SQL_TABLE & _
+                          " WHERE " & QuoteName(PROGRAM_COL_NAME) & " = ?" & _
+                          " AND " & QuoteName(PY_COL_NAME) & " IS NOT NULL"
+        cmd.Parameters.Append MakeParam(cmd, program, programType, programPrec, programScale)
+        Set rs = cmd.Execute
+        Set pys = New Collection
+        Do While Not rs.EOF
+            pys.Add rs.Fields(0).Value
+            rs.MoveNext
+        Loop
+        rs.Close
+
+        Set pys = PYListWithNext(pys)
+        If pys Is Nothing Then
+            skipped = skipped & vbNewLine & "  " & CStr(program)
+        Else
+            n = pys.Count
+            ReDim outA(1 To n, 1 To 1): ReDim outPY(1 To n, 1 To 1)
+            For i = 1 To n
+                outA(i, 1) = program
+                outPY(i, 1) = pys(i)
+            Next i
+            wsCtl.Cells(outRow, 1).Resize(n, 1).Value = outA
+            wsCtl.Cells(outRow, PY_DEST_COL).Resize(n, 1).Value = outPY
+            outRow = outRow + n
+            added = added + n
+        End If
+    Next idx
+
+    Unload frm
+    conn.Close
+    Application.StatusBar = False
+    MsgBox added & " row(s) added to '" & SOURCE_SHEET & "'." & _
+           IIf(Len(skipped) > 0, vbNewLine & vbNewLine & _
+               "Skipped (no PY<number> value found):" & skipped, ""), vbInformation
+    Exit Sub
+
+Fail:
+    Dim msg As String
+    msg = Err.Description
+    On Error Resume Next
+    If Not frm Is Nothing Then Unload frm
+    If Not conn Is Nothing Then
+        If conn.State <> 0 Then conn.Close
+    End If
+    Application.StatusBar = False
+    On Error GoTo 0
+    MsgBox "AddNextPYRows failed." & vbNewLine & vbNewLine & msg, vbCritical
+End Sub
+
+' Returns the PY values ordered PY1, PY2, ... PYn, then PY(n+1), then any other
+' values (e.g. "Prospective Rate Change") alphabetically.
+' Returns Nothing if there is no "PY<number>" value.
+Private Function PYListWithNext(pys As Collection) As Collection
+    Dim numbered As New Collection, others As New Collection, result As New Collection
+    Dim v As Variant, s As String, num As Long, maxNum As Long, found As Boolean
+
+    For Each v In pys
+        s = NormalizeText(CStr(v))
+        If PYNumber(s, num) Then
+            numbered.Add Array(num, v)
+            If Not found Or num > maxNum Then maxNum = num
+            found = True
+        Else
+            others.Add Array(LCase$(s), v)
+        End If
+    Next v
+    If Not found Then Exit Function
+
+    AddSorted numbered, result
+    result.Add "PY" & (maxNum + 1)
+    AddSorted others, result
+    Set PYListWithNext = result
+End Function
+
+' True if s is "PY" followed by a whole number (e.g. "PY3", "py 12"); num gets the number.
+Private Function PYNumber(ByVal s As String, ByRef num As Long) As Boolean
+    Dim rest As String
+    If UCase$(Left$(s, 2)) <> "PY" Then Exit Function
+    rest = Trim$(Mid$(s, 3))
+    If Len(rest) = 0 Or Len(rest) > 9 Then Exit Function
+    If rest Like "*[!0-9]*" Then Exit Function
+    num = CLng(rest)
+    PYNumber = True
+End Function
+
+' Appends the values of (sortKey, value) pairs to result, ordered by sortKey.
+Private Sub AddSorted(pairs As Collection, result As Collection)
+    Dim arr() As Variant, tmp As Variant, i As Long, j As Long, n As Long
+    n = pairs.Count
+    If n = 0 Then Exit Sub
+    ReDim arr(1 To n)
+    For i = 1 To n: arr(i) = pairs(i): Next i
+    For i = 2 To n
+        tmp = arr(i)
+        j = i - 1
+        Do While j >= 1
+            If arr(j)(0) <= tmp(0) Then Exit Do
+            arr(j + 1) = arr(j)
+            j = j - 1
+        Loop
+        arr(j + 1) = tmp
+    Next i
+    For i = 1 To n: result.Add arr(i)(1): Next i
+End Sub
+
+' Asks for the login if needed and opens the connection (MFA sign-in).
+' Returns Nothing if the user cancels the login prompt.
+Private Function OpenSqlConnection() As Object
+    Dim sqlUser As String, conn As Object
+    sqlUser = GetSqlUser()
+    If Len(sqlUser) = 0 Then
+        MsgBox "Cancelled - an Entra login (email) is required.", vbExclamation
+        Exit Function
+    End If
+    Application.StatusBar = "Connecting to " & SQL_SERVER & " (complete the MFA sign-in)..."
+    Set conn = CreateObject("ADODB.Connection")
+    conn.ConnectionTimeout = 120
+    conn.CommandTimeout = 300
+    conn.Open BuildConnectionString(sqlUser)
+    Application.StatusBar = False
+    Set OpenSqlConnection = conn
+End Function
