@@ -1,7 +1,8 @@
 {
   // Large loss table - Deneb, Vega provider (not Vega-Lite)
   // Fields: Claim Number, Program Name, Clean Line of Business, State, Date of Loss,
-  //         Large Loss Incurred, Description of Loss
+  //         Large Loss Incurred, Description of Loss,
+  //         Loss Type Label + Threshold Label (measures for the summary line - optional)
   "$schema": "https://vega.github.io/schema/vega/v5.json",
   "autosize": "none",
   "padding": 0,
@@ -15,8 +16,11 @@
     {"name": "bodyY", "update": "headY + headH"},
     {"name": "bodyH", "update": "max(rowH, height - bodyY - totalH)"},
     {"name": "tableW", "update": "width - 8"},
-    {"name": "descX", "value": 552},
+    {"name": "descX", "value": 752},
     {"name": "tileW", "update": "(tableW - 4 - 36) / 4"},
+    // Slicer selections for the summary line (blank if the measures aren't in the visual)
+    {"name": "lossType", "update": "length(data('dataset')) && isValid(data('dataset')[0]['Loss Type Label']) ? toString(data('dataset')[0]['Loss Type Label']) : ''"},
+    {"name": "threshold", "update": "length(data('dataset')) && isValid(data('dataset')[0]['Threshold Label']) ? (indexof(toString(data('dataset')[0]['Threshold Label']), '$') === 0 ? '' : '$') + toString(data('dataset')[0]['Threshold Label']) : ''"},
     {"name": "nRows", "update": "length(data('sorted'))"},
     {"name": "contentH", "update": "nRows * rowH"},
     {"name": "maxScroll", "update": "max(0, contentH - bodyH)"},
@@ -78,6 +82,8 @@
         {"type": "formula", "as": "DateText", "expr": "datum.LossDate ? timeFormat(datum.LossDate, '%-m/%-d/%Y') : ''"},
         // Sort keys - one per sortable column
         {"type": "formula", "as": "kClaim", "expr": "toString(datum['Claim Number'])"},
+        {"type": "formula", "as": "kProg", "expr": "lower(toString(datum['Program Name']))"},
+        {"type": "formula", "as": "kLob", "expr": "lower(toString(datum['Clean Line of Business']))"},
         {"type": "formula", "as": "kState", "expr": "toString(datum.State)"},
         {"type": "formula", "as": "kDate", "expr": "datum.LossDate ? +datum.LossDate : 0"},
         {"type": "formula", "as": "kInc", "expr": "datum.Incurred"},
@@ -130,7 +136,7 @@
       "transform": [
         {
           "type": "formula", "as": "list",
-          "expr": "[{i: 0, label: 'CLAIMS', value: format(datum.n, ','), note: 'above threshold'}, {i: 1, label: 'TOTAL INCURRED', value: replace(format(datum.total, '$.3~s'), 'k', 'K'), note: format(datum.total, '$,.0f')}, {i: 2, label: 'LARGEST CLAIM', value: replace(format(datum.largest, '$.3~s'), 'k', 'K'), note: length(data('top')) ? toString(data('top')[0]['Claim Number']) + ' · ' + data('top')[0].State : ''}, {i: 3, label: 'AVERAGE CLAIM', value: replace(format(datum.avg, '$.3~s'), 'k', 'K'), note: 'per large loss'}]"
+          "expr": "[{i: 0, label: 'CLAIMS', value: format(datum.n, ','), note: threshold ? '≥ ' + threshold + ' each' : 'above threshold'}, {i: 1, label: 'TOTAL INCURRED', value: replace(format(datum.total, '$.3~s'), 'k', 'K'), note: format(datum.total, '$,.0f')}, {i: 2, label: 'LARGEST CLAIM', value: replace(format(datum.largest, '$.3~s'), 'k', 'K'), note: length(data('top')) ? toString(data('top')[0]['Claim Number']) + ' · ' + data('top')[0].State : ''}, {i: 3, label: 'AVERAGE CLAIM', value: replace(format(datum.avg, '$.3~s'), 'k', 'K'), note: 'per large loss'}]"
         },
         {"type": "flatten", "fields": ["list"], "as": ["k"]},
         {"type": "project", "fields": ["k.i", "k.label", "k.value", "k.note"], "as": ["i", "label", "value", "note"]}
@@ -138,19 +144,20 @@
     },
     {
       "name": "cols",
+      // x = text anchor; x1 / x2 = clickable header area
       "values": [
-        {"key": "kClaim", "label": "Claim number", "x": 12, "align": "left", "defDesc": false},
-        {"key": "kState", "label": "State", "x": 170, "align": "left", "defDesc": false},
-        {"key": "kDate", "label": "Date of loss", "x": 236, "align": "left", "defDesc": true},
-        {"key": "kInc", "label": "Large loss incurred", "x": 500, "align": "right", "defDesc": true},
-        {"key": "kDesc", "label": "Description of loss", "x": 552, "align": "left", "defDesc": false}
+        {"key": "kClaim", "label": "Claim number", "x": 12, "x1": 4, "x2": 150, "align": "left", "defDesc": false},
+        {"key": "kProg", "label": "Program", "x": 160, "x1": 152, "x2": 310, "align": "left", "defDesc": false},
+        {"key": "kLob", "label": "Line of business", "x": 320, "x1": 312, "x2": 430, "align": "left", "defDesc": false},
+        {"key": "kState", "label": "State", "x": 440, "x1": 432, "x2": 488, "align": "left", "defDesc": false},
+        {"key": "kDate", "label": "Date of loss", "x": 496, "x1": 488, "x2": 584, "align": "left", "defDesc": true},
+        {"key": "kInc", "label": "Large loss incurred", "x": 720, "x1": 584, "x2": 732, "align": "right", "defDesc": true},
+        {"key": "kDesc", "label": "Description of loss", "x": 752, "x1": 744, "x2": 0, "align": "left", "defDesc": false}
       ],
       "transform": [
         {"type": "formula", "as": "active", "expr": "datum.key === sortState.key"},
         {"type": "formula", "as": "text", "expr": "datum.label + (datum.active ? (sortState.desc ? '  ▼' : '  ▲') : '')"},
-        // Click area for each header: from the column's left edge to the next column
-        {"type": "formula", "as": "x1", "expr": "datum.align === 'right' ? 340 : datum.x - 8"},
-        {"type": "formula", "as": "x2", "expr": "datum.key === 'kClaim' ? 162 : datum.key === 'kState' ? 228 : datum.key === 'kDate' ? 340 : datum.key === 'kInc' ? 512 : tableW"}
+        {"type": "formula", "as": "x2", "expr": "datum.x2 || tableW"}
       ]
     }
   ],
@@ -167,7 +174,7 @@
       "encode": {
         "update": {
           "x": {"value": 4}, "y": {"value": 30}, "baseline": {"value": "top"}, "fontSize": {"value": 11.5}, "fill": {"value": "#8a8984"},
-          "text": {"signal": "(datum.nProg === 1 ? toString(data('top')[0]['Program Name']) : datum.nProg + ' programs') + '  ·  ' + (datum.nLob === 1 ? toString(data('top')[0]['Clean Line of Business']) : datum.nLob + ' lines of business')"}
+          "text": {"signal": "(datum.nProg === 1 ? toString(data('top')[0]['Program Name']) : datum.nProg + ' programs') + '  ·  ' + (datum.nLob === 1 ? toString(data('top')[0]['Clean Line of Business']) : datum.nLob + ' lines of business') + (lossType ? '  ·  Loss type: ' + lossType : '') + (threshold ? '  ·  Large loss ≥ ' + threshold : '')"}
         }
       }
     },
@@ -245,19 +252,27 @@
         },
         {
           "type": "text", "interactive": false, "from": {"data": "rows"},
-          "encode": {"update": {"x": {"value": 12}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Claim Number"}, "fontSize": {"value": 12}, "fill": {"value": "#0b0b0b"}, "limit": {"value": 150}}}
+          "encode": {"update": {"x": {"value": 12}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Claim Number"}, "fontSize": {"value": 12}, "fill": {"value": "#0b0b0b"}, "limit": {"value": 140}}}
         },
         {
           "type": "text", "interactive": false, "from": {"data": "rows"},
-          "encode": {"update": {"x": {"value": 170}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "State"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+          "encode": {"update": {"x": {"value": 160}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Program Name"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}, "limit": {"value": 148}}}
         },
         {
           "type": "text", "interactive": false, "from": {"data": "rows"},
-          "encode": {"update": {"x": {"value": 236}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "DateText"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+          "encode": {"update": {"x": {"value": 320}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Clean Line of Business"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}, "limit": {"value": 110}}}
         },
         {
           "type": "text", "interactive": false, "from": {"data": "rows"},
-          "encode": {"update": {"x": {"value": 500}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.Incurred, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}
+          "encode": {"update": {"x": {"value": 440}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "State"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 496}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "DateText"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 720}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.Incurred, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}
         },
         {
           // Description - one line, cut with … ; full text is in the tooltip
@@ -312,11 +327,11 @@
     },
     {
       "type": "text", "interactive": false, "from": {"data": "stats"},
-      "encode": {"update": {"x": {"value": 170}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.n, ',') + (datum.n === 1 ? ' claim' : ' claims')"}, "fontSize": {"value": 11.5}, "fill": {"value": "#8a8984"}}}
+      "encode": {"update": {"x": {"value": 160}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.n, ',') + (datum.n === 1 ? ' claim' : ' claims')"}, "fontSize": {"value": 11.5}, "fill": {"value": "#8a8984"}}}
     },
     {
       "type": "text", "interactive": false, "from": {"data": "stats"},
-      "encode": {"update": {"x": {"value": 500}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.total, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 700}, "fill": {"value": "#0b0b0b"}}}
+      "encode": {"update": {"x": {"value": 720}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.total, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 700}, "fill": {"value": "#0b0b0b"}}}
     },
     {
       "type": "text", "interactive": false,
