@@ -763,3 +763,83 @@ Private Function WheelHookProc(ByVal nCode As Long, ByVal wParam As Long, ByRef 
 
     WheelHookProc = CallNextHookEx(mWheelHook, nCode, wParam, lParam)
 End Function
+
+'===============================================================================
+' CheckProgramPYs - diagnostic. Writes a sheet "PY Check" listing, for every
+' program in column B of the "ELR Tabular" sheet, the PY values found in
+' column C on that program's rows, the highest PY<number>, and the row numbers
+' where that highest PY appears. Nothing else is changed.
+'===============================================================================
+Public Sub CheckProgramPYs()
+    Dim wsPY As Worksheet, wsOut As Worksheet
+    Dim progs As Variant, pyVals As Variant, lastRow As Long, r As Long
+    Dim info As Object, key As String, rec As Variant, num As Long
+    Dim k As Variant, outRow As Long
+
+    Set wsPY = ThisWorkbook.Worksheets(PY_SHEET)
+    lastRow = wsPY.Cells(wsPY.Rows.Count, PY_SHEET_PROGRAM_COL).End(xlUp).Row
+    If lastRow < 2 Then
+        MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
+        Exit Sub
+    End If
+    progs = wsPY.Range(PY_SHEET_PROGRAM_COL & "1:" & PY_SHEET_PROGRAM_COL & lastRow).Value
+    pyVals = wsPY.Range(PY_SHEET_PY_COL & "1:" & PY_SHEET_PY_COL & lastRow).Value
+
+    ' rec = Array(name, rowCount, distinct PY list, highest, rows with highest)
+    Set info = CreateObject("Scripting.Dictionary")
+    For r = 2 To lastRow
+        If Not IsError(progs(r, 1)) And Not IsEmpty(progs(r, 1)) Then
+            key = LCase$(NormalizeText(CStr(progs(r, 1))))
+            If Len(key) > 0 Then
+                If info.Exists(key) Then
+                    rec = info.Item(key)
+                Else
+                    rec = Array(progs(r, 1), 0, "", -1, "")
+                End If
+                rec(1) = rec(1) + 1
+                If Not IsError(pyVals(r, 1)) Then
+                    If PYNumber(NormalizeText(CStr(pyVals(r, 1))), num) Then
+                        If InStr(", " & rec(2) & ",", ", PY" & num & ",") = 0 Then
+                            rec(2) = rec(2) & IIf(Len(rec(2)) > 0, ", ", "") & "PY" & num
+                        End If
+                        If num > rec(3) Then
+                            rec(3) = num
+                            rec(4) = CStr(r)
+                        ElseIf num = rec(3) Then
+                            rec(4) = rec(4) & ", " & r
+                        End If
+                    End If
+                End If
+                info.Item(key) = rec
+            End If
+        End If
+    Next r
+
+    On Error Resume Next
+    Set wsOut = ThisWorkbook.Worksheets("PY Check")
+    On Error GoTo 0
+    If wsOut Is Nothing Then
+        Set wsOut = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+        wsOut.Name = "PY Check"
+    End If
+    wsOut.Cells.Clear
+    wsOut.Range("A1:F1").Value = Array("Program (col " & PY_SHEET_PROGRAM_COL & ")", "Rows", _
+        "PY values found (col " & PY_SHEET_PY_COL & ")", "Highest", "Next", "Rows with highest PY")
+    outRow = 2
+    For Each k In info.Keys
+        rec = info.Item(k)
+        wsOut.Cells(outRow, 1).Value = rec(0)
+        wsOut.Cells(outRow, 2).Value = rec(1)
+        wsOut.Cells(outRow, 3).Value = rec(2)
+        If rec(3) >= 0 Then
+            wsOut.Cells(outRow, 4).Value = "PY" & rec(3)
+            wsOut.Cells(outRow, 5).Value = "PY" & (rec(3) + 1)
+        End If
+        wsOut.Cells(outRow, 6).NumberFormat = "@"
+        wsOut.Cells(outRow, 6).Value = rec(4)
+        outRow = outRow + 1
+    Next k
+    wsOut.Rows(1).Font.Bold = True
+    wsOut.Columns("A:F").AutoFit
+    wsOut.Activate
+End Sub
