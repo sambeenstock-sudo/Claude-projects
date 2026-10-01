@@ -10,10 +10,11 @@ the orange outline on the current PY. Each has a header with:
 
 | File | What it is |
 |---|---|
-| `elr-print-programs.deneb.jsonc` | Programs only, no LOBs and no expand. Shrinks to fit everything on one page. |
+| `elr-print-programs.deneb.jsonc` | Programs only, no LOBs and no expand. Letter portrait: one page when it fits (up to 36 rows), otherwise split evenly over 2 pages (`printPage`). |
 | `elr-print-lobs.deneb.jsonc` | Programs with every LOB listed, split across pages (`printPage`, `rowsPerPage`). |
 | `elr-print-url.dax` | Measures for the two print buttons on the ELR tab (open the print report with the same filters). |
-| `print-programs.png`, `print-lobs-page1.png`, `print-lobs-page2.png` | Renders with the sample data. |
+| `SETUP.md` | Step-by-step setup: print reports, buttons, exporting, troubleshooting. |
+| `print-programs.png`, `print-programs-long-page1/2.png`, `print-lobs-page1.png`, `print-lobs-page2.png` | Renders with the sample data. |
 | `build.py` | Regenerates both specs from `../elr-dashboard/elr-dashboard.deneb.jsonc`, so the data logic stays identical. |
 
 Fields: the same as the ELR dashboard visual, plus `As Of Label` (or `ELR Evaluation Date`) and

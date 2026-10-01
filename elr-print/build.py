@@ -20,16 +20,21 @@ def spec(expanded):
     {"name": "asOfText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['As Of Label']) ? toString(data('dataset')[0]['As Of Label']) : length(data('dataset')) && isValid(data('dataset')[0]['ELR Evaluation Date']) ? 'As of ' + timeFormat(toDate(data('dataset')[0]['ELR Evaluation Date']), '%%m/%%d/%%Y') : ''"},
     {"name": "filterText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['ELR Filter Summary']) ? toString(data('dataset')[0]['ELR Filter Summary']) : ''"}
   ],
-''' % (230 if expanded else 250, '''    // ── Paging: change printPage to 1, 2, 3 ... on each print page; rowsPerPage must fit the page height ──
+''' % (230 if expanded else 240, '''    // ── Paging: change printPage to 1, 2, 3 ... on each print page; rowsPerPage must fit the page height ──
     {"name": "printPage", "value": 1},
     {"name": "rowsPerPage", "value": 40},
-''' if expanded else '')
+''' if expanded else '''    // ── Paging: set printPage to 1 on the first print page and 2 on the second.
+    //    Up to maxRowsPerPage rows fit on one Letter portrait page; more than that splits
+    //    evenly over two pages (page 2 is blank when everything fits on page 1) ──
+    {"name": "printPage", "value": 1},
+    {"name": "maxRowsPerPage", "value": 36},
+''')
     size = ('''  // Width fills the visual; every row is a fixed 20 px (fits rowsPerPage rows on a Letter portrait page)
   "width": "container",
   "height": {"step": 20},
-''' if expanded else '''  // Fills the visual: rows shrink to fit, text scales with the row height
+''' if expanded else '''  // Width fills the visual; every row is a fixed 24 px (fits maxRowsPerPage rows on a Letter portrait page)
   "width": "container",
-  "height": "container",
+  "height": {"step": 24},
 ''')
     tail_tf = '''
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
@@ -73,6 +78,16 @@ def spec(expanded):
       "calculate": "(datum.IsActive ? '0' : '1' + datum.Programs) + '\\\\t' + (datum.Level === 'Section' ? '0' : '1' + datum.RowProgram)",
       "as": "RowKey"
     },
+    // Page break: one page if everything fits, otherwise rows split evenly over the pages
+    {"window": [{"op": "dense_rank", "as": "RowIdx"}], "sort": [{"field": "RowKey"}]},
+    {"joinaggregate": [{"op": "max", "field": "RowIdx", "as": "NRows"}]},
+    {"calculate": "ceil(datum.NRows / maxRowsPerPage)", "as": "NPages"},
+    {"calculate": "ceil(datum.NRows / datum.NPages)", "as": "PageRows"},
+    {"filter": "ceil(datum.RowIdx / datum.PageRows) === printPage"},
+    // First row on the page: if it continues a section, say so above the table
+    {"calculate": "datum.RowIdx === (printPage - 1) * datum.PageRows + 1", "as": "PageFirst"},
+    {"calculate": "datum.Level === 'Section' ? '' : datum.SectionLabel + ' (CONTINUED)'", "as": "ContSection"},
+    {"calculate": "''", "as": "ContProgram"},
 '''
     tf += '''    // First record of each row (labels, dividers) and of the whole table (header)
     {"window": [{"op": "row_number", "as": "RowRank"}], "groupby": ["RowKey"]},
@@ -80,10 +95,7 @@ def spec(expanded):
   ],
 '''
     # font size helpers
-    if expanded:
-        fs = lambda big, small: str(big)
-    else:
-        fs = lambda big, small: '{"expr": "clamp(bandwidth(\'y\') * %s, 6.5, %s)"}' % (round(big/30, 3), big)
+    fs = lambda big, small: str(big)
     T = '''
   "encoding": {
     "y": {"field": "RowKey", "type": "ordinal", "axis": null, "scale": {"paddingInner": 0, "paddingOuter": 0}}
@@ -263,7 +275,7 @@ def spec(expanded):
       "transform": [{"filter": "datum.TableRank === 1"}],
       "mark": {"type": "text", "align": "right", "baseline": "alphabetic", "fontSize": 10.5, "color": "#8a8984"},
       "encoding": {"x": {"value": "width"}, "y": {"value": -104}, "text": {"field": "PageText"}}
-    },''' if expanded else '')
+    },''')
     contMarks = ''',
     {
       // "(continued)" labels when the page starts part-way through a section / program
@@ -275,16 +287,16 @@ def spec(expanded):
       "transform": [{"filter": "datum.PageFirst && datum.RowRank === 1"}],
       "mark": {"type": "text", "align": "left", "baseline": "alphabetic", "fontSize": 11, "fontWeight": 600, "fontStyle": "italic", "color": "#52514e", "limit": {"expr": "labelWidth - 12"}},
       "encoding": {"x": {"value": {"expr": "-labelWidth + 4"}}, "y": {"value": -8}, "text": {"field": "ContProgram"}}
-    }''' if expanded else ''
+    }'''
     countExpr = ("datum.NProg + (datum.NProg === 1 ? ' program' : ' programs') + '  ·  ' + datum.NLob + (datum.NLob === 1 ? ' line of business' : ' lines of business') + (asOfText ? '  ·  ' + asOfText : '')" if expanded
                  else "datum.NProg + (datum.NProg === 1 ? ' program' : ' programs') + (asOfText ? '  ·  ' + asOfText : '')")
     # count text uses datum -> must be a field, not value expr
-    body = T % dict(fsSec=fs(10, 0), fsProg=fs(12, 0) if not expanded else '11.5', fsVal=fs(11.5, 0) if not expanded else '11',
-                    radius=4 if expanded else 5, labPad=12 if expanded else 8, segLabel=segLabel, title=title, countExpr=countExpr, pageMark=pageMark, contMarks=contMarks)
+    body = T % dict(fsSec=fs(10, 0), fsProg=fs(12, 0) if not expanded else '11.5', fsVal='11.5' if not expanded else '11',
+                    radius=4 if expanded else 5, labPad=12, segLabel=segLabel, title=title, countExpr=countExpr, pageMark=pageMark, contMarks=contMarks)
     body = body.replace('"text": {"value": {"expr": "%s"}}' % countExpr, '"text": {"field": "CountText"}')
     tf2 = tf.replace('''    // First record of each row''', '''    {"calculate": "%s", "as": "CountText"},
-%s    // First record of each row''' % (countExpr, '''    {"calculate": "'Page ' + printPage + ' of ' + datum.NPages", "as": "PageText"},
-''' if expanded else ''))
+    {"calculate": "'Page ' + printPage + ' of ' + datum.NPages", "as": "PageText"},
+%s    // First record of each row''' % (countExpr, ''))
     return head + params + size + tf2 + body
 
 open('elr-print-programs.deneb.jsonc', 'w').write(spec(False))

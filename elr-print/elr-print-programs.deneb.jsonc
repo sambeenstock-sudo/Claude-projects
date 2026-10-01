@@ -6,14 +6,19 @@
   "data": {"name": "dataset"},
   "params": [
     // Pixel width of the label column on the left
-    {"name": "labelWidth", "value": 250},
+    {"name": "labelWidth", "value": 240},
+    // ── Paging: set printPage to 1 on the first print page and 2 on the second.
+    //    Up to maxRowsPerPage rows fit on one Letter portrait page; more than that splits
+    //    evenly over two pages (page 2 is blank when everything fits on page 1) ──
+    {"name": "printPage", "value": 1},
+    {"name": "maxRowsPerPage", "value": 36},
     // Header text read straight from the fields (blank if a field isn't in the visual)
     {"name": "asOfText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['As Of Label']) ? toString(data('dataset')[0]['As Of Label']) : length(data('dataset')) && isValid(data('dataset')[0]['ELR Evaluation Date']) ? 'As of ' + timeFormat(toDate(data('dataset')[0]['ELR Evaluation Date']), '%m/%d/%Y') : ''"},
     {"name": "filterText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['ELR Filter Summary']) ? toString(data('dataset')[0]['ELR Filter Summary']) : ''"}
   ],
-  // Fills the visual: rows shrink to fit, text scales with the row height
+  // Width fills the visual; every row is a fixed 24 px (fits maxRowsPerPage rows on a Letter portrait page)
   "width": "container",
-  "height": "container",
+  "height": {"step": 24},
   "transform": [
     // Column order from the PY field, tolerant of how the values are written:
     // "PY1" / "PY 1" / 1 -> 1 ... ; anything containing "CAT" -> 101; containing "rate" -> 100
@@ -82,7 +87,18 @@
       "calculate": "(datum.IsActive ? '0' : '1' + datum.Programs) + '\\t' + (datum.Level === 'Section' ? '0' : '1' + datum.RowProgram)",
       "as": "RowKey"
     },
+    // Page break: one page if everything fits, otherwise rows split evenly over the pages
+    {"window": [{"op": "dense_rank", "as": "RowIdx"}], "sort": [{"field": "RowKey"}]},
+    {"joinaggregate": [{"op": "max", "field": "RowIdx", "as": "NRows"}]},
+    {"calculate": "ceil(datum.NRows / maxRowsPerPage)", "as": "NPages"},
+    {"calculate": "ceil(datum.NRows / datum.NPages)", "as": "PageRows"},
+    {"filter": "ceil(datum.RowIdx / datum.PageRows) === printPage"},
+    // First row on the page: if it continues a section, say so above the table
+    {"calculate": "datum.RowIdx === (printPage - 1) * datum.PageRows + 1", "as": "PageFirst"},
+    {"calculate": "datum.Level === 'Section' ? '' : datum.SectionLabel + ' (CONTINUED)'", "as": "ContSection"},
+    {"calculate": "''", "as": "ContProgram"},
     {"calculate": "datum.NProg + (datum.NProg === 1 ? ' program' : ' programs') + (asOfText ? '  ·  ' + asOfText : '')", "as": "CountText"},
+    {"calculate": "'Page ' + printPage + ' of ' + datum.NPages", "as": "PageText"},
     // First record of each row (labels, dividers) and of the whole table (header)
     {"window": [{"op": "row_number", "as": "RowRank"}], "groupby": ["RowKey"]},
     {"window": [{"op": "row_number", "as": "TableRank"}]}
@@ -106,7 +122,7 @@
     {
       // Section headers - ACTIVE / INACTIVE PROGRAMS
       "transform": [{"filter": "datum.Level === 'Section' && datum.RowRank === 1"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": {"expr": "clamp(bandwidth('y') * 0.333, 6.5, 10)"}, "fontWeight": 700, "color": "#8a8984"},
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10, "fontWeight": 700, "color": "#8a8984"},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 4"}},
         "text": {"field": "SectionLabel"}
@@ -115,7 +131,7 @@
     {
       // Program names
       "transform": [{"filter": "datum.Level === 'Program' && datum.RowRank === 1"}],
-      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": {"expr": "clamp(bandwidth('y') * 0.4, 6.5, 12)"}, "fontWeight": 600, "limit": {"expr": "labelWidth - 12"}},
+      "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 12, "fontWeight": 600, "limit": {"expr": "labelWidth - 12"}},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 4"}},
         "text": {"field": "RowProgram"},
@@ -135,7 +151,7 @@
             "orient": "top",
             "labelExpr": "datum.value == 100 ? ['Prospective', 'rate change'] : datum.value == 101 ? ['CAT Loss+', 'ALAE ratio*'] : datum.value == 99 ? ['', 'Other'] : ['', 'PY' + datum.value]",
             "labelFontWeight": 600, "labelColor": "#52514e", "labelFontSize": 10.5,
-            "labelPadding": 8, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 12,
+            "labelPadding": 12, "labelBaseline": "bottom", "labelAngle": 0, "labelLineHeight": 12,
             "labelOverlap": false, "domain": false, "ticks": false, "grid": false
           },
           // PY1-PY6, rate change and CAT always show; extra PYs (PY7...) are added automatically
@@ -149,7 +165,7 @@
     {
       // ELR values - bold-ish on program rows, regular on LOB rows
       "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
-      "mark": {"type": "text", "baseline": "middle", "fontSize": {"expr": "clamp(bandwidth('y') * 0.383, 6.5, 11.5)"}},
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
         "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "Value", "type": "quantitative", "format": ".1%"},
@@ -165,7 +181,7 @@
     {
       // Prospective rate change - signed text: increases dark blue, decreases deep orange, zeros muted
       "transform": [{"filter": "datum.Level !== 'Section' && datum.IsRateChange && isValid(datum.Value)"}],
-      "mark": {"type": "text", "baseline": "middle", "fontSize": {"expr": "clamp(bandwidth('y') * 0.383, 6.5, 11.5)"}},
+      "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
         "x": {"field": "Type", "type": "ordinal"},
         "text": {"field": "RateLabel"},
@@ -208,6 +224,12 @@
       }
     },
     {
+      // Page x of y
+      "transform": [{"filter": "datum.TableRank === 1"}],
+      "mark": {"type": "text", "align": "right", "baseline": "alphabetic", "fontSize": 10.5, "color": "#8a8984"},
+      "encoding": {"x": {"value": "width"}, "y": {"value": -104}, "text": {"field": "PageText"}}
+    },
+    {
       // Filter summary (if the ELR Filter Summary measure is in the visual)
       "transform": [{"filter": "datum.TableRank === 1"}],
       "mark": {"type": "text", "align": "left", "baseline": "alphabetic", "fontSize": 10.5, "color": "#8a8984", "limit": {"expr": "width + labelWidth"}},
@@ -234,6 +256,17 @@
       "transform": [{"filter": "datum.TableRank === 1"}],
       "mark": {"type": "rule", "color": "#c9c8c2", "strokeWidth": 1},
       "encoding": {"x": {"value": {"expr": "-labelWidth"}}, "x2": {"value": "width"}, "y": {"value": -54}}
+    },
+    {
+      // "(continued)" labels when the page starts part-way through a section / program
+      "transform": [{"filter": "datum.PageFirst && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "alphabetic", "fontSize": 9.5, "fontWeight": 700, "color": "#8a8984"},
+      "encoding": {"x": {"value": {"expr": "-labelWidth + 4"}}, "y": {"value": -26}, "text": {"field": "ContSection"}}
+    },
+    {
+      "transform": [{"filter": "datum.PageFirst && datum.RowRank === 1"}],
+      "mark": {"type": "text", "align": "left", "baseline": "alphabetic", "fontSize": 11, "fontWeight": 600, "fontStyle": "italic", "color": "#52514e", "limit": {"expr": "labelWidth - 12"}},
+      "encoding": {"x": {"value": {"expr": "-labelWidth + 4"}}, "y": {"value": -8}, "text": {"field": "ContProgram"}}
     }
   ],
 
