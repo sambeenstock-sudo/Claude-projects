@@ -558,7 +558,7 @@ End Function
 Public Sub AddNextPYRows()
     Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
     Dim src As Variant, lastRow As Long, r As Long
-    Dim cProg As Long, cPY As Long, cCur As Long, cSeg As Long, cTreaty As Long, cCode As Long
+    Dim cProg As Long, cPY As Long, cCurrent As Long, cSeg As Long, cTreaty As Long, cCode As Long
     Dim byProgram As Object, segSeen As Object, segments As New Collection
     Dim key As String, v As Variant, entry As Variant, rowList As Collection
     Dim programs() As Variant, names() As Variant, nPrograms As Long
@@ -575,7 +575,7 @@ Public Sub AddNextPYRows()
 
     cProg = wsPY.Columns(PY_SHEET_PROGRAM_COL).Column
     cPY = wsPY.Columns(PY_SHEET_PY_COL).Column
-    cCur = wsPY.Columns(PY_SHEET_CURRENT_COL).Column
+    cCurrent = wsPY.Columns(PY_SHEET_CURRENT_COL).Column
     cSeg = wsPY.Columns(PY_SHEET_SEGMENT_COL).Column
     cTreaty = wsPY.Columns(PY_SHEET_TREATY_COL).Column
     cCode = wsPY.Columns(PY_SHEET_CODE_COL).Column
@@ -675,7 +675,7 @@ Public Sub AddNextPYRows()
         ' X = highest PY number on this program's Current = 1 rows
         x = -1
         For Each v In rowList
-            If IsCurrentFlag(src(v, cCur)) And Not IsError(src(v, cPY)) Then
+            If IsCurrentFlag(src(v, cCurrent)) And Not IsError(src(v, cPY)) Then
                 If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
                     If num > x Then x = num
                 End If
@@ -843,17 +843,17 @@ Private Function WheelHookProc(ByVal nCode As Long, ByVal wParam As LongPtr, ByR
 #Else
 Private Function WheelHookProc(ByVal nCode As Long, ByVal wParam As Long, ByRef lParam As MSLLHOOKSTRUCT) As Long
 #End If
-    Dim delta As Long, rows As Long, top As Long
+    Dim delta As Long, scrollRows As Long, newTop As Long
     On Error Resume Next
 
     If nCode = 0 And wParam = WM_MOUSEWHEEL And Not mWheelList Is Nothing Then
         delta = lParam.mouseData \ &H10000              ' +120 per notch up, -120 down
-        rows = (delta * WHEEL_ROWS_PER_NOTCH) \ 120
-        If rows = 0 Then rows = Sgn(delta)               ' fine-grained touchpads
-        top = mWheelList.TopIndex - rows
-        If top > mWheelList.ListCount - 1 Then top = mWheelList.ListCount - 1
-        If top < 0 Then top = 0
-        mWheelList.TopIndex = top
+        scrollRows = (delta * WHEEL_ROWS_PER_NOTCH) \ 120
+        If scrollRows = 0 Then scrollRows = Sgn(delta)               ' fine-grained touchpads
+        newTop = mWheelList.TopIndex - scrollRows
+        If newTop > mWheelList.ListCount - 1 Then newTop = mWheelList.ListCount - 1
+        If newTop < 0 Then newTop = 0
+        mWheelList.TopIndex = newTop
         WheelHookProc = 1                                ' handled: don't scroll the sheet behind
         Exit Function
     End If
