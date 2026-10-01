@@ -1,5 +1,5 @@
 {
-  // ELR dashboard - PRINT version (programs only, fits one page)
+  // ELR dashboard - PRINT version (programs only, Letter portrait - one page if it fits, otherwise two)
   // Same fields as the ELR dashboard visual, plus (optional, for the header):
   //   As Of Label  (or ELR Evaluation Date)   ·   ELR Filter Summary
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",

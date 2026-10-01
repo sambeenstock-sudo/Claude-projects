@@ -12,7 +12,7 @@ def spec(expanded):
   //   As Of Label  (or ELR Evaluation Date)   ·   ELR Filter Summary
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
   "data": {"name": "dataset"},
-''' % ("programs and LOBs, paged - set printPage on each print page" if expanded else "programs only, fits one page")
+''' % ("programs and LOBs, paged - set printPage on each print page" if expanded else "programs only, Letter portrait - one page if it fits, otherwise two")
     params = '''  "params": [
     // Pixel width of the label column on the left
     {"name": "labelWidth", "value": %d},
