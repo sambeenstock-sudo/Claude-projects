@@ -11,7 +11,8 @@ leaving it as-is once the project has code.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
+- **Purpose:** collection of small standalone projects. `excel-macros/` holds VBA modules (`.bas`)
+  meant to be imported into Excel workbooks via the VBA editor (File > Import File).
 - **Status:** newly initialized, pre-first-commit.
 
 ## Repository structure
