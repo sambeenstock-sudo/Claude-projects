@@ -4,7 +4,8 @@ Attribute VB_Name = "UploadControlsToSQL"
 '
 ' 1. Reads sheet "Controls", columns A:K. Row 1 holds the column names, which
 '    must match column names in the SQL table. Rows 2+ are the data.
-' 2. Inserts the data rows into [dbo].[ELR Tabular] on
+' 2. Inserts the data rows into [dbo].[ELR Tabular] (creating the table on the
+'    first run if it doesn't exist) on
 '    obsidian-sql-1.database.windows.net / Actuary_ProgramPolicies, signing in
 '    with Microsoft Entra MFA (interactive pop-up). All rows go in one
 '    transaction, so either everything is uploaded or nothing is.
@@ -185,6 +186,10 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant)
     Next c
     rowMarkers = "(" & rowMarkers & ")"
 
+    ' First upload: create the table from the row 1 headers. This runs inside
+    ' the upload transaction, so a failed upload also undoes the CREATE.
+    EnsureTableExists conn, headers, data
+
     ' Read the target column types (also validates the column names).
     Set rs = conn.Execute("SELECT TOP (0) " & colList & " FROM " & SQL_TABLE)
     For c = 1 To nCols
@@ -223,6 +228,65 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant)
 
     If Not cmd Is Nothing Then RunBatch cmd, colList, values
     InsertRows = total
+End Function
+
+' Creates SQL_TABLE if it doesn't exist. Column names come from row 1; each
+' column's type is guessed from the values below it:
+'   all numbers -> FLOAT, all dates -> DATETIME2(0), all TRUE/FALSE -> BIT,
+'   anything else (text, mixed or empty) -> NVARCHAR(4000), or NVARCHAR(MAX) if longer.
+Private Sub EnsureTableExists(conn As Object, headers As Variant, data As Variant)
+    Dim rs As Object, c As Long, ddl As String
+
+    Set rs = conn.Execute("SELECT OBJECT_ID(N'" & Replace(SQL_TABLE, "'", "''") & "', N'U')")
+    If Not IsNull(rs.Fields(0).Value) Then
+        rs.Close
+        Exit Sub
+    End If
+    rs.Close
+
+    For c = 1 To UBound(headers, 2)
+        ddl = ddl & IIf(c > 1, "," & vbNewLine, "") & "    " & _
+              QuoteName(Trim$(CStr(headers(1, c)))) & " " & GuessSqlType(data, c) & " NULL"
+    Next c
+    conn.Execute "CREATE TABLE " & SQL_TABLE & " (" & vbNewLine & ddl & vbNewLine & ")", , adCmdText + adExecuteNoRecords
+End Sub
+
+Private Function GuessSqlType(data As Variant, ByVal c As Long) As String
+    Dim r As Long, v As Variant, kind As String, thisKind As String, maxLen As Long
+
+    For r = 1 To UBound(data, 1)
+        v = data(r, c)
+        thisKind = ""
+        Select Case VarType(v)
+            Case vbEmpty
+            Case vbString
+                If Len(v) > 0 Then thisKind = "text"
+                If Len(v) > maxLen Then maxLen = Len(v)
+            Case vbDate
+                thisKind = "date"
+            Case vbBoolean
+                thisKind = "bit"
+            Case vbDouble, vbSingle, vbCurrency, vbInteger, vbLong, vbDecimal, vbByte
+                thisKind = "number"
+            Case Else
+                thisKind = "text"
+        End Select
+        If Len(thisKind) > 0 Then
+            If Len(CStr(v)) > maxLen Then maxLen = Len(CStr(v))
+            If Len(kind) = 0 Then
+                kind = thisKind
+            ElseIf kind <> thisKind Then
+                kind = "text"
+            End If
+        End If
+    Next r
+
+    Select Case kind
+        Case "number": GuessSqlType = "FLOAT"
+        Case "date":   GuessSqlType = "DATETIME2(0)"
+        Case "bit":    GuessSqlType = "BIT"
+        Case Else:     GuessSqlType = IIf(maxLen > 4000, "NVARCHAR(MAX)", "NVARCHAR(4000)")
+    End Select
 End Function
 
 Private Sub RunBatch(cmd As Object, colList As String, values As String)
