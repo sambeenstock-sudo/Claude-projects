@@ -59,7 +59,8 @@
       "groupby": ["Programs", "RowProgram", "RowSegment", "Level", "Type"]
     },
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
-    {"calculate": "datum.CurrentFlag == 1", "as": "IsCurrent"},
+    // Inactive programs are never "current", so they never get the orange outline
+    {"calculate": "datum.CurrentFlag == 1 && datum.IsActive", "as": "IsCurrent"},
     // Text-only columns (no tile): Prospective rate change (100) and CAT Loss+ALAE ratio (101)
     {"calculate": "datum.Type === 100 || datum.Type === 101", "as": "IsTextCol"},
     // Rate change is signed (+/-); the CAT ratio is a plain percentage
