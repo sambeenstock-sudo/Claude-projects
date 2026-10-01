@@ -4,9 +4,10 @@ Attribute VB_Name = "UploadControlsToSQL"
 '
 ' 1. Reads sheet "Controls", columns A:K. Row 1 holds the column names, which
 '    must match column names in the SQL table. Rows 2+ are the data.
-' 2. For rows whose column C (PY) is "Prospective Rate Change" or
-'    "CAT Loss+ALAE Ratio*", deletes any existing row in the table with the same
-'    Program (column A) and PY, so the new row replaces it.
+' 2. For rows whose PY is "Prospective Rate Change" or "CAT Loss+ALAE Ratio*",
+'    deletes any existing row in the table with the same Program and PY, so the
+'    new row replaces it. (The Program and PY columns are found by their row 1
+'    headers on Controls.)
 ' 3. Inserts the data rows into [dbo].[ELR Tabular] (creating the table on the
 '    first run if it doesn't exist) on
 '    obsidian-sql-1.database.windows.net / Actuary_ProgramPolicies, signing in
@@ -35,16 +36,20 @@ Private Const OLEDB_PROVIDER As String = "MSOLEDBSQL19"
 
 Private Const SOURCE_SHEET As String = "Controls"
 Private Const SOURCE_COLS As String = "A:K"
-Private Const DEST_SHEET As String = "Data"      ' <-- change to the sheet that receives the copied rows
+Private Const DEST_SHEET As String = "ELR Tabular"   ' sheet that receives the copied rows
 Private Const DEST_COL As String = "B"
 
 ' Rows with one of these PY values replace the existing row for the same Program.
 ' Compared ignoring case, line breaks and extra spaces; "*" means "anything".
 Private Const REPLACE_PY_VALUES As String = "Prospective Rate Change|CAT Loss+ALAE Ratio*"
-Private Const PROGRAM_COL_NAME As String = "Program"   ' SQL column matched against Controls column A
-Private Const PY_COL_NAME As String = "PY"             ' SQL column matched against Controls column C
-Private Const PROGRAM_SRC_COL As Long = 1              ' column A
-Private Const PY_SRC_COL As Long = 3                   ' column C
+' Program / PY column names: used in SQL and to find those columns in Controls row 1.
+Private Const PROGRAM_COL_NAME As String = "Program"
+Private Const PY_COL_NAME As String = "PY"
+
+' AddNextPYRows reads existing PYs from this sheet (row 1 = headers).
+Private Const PY_SHEET As String = "ELR Tabular"
+Private Const PY_SHEET_PROGRAM_COL As String = "B"
+Private Const PY_SHEET_PY_COL As String = "C"
 ' ------------------------------------------------------------------------------
 
 ' ADO constants (late binding)
@@ -214,7 +219,7 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
     rs.Close
 
     ' Remove the rows these PY values replace (same transaction as the insert).
-    deleted = DeleteReplacedRows(conn, data)
+    deleted = DeleteReplacedRows(conn, headers, data)
 
     rowsPerBatch = MAX_PARAMS_PER_BATCH \ nCols
 
@@ -247,13 +252,16 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
     InsertRows = total
 End Function
 
-' For each row to upload whose PY (column C) is one of REPLACE_PY_VALUES, deletes
-' rows in SQL_TABLE with the same Program (column A) and PY. Returns rows deleted.
-Private Function DeleteReplacedRows(conn As Object, data As Variant) As Long
+' For each row to upload whose PY is one of REPLACE_PY_VALUES, deletes rows in
+' SQL_TABLE with the same Program and PY. Returns rows deleted.
+Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As Variant) As Long
     Dim rs As Object, cmd As Object, done As Object
     Dim r As Long, py As String, key As String, affected As Variant
     Dim programType As Long, programPrec As Long, programScale As Long
-    Dim total As Long
+    Dim total As Long, programCol As Long, pyCol As Long
+
+    programCol = HeaderIndex(headers, PROGRAM_COL_NAME)
+    pyCol = HeaderIndex(headers, PY_COL_NAME)
 
     Set rs = conn.Execute("SELECT TOP (0) " & QuoteName(PROGRAM_COL_NAME) & " FROM " & SQL_TABLE)
     programType = rs.Fields(0).Type
@@ -264,9 +272,9 @@ Private Function DeleteReplacedRows(conn As Object, data As Variant) As Long
     Set done = CreateObject("Scripting.Dictionary")
     For r = 1 To UBound(data, 1)
         If Not RowIsBlank(data, r) Then
-            py = NormalizeText(CStr(data(r, PY_SRC_COL)))
+            py = NormalizeText(CStr(data(r, pyCol)))
             If IsReplacePy(py) Then
-                key = LCase$(CStr(data(r, PROGRAM_SRC_COL))) & "|" & LCase$(py)
+                key = LCase$(CStr(data(r, programCol))) & "|" & LCase$(py)
                 If Not done.Exists(key) Then
                     done.Add key, True
                     Set cmd = CreateObject("ADODB.Command")
@@ -275,7 +283,7 @@ Private Function DeleteReplacedRows(conn As Object, data As Variant) As Long
                     cmd.CommandText = "DELETE FROM " & SQL_TABLE & _
                                       " WHERE " & QuoteName(PROGRAM_COL_NAME) & " = ?" & _
                                       " AND " & SqlNormalize(QuoteName(PY_COL_NAME)) & " = ?"
-                    cmd.Parameters.Append MakeParam(cmd, data(r, PROGRAM_SRC_COL), programType, programPrec, programScale)
+                    cmd.Parameters.Append MakeParam(cmd, data(r, programCol), programType, programPrec, programScale)
                     cmd.Parameters.Append MakeParam(cmd, py, adVarWChar, 0, 0)
                     cmd.Execute affected, , adCmdText + adExecuteNoRecords
                     If Not IsEmpty(affected) Then total = total + CLng(affected)
@@ -284,6 +292,18 @@ Private Function DeleteReplacedRows(conn As Object, data As Variant) As Long
         End If
     Next r
     DeleteReplacedRows = total
+End Function
+
+' Position (1-based) of the header named name in a 1-row headers array.
+Private Function HeaderIndex(headers As Variant, ByVal name As String) As Long
+    Dim c As Long
+    For c = 1 To UBound(headers, 2)
+        If LCase$(NormalizeText(CStr(headers(1, c)))) = LCase$(name) Then
+            HeaderIndex = c
+            Exit Function
+        End If
+    Next c
+    Err.Raise vbObjectError + 515, , "No column headed '" & name & "' in row 1 of '" & SOURCE_SHEET & "'."
 End Function
 
 Private Function IsReplacePy(ByVal normalizedPy As String) As Boolean
@@ -470,78 +490,109 @@ End Function
 '===============================================================================
 ' AddNextPYRows
 '
-' 1. Shows a checklist (UserForm "frmPickPrograms") of every distinct Program
-'    in ELR Tabular.
-' 2. For each chosen Program, in list order:
-'      - gets its distinct PY values from ELR Tabular,
-'      - finds the highest "PY<number>",
-'      - writes 3 rows to Controls at the first empty row: the Program name in
-'        column A and, beside it in column PY_DEST_COL:
+' 1. Shows a checklist (UserForm "frmPickPrograms") of every distinct program
+'    name in column B of the "ELR Tabular" sheet.
+' 2. For each chosen program, in list order:
+'      - looks only at that program's rows on "ELR Tabular" and finds the
+'        highest "PY<number>" in column C,
+'      - writes 3 rows to Controls at the first empty row: the program name in
+'        the Program column and, beside it in the PY column:
 '          "PY<number + 1>", "Prospective Rate Change", "CAT Loss+ALAE Ratio*".
-'        The last two use the program's own stored text when it has one (so
-'        line breaks etc. match what is in the table), otherwise the text in
-'        REPLACE_PY_VALUES.
+'        The last two use the program's own text from column C when it has one
+'        (so line breaks etc. match), otherwise the text in REPLACE_PY_VALUES.
 '    Programs without any "PY<number>" value are skipped and listed at the end.
 '
-' Needs the UserForm from excel-macros/frmPickPrograms.txt in the workbook.
+' No SQL connection is used. Needs the UserForm from
+' excel-macros/frmPickPrograms.txt in the workbook.
 '===============================================================================
-Private Const PY_DEST_COL As String = "C"   ' Controls column for the PY values (upload reads PY from C)
-
 Public Sub AddNextPYRows()
-    Dim conn As Object, rs As Object, cmd As Object, frm As Object
-    Dim wsCtl As Worksheet
-    Dim programs() As Variant, nPrograms As Long
-    Dim programType As Long, programPrec As Long, programScale As Long
-    Dim idx As Variant, program As Variant
-    Dim pys As Collection, outRow As Long, i As Long, n As Long
-    Dim outA() As Variant, outPY() As Variant
+    Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
+    Dim srcPrograms As Variant, srcPYs As Variant, lastRow As Long, r As Long
+    Dim byProgram As Object, key As String, v As Variant, entry As Variant
+    Dim programs() As Variant, nPrograms As Long, i As Long, j As Long, tmp As Variant
+    Dim ctlHeaders As Variant, ctlProgramCol As Long, ctlPYCol As Long
+    Dim idx As Variant, program As Variant, pys As Collection
+    Dim outRow As Long, outA() As Variant, outPY() As Variant, n As Long
     Dim added As Long, skipped As String
 
     On Error GoTo Fail
+    Set wsPY = ThisWorkbook.Worksheets(PY_SHEET)
     Set wsCtl = ThisWorkbook.Worksheets(SOURCE_SHEET)
 
-    Set conn = OpenSqlConnection()
-    If conn Is Nothing Then Exit Sub
+    ctlHeaders = wsCtl.Range(SOURCE_COLS).Rows(1).Value
+    ctlProgramCol = HeaderIndex(ctlHeaders, PROGRAM_COL_NAME)
+    ctlPYCol = HeaderIndex(ctlHeaders, PY_COL_NAME)
 
-    ' ---- Distinct programs ----
-    Application.StatusBar = "Reading programs..."
-    Set rs = conn.Execute("SELECT DISTINCT " & QuoteName(PROGRAM_COL_NAME) & " FROM " & SQL_TABLE & _
-                          " WHERE " & QuoteName(PROGRAM_COL_NAME) & " IS NOT NULL" & _
-                          " ORDER BY " & QuoteName(PROGRAM_COL_NAME))
-    programType = rs.Fields(0).Type
-    programPrec = rs.Fields(0).Precision
-    programScale = rs.Fields(0).NumericScale
-    Do While Not rs.EOF
-        ReDim Preserve programs(nPrograms)
-        programs(nPrograms) = rs.Fields(0).Value
-        nPrograms = nPrograms + 1
-        rs.MoveNext
-    Loop
-    rs.Close
-    Application.StatusBar = False
-
-    If nPrograms = 0 Then
-        conn.Close
-        MsgBox "No programs found in " & SQL_TABLE & ".", vbInformation
+    ' ---- Group the sheet's PY values by program (case/space-insensitive) ----
+    lastRow = wsPY.Cells(wsPY.Rows.Count, PY_SHEET_PROGRAM_COL).End(xlUp).Row
+    If lastRow < 2 Then
+        MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
         Exit Sub
     End If
+    srcPrograms = wsPY.Range(PY_SHEET_PROGRAM_COL & "1:" & PY_SHEET_PROGRAM_COL & lastRow).Value
+    srcPYs = wsPY.Range(PY_SHEET_PY_COL & "1:" & PY_SHEET_PY_COL & lastRow).Value
+
+    Set byProgram = CreateObject("Scripting.Dictionary")
+    For r = 2 To lastRow                                  ' row 1 = headers
+        v = srcPrograms(r, 1)
+        If Not IsError(v) And Not IsEmpty(v) Then
+            key = LCase$(NormalizeText(CStr(v)))
+            If Len(key) > 0 Then
+                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection)
+                If Not IsError(srcPYs(r, 1)) And Not IsEmpty(srcPYs(r, 1)) Then
+                    entry = byProgram.Item(key)
+                    entry(1).Add srcPYs(r, 1)
+                End If
+            End If
+        End If
+    Next r
+
+    nPrograms = byProgram.Count
+    If nPrograms = 0 Then
+        MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
+        Exit Sub
+    End If
+
+    ' Program keys, sorted alphabetically
+    ReDim programs(0 To nPrograms - 1)
+    i = 0
+    For Each v In byProgram.Keys
+        programs(i) = v
+        i = i + 1
+    Next v
+    For i = 1 To nPrograms - 1
+        tmp = programs(i)
+        j = i - 1
+        Do While j >= 0
+            If programs(j) <= tmp Then Exit Do
+            programs(j + 1) = programs(j)
+            j = j - 1
+        Loop
+        programs(j + 1) = tmp
+    Next i
+
+    ' Names to show (as written on the sheet)
+    Dim names() As Variant
+    ReDim names(0 To nPrograms - 1)
+    For i = 0 To nPrograms - 1
+        entry = byProgram.Item(programs(i))
+        names(i) = entry(0)
+    Next i
 
     ' ---- Checklist ----
     On Error Resume Next
     Set frm = VBA.UserForms.Add("frmPickPrograms")
     On Error GoTo Fail
     If frm Is Nothing Then
-        conn.Close
         MsgBox "UserForm 'frmPickPrograms' was not found in this workbook." & vbNewLine & _
                "Add it as described in excel-macros/frmPickPrograms.txt.", vbExclamation
         Exit Sub
     End If
-    frm.LoadItems programs
+    frm.LoadItems names
     frm.Show
     StopListWheel                     ' safety: the form also stops it when it closes
     If frm.Cancelled Then
         Unload frm
-        conn.Close
         Exit Sub
     End If
 
@@ -550,25 +601,9 @@ Public Sub AddNextPYRows()
     If outRow < 2 Then outRow = 2
 
     For Each idx In frm.SelectedIndexes
-        program = programs(idx)
-        Application.StatusBar = "Reading PY values for " & CStr(program) & "..."
-
-        Set cmd = CreateObject("ADODB.Command")
-        Set cmd.ActiveConnection = conn
-        cmd.CommandType = adCmdText
-        cmd.CommandText = "SELECT DISTINCT " & QuoteName(PY_COL_NAME) & " FROM " & SQL_TABLE & _
-                          " WHERE " & QuoteName(PROGRAM_COL_NAME) & " = ?" & _
-                          " AND " & QuoteName(PY_COL_NAME) & " IS NOT NULL"
-        cmd.Parameters.Append MakeParam(cmd, program, programType, programPrec, programScale)
-        Set rs = cmd.Execute
-        Set pys = New Collection
-        Do While Not rs.EOF
-            pys.Add rs.Fields(0).Value
-            rs.MoveNext
-        Loop
-        rs.Close
-
-        Set pys = NextPYRows(pys)
+        program = names(idx)
+        entry = byProgram.Item(programs(idx))
+        Set pys = NextPYRows(entry(1))
         If pys Is Nothing Then
             skipped = skipped & vbNewLine & "  " & CStr(program)
         Else
@@ -578,16 +613,14 @@ Public Sub AddNextPYRows()
                 outA(i, 1) = program
                 outPY(i, 1) = pys(i)
             Next i
-            wsCtl.Cells(outRow, 1).Resize(n, 1).Value = outA
-            wsCtl.Cells(outRow, PY_DEST_COL).Resize(n, 1).Value = outPY
+            wsCtl.Cells(outRow, ctlProgramCol).Resize(n, 1).Value = outA
+            wsCtl.Cells(outRow, ctlPYCol).Resize(n, 1).Value = outPY
             outRow = outRow + n
             added = added + n
         End If
     Next idx
 
     Unload frm
-    conn.Close
-    Application.StatusBar = False
     MsgBox added & " row(s) added to '" & SOURCE_SHEET & "'." & _
            IIf(Len(skipped) > 0, vbNewLine & vbNewLine & _
                "Skipped (no PY<number> value found):" & skipped, ""), vbInformation
@@ -597,11 +630,8 @@ Fail:
     Dim msg As String
     msg = Err.Description
     On Error Resume Next
+    StopListWheel
     If Not frm Is Nothing Then Unload frm
-    If Not conn Is Nothing Then
-        If conn.State <> 0 Then conn.Close
-    End If
-    Application.StatusBar = False
     On Error GoTo 0
     MsgBox "AddNextPYRows failed." & vbNewLine & vbNewLine & msg, vbCritical
 End Sub
@@ -648,23 +678,6 @@ Private Function PYNumber(ByVal s As String, ByRef num As Long) As Boolean
     PYNumber = True
 End Function
 
-' Asks for the login if needed and opens the connection (MFA sign-in).
-' Returns Nothing if the user cancels the login prompt.
-Private Function OpenSqlConnection() As Object
-    Dim sqlUser As String, conn As Object
-    sqlUser = GetSqlUser()
-    If Len(sqlUser) = 0 Then
-        MsgBox "Cancelled - an Entra login (email) is required.", vbExclamation
-        Exit Function
-    End If
-    Application.StatusBar = "Connecting to " & SQL_SERVER & " (complete the MFA sign-in)..."
-    Set conn = CreateObject("ADODB.Connection")
-    conn.ConnectionTimeout = 120
-    conn.CommandTimeout = 300
-    conn.Open BuildConnectionString(sqlUser)
-    Application.StatusBar = False
-    Set OpenSqlConnection = conn
-End Function
 
 '===============================================================================
 ' Mouse-wheel scrolling for the checklist. MSForms list boxes ignore the wheel,
