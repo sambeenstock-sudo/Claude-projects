@@ -299,5 +299,6 @@ def spec(expanded):
 %s    // First record of each row''' % (countExpr, ''))
     return head + params + size + tf2 + body
 
-open('elr-print-programs.deneb.jsonc', 'w').write(spec(False))
+from cat_as_text import cat_as_text
+open('elr-print-programs.deneb.jsonc', 'w').write(cat_as_text(spec(False)))
 open('elr-print-lobs.deneb.jsonc', 'w').write(spec(True))
