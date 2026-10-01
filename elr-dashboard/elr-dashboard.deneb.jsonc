@@ -70,13 +70,6 @@
     {"calculate": "datum.Type === 100 ? datum.RateLabel : format(datum.Value, '.1%')", "as": "TipValue"},
     {"calculate": "isValid(datum.Range) && datum.Range !== '' ? datum.Range : '—'", "as": "TipRange"},
 
-    // Shade = where a cell sits within its own column (0 = lowest ELR, 1 = highest)
-    {
-      "joinaggregate": [{"op": "min", "field": "Value", "as": "vMin"}, {"op": "max", "field": "Value", "as": "vMax"}],
-      "groupby": ["Type", "Level"]
-    },
-    {"calculate": "datum.vMax > datum.vMin ? (datum.Value - datum.vMin) / (datum.vMax - datum.vMin) : 0.5", "as": "Shade"},
-
     // Hide Segment rows unless their program has been clicked open
     {"filter": {"or": [{"not": {"field": "Level", "equal": "Segment"}}, {"param": "expand", "empty": false}]}},
 
@@ -155,9 +148,9 @@
     },
 
     {
-      // ELR tiles - shaded by value within the column; current PY gets an orange outline
+      // ELR tiles - one flat blue; current PY gets an orange outline
       "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
-      "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.86}, "height": {"band": 0.74}},
+      "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.86}, "height": {"band": 0.74}, "fill": "#d3e4f8"},
       "encoding": {
         "x": {
           "field": "Type",
@@ -172,12 +165,6 @@
           },
           // PY1-PY6, rate change and CAT always show; extra PYs (PY7...) are added automatically
           "scale": {"domain": {"unionWith": [1, 2, 3, 4, 5, 6, 100, 101]}, "paddingInner": 0, "paddingOuter": 0}
-        },
-        "color": {
-          "field": "Shade",
-          "type": "quantitative",
-          "scale": {"domain": [0, 1], "range": ["#f3f7fd", "#86b6ef"]},
-          "legend": null
         },
         "stroke": {"condition": {"test": "datum.IsCurrent", "value": "#eb6834"}, "value": null},
         "strokeWidth": {"condition": {"test": "datum.IsCurrent", "value": 2}, "value": 0},
@@ -231,7 +218,7 @@
     },
     {
       "transform": [{"filter": "datum.TableRank === 1"}],
-      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#f3f7fd", "stroke": "#eb6834", "strokeWidth": 2, "width": 16, "height": 11},
+      "mark": {"type": "rect", "cornerRadius": 3, "fill": "#d3e4f8", "stroke": "#eb6834", "strokeWidth": 2, "width": 16, "height": 11},
       "encoding": {
         "x": {"value": {"expr": "-labelWidth + 12"}},
         "y": {"value": {"expr": "height + 40"}}
