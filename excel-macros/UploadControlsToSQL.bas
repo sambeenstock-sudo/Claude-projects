@@ -953,3 +953,140 @@ Public Sub CheckProgramPYs()
     wsOut.Columns("A:F").AutoFit
     wsOut.Activate
 End Sub
+
+'===============================================================================
+' CheckSegments - diagnostic for the segment list (Controls column F) that
+' AddNextPYRows builds. Writes a sheet "Segment Check" with one line per
+' program on "ELR Tabular", showing every step:
+'   - the Current = 1 rows (row number, column C PY, column E Year),
+'   - X (the current PY number) and the next PY,
+'   - which rows have column E = X, and the segments found on them,
+'   - all distinct Year values (with their type) and all segments for the
+'     program, to compare against.
+' Nothing else is changed.
+'===============================================================================
+Public Sub CheckSegments()
+    Dim wsPY As Worksheet, wsOut As Worksheet, src As Variant, lastRow As Long, r As Long
+    Dim cProg As Long, cPY As Long, cYear As Long, cCurrent As Long, cSeg As Long, cCode As Long
+    Dim byProgram As Object, key As String, v As Variant, entry As Variant, rowList As Collection
+    Dim k As Variant, x As Long, num As Long, outRow As Long
+    Dim curRows As String, yearRows As String, segs As String, allYears As String, allSegs As String
+    Dim seen As Object, s As String
+
+    Set wsPY = ThisWorkbook.Worksheets(PY_SHEET)
+    cProg = wsPY.Columns(PY_SHEET_PROGRAM_COL).Column
+    cPY = wsPY.Columns(PY_SHEET_PY_COL).Column
+    cYear = wsPY.Columns(PY_SHEET_YEAR_COL).Column
+    cCurrent = wsPY.Columns(PY_SHEET_CURRENT_COL).Column
+    cSeg = wsPY.Columns(PY_SHEET_SEGMENT_COL).Column
+    cCode = wsPY.Columns(PY_SHEET_CODE_COL).Column
+
+    lastRow = wsPY.Cells(wsPY.Rows.Count, PY_SHEET_PROGRAM_COL).End(xlUp).Row
+    If lastRow < 2 Then
+        MsgBox "No programs found in column " & PY_SHEET_PROGRAM_COL & " of '" & PY_SHEET & "'.", vbInformation
+        Exit Sub
+    End If
+    src = wsPY.Range(wsPY.Cells(1, 1), wsPY.Cells(lastRow, cCode)).Value
+
+    Set byProgram = CreateObject("Scripting.Dictionary")
+    For r = 2 To lastRow
+        v = src(r, cProg)
+        If Not IsError(v) And Not IsEmpty(v) Then
+            key = LCase$(NormalizeText(CStr(v)))
+            If Len(key) > 0 Then
+                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection)
+                entry = byProgram.Item(key)
+                entry(1).Add r
+            End If
+        End If
+    Next r
+
+    On Error Resume Next
+    Set wsOut = ThisWorkbook.Worksheets("Segment Check")
+    On Error GoTo 0
+    If wsOut Is Nothing Then
+        Set wsOut = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+        wsOut.Name = "Segment Check"
+    End If
+    wsOut.Cells.Clear
+    wsOut.Range("A1:I1").Value = Array("Program", "Rows", _
+        "Current=1 rows (row: PY / Year)", "X", "Next PY", _
+        "Rows where Year = X", "Segments found (what F gets)", _
+        "All Year values on program rows (type)", "All segments on program rows")
+    outRow = 2
+
+    For Each k In byProgram.Keys
+        entry = byProgram.Item(k)
+        Set rowList = entry(1)
+        curRows = "": yearRows = "": segs = "": allYears = "": allSegs = ""
+
+        ' Current = 1 rows and X
+        x = -1
+        For Each v In rowList
+            If IsCurrentFlag(src(v, cCurrent)) Then
+                curRows = curRows & IIf(Len(curRows) > 0, "; ", "") & v & ": " & _
+                          CellText(src(v, cPY)) & " / " & CellText(src(v, cYear))
+                If Not IsError(src(v, cPY)) Then
+                    If PYNumber(NormalizeText(CStr(src(v, cPY))), num) Then
+                        If num > x Then x = num
+                    End If
+                End If
+            End If
+        Next v
+
+        ' Rows where Year = X, and their segments
+        Set seen = CreateObject("Scripting.Dictionary")
+        If x >= 0 Then
+            For Each v In rowList
+                If YearIs(src(v, cYear), x) Then
+                    yearRows = yearRows & IIf(Len(yearRows) > 0, ", ", "") & v
+                    s = CellText(src(v, cSeg))
+                    If Len(s) > 0 And Not seen.Exists(LCase$(NormalizeText(s))) Then
+                        seen.Add LCase$(NormalizeText(s)), True
+                        segs = segs & IIf(Len(segs) > 0, " | ", "") & s
+                    End If
+                End If
+            Next v
+        End If
+
+        ' Everything on the program's rows, for comparison
+        Set seen = CreateObject("Scripting.Dictionary")
+        For Each v In rowList
+            s = CellText(src(v, cYear)) & " (" & TypeName(src(v, cYear)) & ")"
+            If Not seen.Exists("y" & s) Then
+                seen.Add "y" & s, True
+                allYears = allYears & IIf(Len(allYears) > 0, ", ", "") & s
+            End If
+            s = CellText(src(v, cSeg))
+            If Not seen.Exists("s" & LCase$(NormalizeText(s))) Then
+                seen.Add "s" & LCase$(NormalizeText(s)), True
+                allSegs = allSegs & IIf(Len(allSegs) > 0, " | ", "") & IIf(Len(s) > 0, s, "(blank)")
+            End If
+        Next v
+
+        wsOut.Range(wsOut.Cells(outRow, 1), wsOut.Cells(outRow, 9)).NumberFormat = "@"
+        wsOut.Cells(outRow, 1).Value = CStr(entry(0))
+        wsOut.Cells(outRow, 2).Value = CStr(rowList.Count)
+        wsOut.Cells(outRow, 3).Value = IIf(Len(curRows) > 0, curRows, "(none)")
+        wsOut.Cells(outRow, 4).Value = IIf(x >= 0, CStr(x), "(none)")
+        wsOut.Cells(outRow, 5).Value = IIf(x >= 0, "PY" & (x + 1), "")
+        wsOut.Cells(outRow, 6).Value = IIf(Len(yearRows) > 0, yearRows, "(none)")
+        wsOut.Cells(outRow, 7).Value = IIf(Len(segs) > 0, segs, "(none)")
+        wsOut.Cells(outRow, 8).Value = allYears
+        wsOut.Cells(outRow, 9).Value = allSegs
+        outRow = outRow + 1
+    Next k
+
+    wsOut.Rows(1).Font.Bold = True
+    wsOut.Columns("A:I").AutoFit
+    wsOut.Activate
+End Sub
+
+' A cell value as text for the diagnostics ("#ERROR" for error cells).
+Private Function CellText(ByVal v As Variant) As String
+    If IsError(v) Then
+        CellText = "#ERROR"
+    Else
+        CellText = Replace(Replace(CStr(v), vbCr, ""), vbLf, " ")
+    End If
+End Function
