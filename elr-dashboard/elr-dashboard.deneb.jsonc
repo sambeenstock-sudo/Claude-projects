@@ -60,14 +60,16 @@
     },
     {"calculate": "datum.Programs === 'Active'", "as": "IsActive"},
     {"calculate": "datum.CurrentFlag == 1", "as": "IsCurrent"},
-    {"calculate": "datum.Type === 100", "as": "IsRateChange"},
-    {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, '+.1%')", "as": "RateLabel"},
+    // Text-only columns (no tile): Prospective rate change (100) and CAT Loss+ALAE ratio (101)
+    {"calculate": "datum.Type === 100 || datum.Type === 101", "as": "IsTextCol"},
+    // Rate change is signed (+/-); the CAT ratio is a plain percentage
+    {"calculate": "abs(datum.Value) < 0.0005 ? '0.0%' : format(datum.Value, datum.Type === 100 ? '+.1%' : '.1%')", "as": "TextLabel"},
     {"calculate": "upper(datum.Programs) + ' PROGRAMS'", "as": "SectionLabel"},
 
     // Tooltip text
     {"calculate": "datum.Level === 'Segment' ? datum.RowProgram + '  ›  ' + datum.RowSegment : datum.RowProgram", "as": "TipProgram"},
     {"calculate": "datum.Type === 100 ? 'Prospective rate change' : datum.Type === 101 ? 'CAT Loss+ALAE ratio' : 'PY' + datum.Type", "as": "TipColumn"},
-    {"calculate": "datum.Type === 100 ? datum.RateLabel : format(datum.Value, '.1%')", "as": "TipValue"},
+    {"calculate": "datum.Type === 100 ? datum.TextLabel : format(datum.Value, '.1%')", "as": "TipValue"},
     {"calculate": "isValid(datum.Range) && datum.Range !== '' ? datum.Range : '—'", "as": "TipRange"},
 
     // Hide Segment rows unless their program has been clicked open
@@ -148,8 +150,8 @@
     },
 
     {
-      // ELR tiles - one flat blue; current PY gets an orange outline
-      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
+      // ELR tiles (PY columns) - one flat blue; current PY gets an orange outline
+      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsTextCol && isValid(datum.Value)"}],
       "mark": {"type": "rect", "cornerRadius": 6, "width": {"band": 0.86}, "height": {"band": 0.74}, "fill": "#d3e4f8"},
       "encoding": {
         "x": {
@@ -173,7 +175,7 @@
     },
     {
       // ELR values - bold on program rows, regular on segment rows
-      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsRateChange && isValid(datum.Value)"}],
+      "transform": [{"filter": "datum.Level !== 'Section' && !datum.IsTextCol && isValid(datum.Value)"}],
       "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
         "x": {"field": "Type", "type": "ordinal"},
@@ -189,12 +191,12 @@
       }
     },
     {
-      // Prospective rate change - signed text, no tile: increases dark blue, decreases deep orange, zeros muted
-      "transform": [{"filter": "datum.Level !== 'Section' && datum.IsRateChange && isValid(datum.Value)"}],
+      // Prospective rate change + CAT Loss+ALAE ratio - text only, no tile: positive dark blue, negative deep orange, zeros muted
+      "transform": [{"filter": "datum.Level !== 'Section' && datum.IsTextCol && isValid(datum.Value)"}],
       "mark": {"type": "text", "baseline": "middle", "fontSize": 11.5},
       "encoding": {
         "x": {"field": "Type", "type": "ordinal"},
-        "text": {"field": "RateLabel"},
+        "text": {"field": "TextLabel"},
         "color": {
           "condition": [
             {"test": "abs(datum.Value) < 0.0005", "value": "#c3c2bc"},
