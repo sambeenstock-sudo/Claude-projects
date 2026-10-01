@@ -50,6 +50,7 @@ Private Const PY_COL_NAME As String = "PY"
 Private Const PY_SHEET As String = "ELR Tabular"
 Private Const PY_SHEET_PROGRAM_COL As String = "B"
 Private Const PY_SHEET_PY_COL As String = "C"
+Private Const PY_SHEET_CURRENT_COL As String = "F"   ' 1 = the program's current PY
 ' ------------------------------------------------------------------------------
 
 ' ADO constants (late binding)
@@ -533,24 +534,27 @@ End Function
 '    name in column B of the "ELR Tabular" sheet.
 ' 2. For each chosen program, in list order:
 '      - looks only at that program's rows on "ELR Tabular" and finds the
-'        highest "PY<number>" in column C,
+'        current PY: the "PY<number>" in column C on the row where Current
+'        (column F) = 1 (the highest, if several rows are flagged),
 '      - writes 3 rows to Controls at the first empty row: the program name in
 '        the Program column and, beside it in the PY column:
 '          "PY<number + 1>", "Prospective Rate Change", "CAT Loss+ALAE Ratio*".
 '        The last two use the program's own text from column C when it has one
 '        (so line breaks etc. match), otherwise the text in REPLACE_PY_VALUES.
-'    Programs without any "PY<number>" value are skipped and listed at the end.
+'    Programs with no Current = 1 row that has a "PY<number>" are skipped and
+'    listed at the end.
 '
 ' No SQL connection is used. Needs the UserForm from
 ' excel-macros/frmPickPrograms.txt in the workbook.
 '===============================================================================
 Public Sub AddNextPYRows()
     Dim wsPY As Worksheet, wsCtl As Worksheet, frm As Object
-    Dim srcPrograms As Variant, srcPYs As Variant, lastRow As Long, r As Long
+    Dim srcPrograms As Variant, srcPYs As Variant, srcCurrent As Variant, lastRow As Long, r As Long
     Dim byProgram As Object, key As String, v As Variant, entry As Variant
     Dim programs() As Variant, nPrograms As Long, i As Long, j As Long, tmp As Variant
     Dim ctlHeaders As Variant, ctlProgramCol As Long, ctlPYCol As Long
-    Dim idx As Variant, program As Variant, pys As Collection, programPYs As Collection
+    Dim idx As Variant, program As Variant, pys As Collection
+    Dim programPYs As Collection, currentPYs As Collection
     Dim outRow As Long, outA() As Variant, outPY() As Variant, n As Long
     Dim added As Long, skipped As String
 
@@ -570,17 +574,20 @@ Public Sub AddNextPYRows()
     End If
     srcPrograms = wsPY.Range(PY_SHEET_PROGRAM_COL & "1:" & PY_SHEET_PROGRAM_COL & lastRow).Value
     srcPYs = wsPY.Range(PY_SHEET_PY_COL & "1:" & PY_SHEET_PY_COL & lastRow).Value
+    srcCurrent = wsPY.Range(PY_SHEET_CURRENT_COL & "1:" & PY_SHEET_CURRENT_COL & lastRow).Value
 
+    ' entry = Array(name as written, all PY values, PY values on Current = 1 rows)
     Set byProgram = CreateObject("Scripting.Dictionary")
     For r = 2 To lastRow                                  ' row 1 = headers
         v = srcPrograms(r, 1)
         If Not IsError(v) And Not IsEmpty(v) Then
             key = LCase$(NormalizeText(CStr(v)))
             If Len(key) > 0 Then
-                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection)
+                If Not byProgram.Exists(key) Then byProgram.Add key, Array(v, New Collection, New Collection)
                 If Not IsError(srcPYs(r, 1)) And Not IsEmpty(srcPYs(r, 1)) Then
                     entry = byProgram.Item(key)
                     entry(1).Add srcPYs(r, 1)
+                    If IsCurrentFlag(srcCurrent(r, 1)) Then entry(2).Add srcPYs(r, 1)
                 End If
             End If
         End If
@@ -643,7 +650,8 @@ Public Sub AddNextPYRows()
         program = names(idx)
         entry = byProgram.Item(programs(idx))
         Set programPYs = entry(1)
-        Set pys = NextPYRows(programPYs)
+        Set currentPYs = entry(2)
+        Set pys = NextPYRows(programPYs, currentPYs)
         If pys Is Nothing Then
             skipped = skipped & vbNewLine & "  " & CStr(program)
         Else
@@ -663,7 +671,7 @@ Public Sub AddNextPYRows()
     Unload frm
     MsgBox added & " row(s) added to '" & SOURCE_SHEET & "'." & _
            IIf(Len(skipped) > 0, vbNewLine & vbNewLine & _
-               "Skipped (no PY<number> value found):" & skipped, ""), vbInformation
+               "Skipped (no Current = 1 row with a PY<number>):" & skipped, ""), vbInformation
     Exit Sub
 
 Fail:
@@ -676,15 +684,16 @@ Fail:
     MsgBox "AddNextPYRows failed." & vbNewLine & vbNewLine & msg, vbCritical
 End Sub
 
-' Returns the PY values for the new rows: "PY<highest + 1>", then one value per
-' entry in REPLACE_PY_VALUES (the program's stored text for it if it has one,
-' otherwise the entry itself). Returns Nothing if there is no "PY<number>" value.
-Private Function NextPYRows(pys As Collection) As Collection
+' Returns the PY values for the new rows: "PY<current + 1>" (current = highest
+' PY<number> among currentPYs), then one value per entry in REPLACE_PY_VALUES
+' (the program's stored text for it in pys if it has one, otherwise the entry
+' itself). Returns Nothing if currentPYs has no "PY<number>" value.
+Private Function NextPYRows(pys As Collection, currentPYs As Collection) As Collection
     Dim result As New Collection
     Dim v As Variant, pattern As Variant, s As String, chosen As Variant
     Dim num As Long, maxNum As Long, found As Boolean
 
-    For Each v In pys
+    For Each v In currentPYs
         If PYNumber(NormalizeText(CStr(v)), num) Then
             If Not found Or num > maxNum Then maxNum = num
             found = True
@@ -705,6 +714,16 @@ Private Function NextPYRows(pys As Collection) As Collection
         result.Add chosen
     Next pattern
     Set NextPYRows = result
+End Function
+
+' True if a Current cell means "current" (1, "1" or TRUE).
+Private Function IsCurrentFlag(ByVal v As Variant) As Boolean
+    If IsError(v) Or IsEmpty(v) Then Exit Function
+    If VarType(v) = vbBoolean Then
+        IsCurrentFlag = v
+    ElseIf IsNumeric(v) Then
+        IsCurrentFlag = (CDbl(v) = 1)
+    End If
 End Function
 
 ' True if s is "PY" followed by a whole number (e.g. "PY3", "py 12"); num gets the number.
@@ -767,12 +786,13 @@ End Function
 '===============================================================================
 ' CheckProgramPYs - diagnostic. Writes a sheet "PY Check" listing, for every
 ' program in column B of the "ELR Tabular" sheet, the PY values found in
-' column C on that program's rows, the highest PY<number>, and the row numbers
-' where that highest PY appears. Nothing else is changed.
+' column C on that program's rows, its current PY (Current = 1 in column F),
+' the next PY AddNextPYRows will write, and the row numbers of the Current = 1
+' rows. Nothing else is changed.
 '===============================================================================
 Public Sub CheckProgramPYs()
     Dim wsPY As Worksheet, wsOut As Worksheet
-    Dim progs As Variant, pyVals As Variant, lastRow As Long, r As Long
+    Dim progs As Variant, pyVals As Variant, curVals As Variant, lastRow As Long, r As Long
     Dim info As Object, key As String, rec As Variant, num As Long
     Dim k As Variant, outRow As Long
 
@@ -784,8 +804,9 @@ Public Sub CheckProgramPYs()
     End If
     progs = wsPY.Range(PY_SHEET_PROGRAM_COL & "1:" & PY_SHEET_PROGRAM_COL & lastRow).Value
     pyVals = wsPY.Range(PY_SHEET_PY_COL & "1:" & PY_SHEET_PY_COL & lastRow).Value
+    curVals = wsPY.Range(PY_SHEET_CURRENT_COL & "1:" & PY_SHEET_CURRENT_COL & lastRow).Value
 
-    ' rec = Array(name, rowCount, distinct PY list, highest, rows with highest)
+    ' rec = Array(name, rowCount, distinct PY list, current PY number, Current = 1 rows)
     Set info = CreateObject("Scripting.Dictionary")
     For r = 2 To lastRow
         If Not IsError(progs(r, 1)) And Not IsEmpty(progs(r, 1)) Then
@@ -802,11 +823,9 @@ Public Sub CheckProgramPYs()
                         If InStr(", " & rec(2) & ",", ", PY" & num & ",") = 0 Then
                             rec(2) = rec(2) & IIf(Len(rec(2)) > 0, ", ", "") & "PY" & num
                         End If
-                        If num > rec(3) Then
-                            rec(3) = num
-                            rec(4) = CStr(r)
-                        ElseIf num = rec(3) Then
-                            rec(4) = rec(4) & ", " & r
+                        If IsCurrentFlag(curVals(r, 1)) Then
+                            If num > rec(3) Then rec(3) = num
+                            rec(4) = rec(4) & IIf(Len(rec(4)) > 0, ", ", "") & r
                         End If
                     End If
                 End If
@@ -824,7 +843,7 @@ Public Sub CheckProgramPYs()
     End If
     wsOut.Cells.Clear
     wsOut.Range("A1:F1").Value = Array("Program (col " & PY_SHEET_PROGRAM_COL & ")", "Rows", _
-        "PY values found (col " & PY_SHEET_PY_COL & ")", "Highest", "Next", "Rows with highest PY")
+        "PY values found (col " & PY_SHEET_PY_COL & ")", "Current PY", "Next", "Current = 1 rows")
     outRow = 2
     For Each k In info.Keys
         rec = info.Item(k)
