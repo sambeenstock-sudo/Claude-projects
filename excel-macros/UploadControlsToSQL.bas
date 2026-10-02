@@ -26,6 +26,7 @@ Attribute VB_Name = "UploadControlsToSQL"
 Option Explicit
 
 ' ---- Settings ----------------------------------------------------------------
+' (UploadProgramInfo settings are just below these.)
 Private Const SQL_SERVER As String = "obsidian-sql-1.database.windows.net"
 Private Const SQL_DATABASE As String = "Actuary_ProgramPolicies"
 Private Const SQL_TABLE As String = "[dbo].[ELR Tabular]"
@@ -55,6 +56,10 @@ Private Const PY_SHEET_TREATY_COL As String = "H"    ' "Pass Through" / "Retaine
 Private Const PY_SHEET_CODE_COL As String = "L"      ' program code
 
 ' AddNextPYRows: fixed text for Controls column I on every new row (H gets 1/1/1999).
+' UploadProgramInfo: replaces the whole SQL table with the "Upload" sheet.
+Private Const PI_SHEET As String = "Upload"
+Private Const PI_TABLE As String = "[dbo].[Program Info]"
+
 Private Const NEW_ROW_COL_I As String = "Expected Loss+ALAE Ratio                                     "
 ' ------------------------------------------------------------------------------
 
@@ -137,7 +142,7 @@ Public Sub UploadControls()
     headers = wsSrc.Range(SOURCE_COLS).Rows(1).Value
     data = wsSrc.Range(SOURCE_COLS).Rows("2:" & lastRow).Value
     nRows = UBound(data, 1)
-    CheckForCellErrors data
+    CheckForCellErrors data, SOURCE_SHEET
 
     ' ---- Upload ----
     sqlUser = GetSqlUser()
@@ -154,7 +159,7 @@ Public Sub UploadControls()
 
     conn.BeginTrans
     inTrans = True
-    uploaded = InsertRows(conn, headers, data, replaced)
+    uploaded = InsertRows(conn, SQL_TABLE, SOURCE_SHEET, headers, data, False, replaced)
     conn.CommitTrans
     inTrans = False
     conn.Close
@@ -211,10 +216,14 @@ Private Function GetSqlUser() As String
     GetSqlUser = u
 End Function
 
-' Inserts every non-blank row of data as multi-row parameterized INSERTs.
-' Parameter types are taken from the table's own column definitions.
-' Returns the number of rows inserted; deleted gets the number of rows replaced.
-Private Function InsertRows(conn As Object, headers As Variant, data As Variant, _
+' Inserts every non-blank row of data into table as multi-row parameterized
+' INSERTs, creating the table first if needed. Parameter types are taken from
+' the table's own column definitions. Before inserting:
+'   deleteAll = True  -> deletes every existing row in the table;
+'   deleteAll = False -> deletes the existing rows for each Program + PY uploaded.
+' Returns the number of rows inserted; deleted gets the number of rows deleted.
+Private Function InsertRows(conn As Object, ByVal table As String, ByVal sheetName As String, _
+                            headers As Variant, data As Variant, ByVal deleteAll As Boolean, _
                             ByRef deleted As Long) As Long
     Dim nCols As Long, c As Long, r As Long
     Dim colList As String, rowMarkers As String
@@ -227,7 +236,7 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
 
     For c = 1 To nCols
         If Len(Trim$(CStr(headers(1, c)))) = 0 Then
-            Err.Raise vbObjectError + 513, , "Row 1, column " & c & " of '" & SOURCE_SHEET & _
+            Err.Raise vbObjectError + 513, , "Row 1, column " & c & " of '" & sheetName & _
                       "' is empty. Row 1 must contain the SQL column names."
         End If
         colList = colList & IIf(c > 1, ", ", "") & QuoteName(Trim$(CStr(headers(1, c))))
@@ -237,10 +246,10 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
 
     ' First upload: create the table from the row 1 headers. This runs inside
     ' the upload transaction, so a failed upload also undoes the CREATE.
-    EnsureTableExists conn, headers, data
+    EnsureTableExists conn, table, headers, data
 
     ' Read the target column types (also validates the column names).
-    Set rs = conn.Execute("SELECT TOP (0) " & colList & " FROM " & SQL_TABLE)
+    Set rs = conn.Execute("SELECT TOP (0) " & colList & " FROM " & table)
     For c = 1 To nCols
         fieldTypes(c) = rs.Fields(c - 1).Type
         fieldPrec(c) = rs.Fields(c - 1).Precision
@@ -248,8 +257,12 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
     Next c
     rs.Close
 
-    ' Remove the rows these PY values replace (same transaction as the insert).
-    deleted = DeleteReplacedRows(conn, headers, data)
+    ' Remove the rows being replaced (same transaction as the insert).
+    If deleteAll Then
+        deleted = DeleteAllRows(conn, table)
+    Else
+        deleted = DeleteReplacedRows(conn, table, headers, data)
+    End If
 
     rowsPerBatch = MAX_PARAMS_PER_BATCH \ nCols
 
@@ -271,20 +284,28 @@ Private Function InsertRows(conn As Object, headers As Variant, data As Variant,
             total = total + 1
 
             If rowsInBatch >= rowsPerBatch Then
-                RunBatch cmd, colList, values
+                RunBatch cmd, table, colList, values
                 Set cmd = Nothing
                 Application.StatusBar = "Uploading... " & total & " rows"
             End If
         End If
     Next r
 
-    If Not cmd Is Nothing Then RunBatch cmd, colList, values
+    If Not cmd Is Nothing Then RunBatch cmd, table, colList, values
     InsertRows = total
 End Function
 
-' For each Program + PY being uploaded, deletes the rows in SQL_TABLE with that
+' Deletes every row in table. Returns rows deleted.
+Private Function DeleteAllRows(conn As Object, ByVal table As String) As Long
+    Dim affected As Variant
+    conn.Execute "DELETE FROM " & table, affected, adCmdText + adExecuteNoRecords
+    If Not IsEmpty(affected) Then DeleteAllRows = CLng(affected)
+End Function
+
+' For each Program + PY being uploaded, deletes the rows in table with that
 ' Program and PY (once per combination). Returns rows deleted.
-Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As Variant) As Long
+Private Function DeleteReplacedRows(conn As Object, ByVal table As String, _
+                                    headers As Variant, data As Variant) As Long
     Dim rs As Object, cmd As Object, done As Object
     Dim r As Long, py As String, key As String, affected As Variant
     Dim programType As Long, programPrec As Long, programScale As Long
@@ -293,7 +314,7 @@ Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As 
     programCol = HeaderIndex(headers, PROGRAM_COL_NAME)
     pyCol = HeaderIndex(headers, PY_COL_NAME)
 
-    Set rs = conn.Execute("SELECT TOP (0) " & QuoteName(PROGRAM_COL_NAME) & " FROM " & SQL_TABLE)
+    Set rs = conn.Execute("SELECT TOP (0) " & QuoteName(PROGRAM_COL_NAME) & " FROM " & table)
     programType = rs.Fields(0).Type
     programPrec = rs.Fields(0).Precision
     programScale = rs.Fields(0).NumericScale
@@ -310,7 +331,7 @@ Private Function DeleteReplacedRows(conn As Object, headers As Variant, data As 
                     Set cmd = CreateObject("ADODB.Command")
                     Set cmd.ActiveConnection = conn
                     cmd.CommandType = adCmdText
-                    cmd.CommandText = "DELETE FROM " & SQL_TABLE & _
+                    cmd.CommandText = "DELETE FROM " & table & _
                                       " WHERE " & QuoteName(PROGRAM_COL_NAME) & " = ?" & _
                                       " AND " & SqlNormalize(QuoteName(PY_COL_NAME)) & " = ?"
                     cmd.Parameters.Append MakeParam(cmd, data(r, programCol), programType, programPrec, programScale)
@@ -359,14 +380,14 @@ Private Function SqlNormalize(ByVal col As String) As String
     SqlNormalize = "LTRIM(RTRIM(" & e & "))"
 End Function
 
-' Creates SQL_TABLE if it doesn't exist. Column names come from row 1; each
+' Creates table if it doesn't exist. Column names come from row 1; each
 ' column's type is guessed from the values below it:
 '   all numbers -> FLOAT, all dates -> DATETIME2(0), all TRUE/FALSE -> BIT,
 '   anything else (text, mixed or empty) -> NVARCHAR(4000), or NVARCHAR(MAX) if longer.
-Private Sub EnsureTableExists(conn As Object, headers As Variant, data As Variant)
+Private Sub EnsureTableExists(conn As Object, ByVal table As String, headers As Variant, data As Variant)
     Dim rs As Object, c As Long, ddl As String
 
-    Set rs = conn.Execute("SELECT OBJECT_ID(N'" & Replace(SQL_TABLE, "'", "''") & "', N'U')")
+    Set rs = conn.Execute("SELECT OBJECT_ID(N'" & Replace(table, "'", "''") & "', N'U')")
     If Not IsNull(rs.Fields(0).Value) Then
         rs.Close
         Exit Sub
@@ -377,7 +398,7 @@ Private Sub EnsureTableExists(conn As Object, headers As Variant, data As Varian
         ddl = ddl & IIf(c > 1, "," & vbNewLine, "") & "    " & _
               QuoteName(Trim$(CStr(headers(1, c)))) & " " & GuessSqlType(data, c) & " NULL"
     Next c
-    conn.Execute "CREATE TABLE " & SQL_TABLE & " (" & vbNewLine & ddl & vbNewLine & ")", , adCmdText + adExecuteNoRecords
+    conn.Execute "CREATE TABLE " & table & " (" & vbNewLine & ddl & vbNewLine & ")", , adCmdText + adExecuteNoRecords
 End Sub
 
 Private Function GuessSqlType(data As Variant, ByVal c As Long) As String
@@ -418,8 +439,8 @@ Private Function GuessSqlType(data As Variant, ByVal c As Long) As String
     End Select
 End Function
 
-Private Sub RunBatch(cmd As Object, colList As String, values As String)
-    cmd.CommandText = "INSERT INTO " & SQL_TABLE & " (" & colList & ") VALUES " & values
+Private Sub RunBatch(cmd As Object, ByVal table As String, colList As String, values As String)
+    cmd.CommandText = "INSERT INTO " & table & " (" & colList & ") VALUES " & values
     cmd.Execute , , adCmdText + adExecuteNoRecords
 End Sub
 
@@ -487,13 +508,13 @@ Private Function RowIsBlank(data As Variant, ByVal r As Long) As Boolean
     RowIsBlank = True
 End Function
 
-Private Sub CheckForCellErrors(data As Variant)
+Private Sub CheckForCellErrors(data As Variant, ByVal sheetName As String)
     Dim r As Long, c As Long
     For r = 1 To UBound(data, 1)
         For c = 1 To UBound(data, 2)
             If IsError(data(r, c)) Then
                 Err.Raise vbObjectError + 514, , "Cell " & Cells(r + 1, c).Address(False, False) & _
-                          " on '" & SOURCE_SHEET & "' contains an error value (#N/A, #REF!, ...). Fix it and run again."
+                          " on '" & sheetName & "' contains an error value (#N/A, #REF!, ...). Fix it and run again."
             End If
         Next c
     Next r
@@ -505,6 +526,119 @@ Private Function LastUsedRow(rng As Range) As Long
     Set found = rng.Find(What:="*", After:=rng.Cells(1, 1), LookIn:=xlValues, _
                          SearchOrder:=xlByRows, SearchDirection:=xlPrevious)
     If Not found Is Nothing Then LastUsedRow = found.Row
+End Function
+
+'===============================================================================
+' UploadProgramInfo
+'
+' 1. Reads the "Upload" sheet: row 1 = column names (from A1 to the last header),
+'    rows 2+ = data. Cells containing the text "NULL" are sent as SQL NULL.
+' 2. Signs in to SQL (asks for your work email, then the Entra MFA pop-up).
+' 3. In one transaction: creates [dbo].[Program Info] from the row 1 headers if
+'    it doesn't exist, deletes everything in it, and inserts the Upload rows.
+'    If anything fails, all of it is rolled back (the old contents stay).
+' 4. Clears the "Upload" sheet (contents only, formatting is kept).
+'===============================================================================
+Public Sub UploadProgramInfo()
+    Dim ws As Worksheet, lastCol As Long, lastRow As Long
+    Dim headers As Variant, data As Variant
+    Dim conn As Object, inTrans As Boolean
+    Dim uploaded As Long, deleted As Long
+
+    On Error GoTo Fail
+    Set ws = ThisWorkbook.Worksheets(PI_SHEET)
+
+    lastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+    If lastCol = 1 And IsEmpty(ws.Cells(1, 1).Value) Then
+        MsgBox "Row 1 of '" & PI_SHEET & "' is empty. Row 1 must contain the column names.", vbInformation
+        Exit Sub
+    End If
+    lastRow = LastUsedRow(ws.Range(ws.Cells(1, 1), ws.Cells(ws.Rows.Count, lastCol)))
+    If lastRow < 2 Then
+        MsgBox "There is no data below row 1 on '" & PI_SHEET & "'. Nothing was uploaded.", vbInformation
+        Exit Sub
+    End If
+
+    headers = To2D(ws.Range(ws.Cells(1, 1), ws.Cells(1, lastCol)).Value)
+    data = To2D(ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, lastCol)).Value)
+    CheckForCellErrors data, PI_SHEET
+
+    ' Text "NULL" (any case, surrounding spaces ignored) becomes a real SQL NULL.
+    Dim r As Long, c As Long
+    For r = 1 To UBound(data, 1)
+        For c = 1 To UBound(data, 2)
+            If VarType(data(r, c)) = vbString Then
+                If UCase$(Trim$(data(r, c))) = "NULL" Then data(r, c) = Empty
+            End If
+        Next c
+    Next r
+
+    Set conn = OpenSqlConnection()
+    If conn Is Nothing Then Exit Sub
+
+    conn.BeginTrans
+    inTrans = True
+    uploaded = InsertRows(conn, PI_TABLE, PI_SHEET, headers, data, True, deleted)
+    conn.CommitTrans
+    inTrans = False
+    conn.Close
+    Set conn = Nothing
+
+    ws.UsedRange.ClearContents
+
+    Application.StatusBar = False
+    MsgBox deleted & " old row(s) deleted from " & PI_TABLE & "." & vbNewLine & _
+           uploaded & " row(s) uploaded." & vbNewLine & _
+           "'" & PI_SHEET & "' has been cleared.", vbInformation
+    Exit Sub
+
+Fail:
+    Dim msg As String
+    msg = Err.Description
+    On Error Resume Next
+    If inTrans Then conn.RollbackTrans
+    If Not conn Is Nothing Then
+        If conn.State <> 0 Then conn.Close
+    End If
+    Application.StatusBar = False
+    On Error GoTo 0
+    If InStr(1, msg, "Invalid column name", vbTextCompare) > 0 Then
+        msg = msg & vbNewLine & vbNewLine & "A column name in row 1 of '" & PI_SHEET & _
+              "' doesn't exist in " & PI_TABLE & "."
+    ElseIf InStr(1, msg, "Provider cannot be found", vbTextCompare) > 0 Then
+        msg = msg & vbNewLine & vbNewLine & "Install the Microsoft OLE DB Driver 19 for SQL Server " & _
+              "(or set OLEDB_PROVIDER to the driver you have)."
+    End If
+    MsgBox "Upload failed - nothing was deleted, uploaded or cleared." & vbNewLine & vbNewLine & msg, vbCritical
+End Sub
+
+' A single-cell Range.Value is a plain value, not an array; wrap it as 1x1.
+Private Function To2D(ByVal v As Variant) As Variant
+    Dim a() As Variant
+    If IsArray(v) Then
+        To2D = v
+    Else
+        ReDim a(1 To 1, 1 To 1)
+        a(1, 1) = v
+        To2D = a
+    End If
+End Function
+
+' Asks for the email and opens the connection (Entra MFA sign-in).
+' Returns Nothing if the user cancels the email prompt.
+Private Function OpenSqlConnection() As Object
+    Dim sqlUser As String, conn As Object
+    sqlUser = GetSqlUser()
+    If Len(sqlUser) = 0 Then
+        MsgBox "Cancelled - an Entra login (email) is required.", vbExclamation
+        Exit Function
+    End If
+    Application.StatusBar = "Connecting to " & SQL_SERVER & " (complete the MFA sign-in)..."
+    Set conn = CreateObject("ADODB.Connection")
+    conn.ConnectionTimeout = 120                  ' time to complete the MFA prompt
+    conn.CommandTimeout = 300
+    conn.Open BuildConnectionString(sqlUser)
+    Set OpenSqlConnection = conn
 End Function
 
 '===============================================================================
