@@ -14,6 +14,11 @@
     {"name": "maxRowsPerPage", "value": 36},
     // Header text read straight from the fields (blank if a field isn't in the visual)
     {"name": "asOfText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['As Of Label']) ? toString(data('dataset')[0]['As Of Label']) : length(data('dataset')) && isValid(data('dataset')[0]['ELR Evaluation Date']) ? 'As of ' + timeFormat(toDate(data('dataset')[0]['ELR Evaluation Date']), '%m/%d/%Y') : ''"},
+    // ── LINK: put your URL between the quotes below (e.g. "https://app.powerbi.com/...").
+    //    linkText is what shows on the page; leave it blank to show the URL itself.
+    //    While linkUrl is blank, nothing is drawn. ──
+    {"name": "linkUrl", "value": ""},
+    {"name": "linkText", "value": ""},
     {"name": "filterText", "expr": "length(data('dataset')) && isValid(data('dataset')[0]['ELR Filter Summary']) ? toString(data('dataset')[0]['ELR Filter Summary']) : ''"}
   ],
   // Width fills the visual; every row is a fixed 24 px (fits maxRowsPerPage rows on a Letter portrait page)
@@ -254,6 +259,16 @@
       "transform": [{"filter": "datum.TableRank === 1"}],
       "mark": {"type": "text", "align": "left", "baseline": "middle", "fontSize": 10.5, "color": "#8a8984"},
       "encoding": {"x": {"value": {"expr": "-labelWidth + 160"}}, "y": {"value": -68}, "text": {"value": "*CAT Loss+ALAE Ratio is included in the Expected Loss+ALAE Ratios to the left"}}
+    },
+    {
+      // Clickable link (top right, on the key / disclaimer line) - set linkUrl / linkText in params
+      "transform": [{"filter": "datum.TableRank === 1"}],
+      "mark": {"type": "text", "align": "right", "baseline": "middle", "fontSize": 10.5, "fontWeight": 600, "color": "#2a78d6", "cursor": "pointer", "limit": 260},
+      "encoding": {
+        "x": {"value": "width"}, "y": {"value": -68},
+        "text": {"value": {"expr": "linkUrl ? (linkText ? linkText : linkUrl) + '  ↗' : ''"}},
+        "href": {"value": {"expr": "linkUrl"}}
+      }
     },
     {
       "transform": [{"filter": "datum.TableRank === 1"}],
