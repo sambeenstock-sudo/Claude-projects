@@ -2,6 +2,7 @@
   // Large loss table - Deneb, Vega provider (not Vega-Lite)
   // Fields: Claim Number, Program Name, Clean Line of Business, State, Date of Loss,
   //         Large Loss Incurred, Description of Loss,
+  //         Large Loss Incurred Prior Quarter (optional - set its exact name in priorField below),
   //         Loss Type Label + Threshold Label (measures for the summary line - optional)
   "$schema": "https://vega.github.io/schema/vega/v5.json",
   "autosize": "none",
@@ -16,7 +17,9 @@
     {"name": "bodyY", "update": "headY + headH"},
     {"name": "bodyH", "update": "max(rowH, height - bodyY - totalH)"},
     {"name": "tableW", "update": "width - 8"},
-    {"name": "descX", "value": 752},
+    {"name": "descX", "value": 852},
+    // Exact name of the prior-quarter field as it appears in the Deneb Values well
+    {"name": "priorField", "value": "Large Loss Incurred Prior Quarter"},
     {"name": "tileW", "update": "(tableW - 4 - 36) / 4"},
     // Slicer selections for the summary line (blank if the measures aren't in the visual)
     {"name": "lossType", "update": "length(data('dataset')) && isValid(data('dataset')[0]['Loss Type Label']) ? toString(data('dataset')[0]['Loss Type Label']) : ''"},
@@ -87,6 +90,9 @@
         {"type": "formula", "as": "kState", "expr": "toString(datum.State)"},
         {"type": "formula", "as": "kDate", "expr": "datum.LossDate ? +datum.LossDate : 0"},
         {"type": "formula", "as": "kInc", "expr": "datum.Incurred"},
+        // Prior quarter: null when the field is missing or blank (shown as an em dash)
+        {"type": "formula", "as": "PriorInc", "expr": "isValid(datum[priorField]) && datum[priorField] !== '' && isFinite(toNumber(datum[priorField])) ? toNumber(datum[priorField]) : null"},
+        {"type": "formula", "as": "kPrior", "expr": "isValid(datum.PriorInc) ? datum.PriorInc : -1e15"},
         {"type": "formula", "as": "kDesc", "expr": "lower(trim(toString(datum['Description of Loss'])))"},
         {"type": "formula", "as": "SortVal", "expr": "datum[sortState.key]"},
         {
@@ -112,11 +118,12 @@
       "source": "dataset",
       "transform": [
         {"type": "filter", "expr": "isValid(datum['Large Loss Incurred'])"},
+        {"type": "formula", "as": "PriorInc", "expr": "isValid(datum[priorField]) && datum[priorField] !== '' && isFinite(toNumber(datum[priorField])) ? toNumber(datum[priorField]) : null"},
         {
           "type": "aggregate",
-          "fields": ["Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Program Name", "Clean Line of Business"],
-          "ops": ["count", "sum", "max", "mean", "distinct", "distinct"],
-          "as": ["n", "total", "largest", "avg", "nProg", "nLob"]
+          "fields": ["Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Program Name", "Clean Line of Business", "PriorInc", "PriorInc"],
+          "ops": ["count", "sum", "max", "mean", "distinct", "distinct", "sum", "valid"],
+          "as": ["n", "total", "largest", "avg", "nProg", "nLob", "priorTotal", "nPrior"]
         }
       ]
     },
@@ -152,7 +159,8 @@
         {"key": "kState", "label": "State", "x": 440, "x1": 432, "x2": 488, "align": "left", "defDesc": false},
         {"key": "kDate", "label": "Date of loss", "x": 496, "x1": 488, "x2": 584, "align": "left", "defDesc": true},
         {"key": "kInc", "label": "Large loss incurred", "x": 720, "x1": 584, "x2": 732, "align": "right", "defDesc": true},
-        {"key": "kDesc", "label": "Description of loss", "x": 752, "x1": 744, "x2": 0, "align": "left", "defDesc": false}
+        {"key": "kPrior", "label": "Prior qtr", "x": 828, "x1": 732, "x2": 840, "align": "right", "defDesc": true},
+        {"key": "kDesc", "label": "Description of loss", "x": 852, "x1": 844, "x2": 0, "align": "left", "defDesc": false}
       ],
       "transform": [
         {"type": "formula", "as": "active", "expr": "datum.key === sortState.key"},
@@ -241,7 +249,7 @@
               "x": {"value": 4}, "x2": {"signal": "tableW - 10"}, "y": {"signal": "datum.ry + 2"}, "height": {"signal": "rowH - 4"},
               "fill": {"value": "#3d3d3a"}, "cornerRadius": {"value": 6},
               "opacity": {"signal": "datum.idx === hoverRow ? 0.06 : 0"},
-              "tooltip": {"signal": "{'Claim number': datum['Claim Number'], 'Program': datum['Program Name'], 'Line of business': datum['Clean Line of Business'], 'State': datum.State, 'Date of loss': datum.DateText, 'Large loss incurred': format(datum.Incurred, '$,.2f'), 'Description': datum['Description of Loss']}"}
+              "tooltip": {"signal": "{'Claim number': datum['Claim Number'], 'Program': datum['Program Name'], 'Line of business': datum['Clean Line of Business'], 'State': datum.State, 'Date of loss': datum.DateText, 'Large loss incurred': format(datum.Incurred, '$,.2f'), 'Prior quarter incurred': isValid(datum.PriorInc) ? format(datum.PriorInc, '$,.2f') : '—', 'Change vs prior quarter': isValid(datum.PriorInc) ? format(datum.Incurred - datum.PriorInc, '+$,.0f') : '—', 'Description': datum['Description of Loss']}"}
             }
           }
         },
@@ -273,6 +281,11 @@
         {
           "type": "text", "interactive": false, "from": {"data": "rows"},
           "encode": {"update": {"x": {"value": 720}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.Incurred, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}
+        },
+        {
+          // Prior quarter incurred - muted, em dash when blank
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 828}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "isValid(datum.PriorInc) ? format(datum.PriorInc, '$,.0f') : '—'"}, "fontSize": {"value": 12}, "fill": {"signal": "isValid(datum.PriorInc) ? '#52514e' : '#c3c2bc'"}}}
         },
         {
           // Description - one line, cut with … ; full text is in the tooltip
@@ -332,6 +345,10 @@
     {
       "type": "text", "interactive": false, "from": {"data": "stats"},
       "encode": {"update": {"x": {"value": 720}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.total, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 700}, "fill": {"value": "#0b0b0b"}}}
+    },
+    {
+      "type": "text", "interactive": false, "from": {"data": "stats"},
+      "encode": {"update": {"x": {"value": 828}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "datum.nPrior > 0 ? format(datum.priorTotal, '$,.0f') : '—'"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#52514e"}}}
     },
     {
       "type": "text", "interactive": false,
