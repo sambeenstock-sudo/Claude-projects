@@ -1,0 +1,1162 @@
+[
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY1",
+"ELR": 0.6032,
+"Program ELR": 0.6375
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY1",
+"ELR": 0.6459,
+"Program ELR": 0.6375
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY1",
+"ELR": 0.6582,
+"Program ELR": 0.6375
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY2",
+"ELR": 0.6029,
+"Program ELR": 0.6472
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY2",
+"ELR": 0.6619,
+"Program ELR": 0.6472
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY2",
+"ELR": 0.6644,
+"Program ELR": 0.6472
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY3",
+"ELR": 0.6329,
+"Program ELR": 0.6721
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY3",
+"ELR": 0.69,
+"Program ELR": 0.6721
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY3",
+"ELR": 0.6753,
+"Program ELR": 0.6721
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY4",
+"ELR": 0.6261,
+"Program ELR": 0.6876
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY4",
+"ELR": 0.7148,
+"Program ELR": 0.6876
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY4",
+"ELR": 0.695,
+"Program ELR": 0.6876
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY5",
+"ELR": 0.6539,
+"Program ELR": 0.7003
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY5",
+"ELR": 0.712,
+"Program ELR": 0.7003
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY5",
+"ELR": 0.7273,
+"Program ELR": 0.7003
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "PY6",
+"ELR": 0.6514,
+"Program ELR": 0.6993
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "PY6",
+"ELR": 0.7168,
+"Program ELR": 0.6993
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY6",
+"ELR": 0.7139,
+"Program ELR": 0.6993
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5849,
+"Program ELR": 0.6022
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.6019,
+"Program ELR": 0.6022
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.6234,
+"Program ELR": 0.6022
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Ocean Marine",
+"ELR Type": "Catastrophe",
+"ELR": 0.094,
+"Program ELR": 0.0818
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Inland Marine",
+"ELR Type": "Catastrophe",
+"ELR": 0.0637,
+"Program ELR": 0.0818
+},
+{
+"Program": "Harbor Marine Program",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Catastrophe",
+"ELR": 0.1111,
+"Program ELR": 0.0818
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY1",
+"ELR": 0.5627,
+"Program ELR": 0.5817
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY1",
+"ELR": 0.5653,
+"Program ELR": 0.5817
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY1",
+"ELR": 0.6408,
+"Program ELR": 0.5817
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY2",
+"ELR": 0.5646,
+"Program ELR": 0.5911
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY2",
+"ELR": 0.5754,
+"Program ELR": 0.5911
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY2",
+"ELR": 0.6663,
+"Program ELR": 0.5911
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY3",
+"ELR": 0.5721,
+"Program ELR": 0.5998
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY3",
+"ELR": 0.6014,
+"Program ELR": 0.5998
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY3",
+"ELR": 0.6603,
+"Program ELR": 0.5998
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY4",
+"ELR": 0.5949,
+"Program ELR": 0.622
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY4",
+"ELR": 0.6075,
+"Program ELR": 0.622
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY4",
+"ELR": 0.6974,
+"Program ELR": 0.622
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY5",
+"ELR": 0.6016,
+"Program ELR": 0.6279
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY5",
+"ELR": 0.6019,
+"Program ELR": 0.6279
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY5",
+"ELR": 0.7133,
+"Program ELR": 0.6279
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY6",
+"ELR": 0.6075,
+"Program ELR": 0.6415
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY6",
+"ELR": 0.6416,
+"Program ELR": 0.6415
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "PY6",
+"ELR": 0.7176,
+"Program ELR": 0.6415
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5037,
+"Program ELR": 0.5343
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5376,
+"Program ELR": 0.5343
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5997,
+"Program ELR": 0.5343
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.014,
+"Program ELR": 0.0108
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0084,
+"Program ELR": 0.0108
+},
+{
+"Program": "Summit Contractors",
+"Program Status": "Active",
+"LOB": "Umbrella",
+"ELR Type": "Catastrophe",
+"ELR": 0.0063,
+"Program ELR": 0.0108
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY1",
+"ELR": 0.6561,
+"Program ELR": 0.7037
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY1",
+"ELR": 0.752,
+"Program ELR": 0.7037
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY2",
+"ELR": 0.6723,
+"Program ELR": 0.7071
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY2",
+"ELR": 0.7425,
+"Program ELR": 0.7071
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY3",
+"ELR": 0.6655,
+"Program ELR": 0.7117
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY3",
+"ELR": 0.7586,
+"Program ELR": 0.7117
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY4",
+"ELR": 0.6851,
+"Program ELR": 0.7331
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY4",
+"ELR": 0.7819,
+"Program ELR": 0.7331
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY5",
+"ELR": 0.6729,
+"Program ELR": 0.7201
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY5",
+"ELR": 0.768,
+"Program ELR": 0.7201
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5944,
+"Program ELR": 0.6471
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.7007,
+"Program ELR": 0.6471
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Catastrophe",
+"ELR": 0.1118,
+"Program ELR": 0.058
+},
+{
+"Program": "Keystone Habitational",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0034,
+"Program ELR": 0.058
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY1",
+"ELR": 0.5254,
+"Program ELR": 0.5879
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "PY1",
+"ELR": 0.6473,
+"Program ELR": 0.5879
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "PY1",
+"ELR": 0.4994,
+"Program ELR": 0.5879
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY2",
+"ELR": 0.5567,
+"Program ELR": 0.5911
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "PY2",
+"ELR": 0.6358,
+"Program ELR": 0.5911
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "PY2",
+"ELR": 0.5137,
+"Program ELR": 0.5911
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY3",
+"ELR": 0.537,
+"Program ELR": 0.5998
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "PY3",
+"ELR": 0.6533,
+"Program ELR": 0.5998
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "PY3",
+"ELR": 0.5257,
+"Program ELR": 0.5998
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "PY4",
+"ELR": 0.5638,
+"Program ELR": 0.6159
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "PY4",
+"ELR": 0.663,
+"Program ELR": 0.6159
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "PY4",
+"ELR": 0.5478,
+"Program ELR": 0.6159
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.4878,
+"Program ELR": 0.5337
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5773,
+"Program ELR": 0.5337
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.4688,
+"Program ELR": 0.5337
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0177,
+"Program ELR": 0.0996
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Auto Physical Damage",
+"ELR Type": "Catastrophe",
+"ELR": 0.1366,
+"Program ELR": 0.0996
+},
+{
+"Program": "Pioneer Transportation",
+"Program Status": "Active",
+"LOB": "Cargo",
+"ELR Type": "Catastrophe",
+"ELR": 0.081,
+"Program ELR": 0.0996
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Professional Liability",
+"ELR Type": "PY1",
+"ELR": 0.5906,
+"Program ELR": 0.545
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Cyber",
+"ELR Type": "PY1",
+"ELR": 0.4962,
+"Program ELR": 0.545
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Professional Liability",
+"ELR Type": "PY2",
+"ELR": 0.5921,
+"Program ELR": 0.5493
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Cyber",
+"ELR Type": "PY2",
+"ELR": 0.5034,
+"Program ELR": 0.5493
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Professional Liability",
+"ELR Type": "PY3",
+"ELR": 0.5971,
+"Program ELR": 0.5595
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Cyber",
+"ELR Type": "PY3",
+"ELR": 0.5192,
+"Program ELR": 0.5595
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Professional Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5278,
+"Program ELR": 0.4798
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Cyber",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.4283,
+"Program ELR": 0.4798
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Professional Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0135,
+"Program ELR": 0.0108
+},
+{
+"Program": "Redwood Professional",
+"Program Status": "Active",
+"LOB": "Cyber",
+"ELR Type": "Catastrophe",
+"ELR": 0.0078,
+"Program ELR": 0.0108
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY1",
+"ELR": 0.5223,
+"Program ELR": 0.5501
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY1",
+"ELR": 0.508,
+"Program ELR": 0.5501
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Liquor Liability",
+"ELR Type": "PY1",
+"ELR": 0.6838,
+"Program ELR": 0.5501
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "PY2",
+"ELR": 0.5325,
+"Program ELR": 0.5565
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "PY2",
+"ELR": 0.518,
+"Program ELR": 0.5565
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Liquor Liability",
+"ELR Type": "PY2",
+"ELR": 0.6772,
+"Program ELR": 0.5565
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5004,
+"Program ELR": 0.5261
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.4874,
+"Program ELR": 0.5261
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Liquor Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.6492,
+"Program ELR": 0.5261
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "General Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0011,
+"Program ELR": 0.0351
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Property",
+"ELR Type": "Catastrophe",
+"ELR": 0.062,
+"Program ELR": 0.0351
+},
+{
+"Program": "Beacon Hospitality",
+"Program Status": "Active",
+"LOB": "Liquor Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0069,
+"Program ELR": 0.0351
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY1",
+"ELR": 0.6006,
+"Program ELR": 0.6175
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY1",
+"ELR": 0.6896,
+"Program ELR": 0.6175
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY1",
+"ELR": 0.559,
+"Program ELR": 0.6175
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY2",
+"ELR": 0.5967,
+"Program ELR": 0.6174
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY2",
+"ELR": 0.6864,
+"Program ELR": 0.6174
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY2",
+"ELR": 0.563,
+"Program ELR": 0.6174
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY3",
+"ELR": 0.6093,
+"Program ELR": 0.6466
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY3",
+"ELR": 0.7142,
+"Program ELR": 0.6466
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY3",
+"ELR": 0.5992,
+"Program ELR": 0.6466
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY4",
+"ELR": 0.6309,
+"Program ELR": 0.6476
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY4",
+"ELR": 0.7056,
+"Program ELR": 0.6476
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY4",
+"ELR": 0.6016,
+"Program ELR": 0.6476
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY5",
+"ELR": 0.6398,
+"Program ELR": 0.6715
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY5",
+"ELR": 0.7376,
+"Program ELR": 0.6715
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY5",
+"ELR": 0.6235,
+"Program ELR": 0.6715
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "PY6",
+"ELR": 0.6744,
+"Program ELR": 0.6861
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "PY6",
+"ELR": 0.7677,
+"Program ELR": 0.6861
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "PY6",
+"ELR": 0.6175,
+"Program ELR": 0.6861
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5748,
+"Program ELR": 0.5808
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.634,
+"Program ELR": 0.5808
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.5354,
+"Program ELR": 0.5808
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "General Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0005,
+"Program ELR": 0.0535
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Property",
+"ELR Type": "Catastrophe",
+"ELR": 0.1157,
+"Program ELR": 0.0535
+},
+{
+"Program": "Atlas Energy",
+"Program Status": "Inactive",
+"LOB": "Pollution",
+"ELR Type": "Catastrophe",
+"ELR": 0.0162,
+"Program ELR": 0.0535
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "PY1",
+"ELR": 0.7559,
+"Program ELR": 0.7559
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "PY2",
+"ELR": 0.7647,
+"Program ELR": 0.7647
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "PY3",
+"ELR": 0.7562,
+"Program ELR": 0.7562
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "PY4",
+"ELR": 0.7798,
+"Program ELR": 0.7798
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "PY5",
+"ELR": 0.7854,
+"Program ELR": 0.7854
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.722,
+"Program ELR": 0.722
+},
+{
+"Program": "Cedar Workers Comp",
+"Program Status": "Inactive",
+"LOB": "Workers Compensation",
+"ELR Type": "Catastrophe",
+"ELR": 0.0006,
+"Program ELR": 0.0006
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "PY1",
+"ELR": 0.6764,
+"Program ELR": 0.5868
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "PY1",
+"ELR": 0.535,
+"Program ELR": 0.5868
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "PY2",
+"ELR": 0.708,
+"Program ELR": 0.6061
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "PY2",
+"ELR": 0.5473,
+"Program ELR": 0.6061
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "PY3",
+"ELR": 0.722,
+"Program ELR": 0.6295
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "PY3",
+"ELR": 0.5761,
+"Program ELR": 0.6295
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "PY4",
+"ELR": 0.7327,
+"Program ELR": 0.6481
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "PY4",
+"ELR": 0.5992,
+"Program ELR": 0.6481
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.6439,
+"Program ELR": 0.5486
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "Prospective Rate Change",
+"ELR": 0.4935,
+"Program ELR": 0.5486
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Auto Liability",
+"ELR Type": "Catastrophe",
+"ELR": 0.0044,
+"Program ELR": 0.064
+},
+{
+"Program": "Granite Trucking",
+"Program Status": "Inactive",
+"LOB": "Cargo",
+"ELR Type": "Catastrophe",
+"ELR": 0.0984,
+"Program ELR": 0.064
+}
+]

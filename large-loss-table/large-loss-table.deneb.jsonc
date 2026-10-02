@@ -1,0 +1,364 @@
+{
+  // Large loss table - Deneb, Vega provider (not Vega-Lite)
+  // Fields: Claim Number, Program Name, Clean Line of Business, State, Date of Loss,
+  //         Large Loss Incurred, Description of Loss,
+  //         Large Loss Incurred Prior Quarter (optional - set its exact name in priorField below),
+  //         Loss Type Label + Threshold Label (measures for the summary line - optional)
+  "$schema": "https://vega.github.io/schema/vega/v5.json",
+  "autosize": "none",
+  "padding": 0,
+
+  "signals": [
+    // ── Layout (width / height come from the Power BI visual) ──
+    {"name": "rowH", "value": 30},
+    {"name": "headY", "value": 132},
+    {"name": "headH", "value": 32},
+    {"name": "totalH", "value": 36},
+    {"name": "bodyY", "update": "headY + headH"},
+    {"name": "bodyH", "update": "max(rowH, height - bodyY - totalH)"},
+    {"name": "tableW", "update": "width - 8"},
+    {"name": "descX", "value": 852},
+    // Exact name of the prior-quarter field as it appears in the Deneb Values well
+    {"name": "priorField", "value": "Large Loss Incurred Prior Quarter"},
+    {"name": "tileW", "update": "(tableW - 4 - 36) / 4"},
+    // Slicer selections for the summary line (blank if the measures aren't in the visual)
+    {"name": "lossType", "update": "length(data('dataset')) && isValid(data('dataset')[0]['Loss Type Label']) ? toString(data('dataset')[0]['Loss Type Label']) : ''"},
+    {"name": "threshold", "update": "length(data('dataset')) && isValid(data('dataset')[0]['Threshold Label']) ? (indexof(toString(data('dataset')[0]['Threshold Label']), '$') === 0 ? '' : '$') + toString(data('dataset')[0]['Threshold Label']) : ''"},
+    {"name": "nRows", "update": "length(data('sorted'))"},
+    {"name": "contentH", "update": "nRows * rowH"},
+    {"name": "maxScroll", "update": "max(0, contentH - bodyH)"},
+
+    // ── Sort: click a header to sort by it, click again to flip the direction ──
+    {
+      "name": "sortState",
+      "value": {"key": "kInc", "desc": true},
+      "on": [{
+        "events": "@headHit:click",
+        "update": "{key: datum.key, desc: datum.key === sortState.key ? !sortState.desc : datum.defDesc}"
+      }]
+    },
+
+    // ── Scroll: mouse wheel over the table, or drag the scrollbar thumb ──
+    {
+      "name": "drag",
+      "value": null,
+      "on": [
+        {"events": "@thumb:mousedown", "update": "{y: y(), s: scrollPos}"},
+        {"events": "window:mouseup", "update": "null"}
+      ]
+    },
+    {
+      "name": "scrollY",
+      "value": 0,
+      "on": [
+        {"events": "wheel!", "filter": "event.deltaY !== 0", "update": "clamp(scrollPos + event.deltaY, 0, maxScroll)"},
+        {"events": "[@thumb:mousedown, window:mouseup] > window:mousemove", "update": "clamp(drag.s + (y() - drag.y) * contentH / bodyH, 0, maxScroll)"},
+        {"events": "@headHit:click", "update": "0"}
+      ]
+    },
+    // Scroll position kept inside the current content (filters can shrink the list)
+    {"name": "scrollPos", "update": "clamp(scrollY, 0, maxScroll)"},
+    {"name": "thumbH", "update": "maxScroll > 0 ? max(28, bodyH * bodyH / contentH) : 0"},
+    {"name": "thumbY", "update": "maxScroll > 0 ? (scrollPos / maxScroll) * (bodyH - thumbH) : 0"},
+
+    // ── Hover ──
+    {
+      "name": "hoverRow",
+      "value": null,
+      "on": [
+        {"events": "@rowHit:mouseover", "update": "datum.idx"},
+        {"events": "@rowHit:mouseout", "update": "null"},
+        {"events": "wheel", "update": "null"}
+      ]
+    }
+  ],
+
+  "data": [
+    {"name": "dataset"},
+    {
+      "name": "sorted",
+      "source": "dataset",
+      "transform": [
+        {"type": "filter", "expr": "isValid(datum['Large Loss Incurred'])"},
+        {"type": "formula", "as": "Incurred", "expr": "toNumber(datum['Large Loss Incurred'])"},
+        {"type": "formula", "as": "LossDate", "expr": "isValid(datum['Date of Loss']) ? toDate(datum['Date of Loss']) : null"},
+        {"type": "formula", "as": "DateText", "expr": "datum.LossDate ? timeFormat(datum.LossDate, '%-m/%-d/%Y') : ''"},
+        // Sort keys - one per sortable column
+        {"type": "formula", "as": "kClaim", "expr": "toString(datum['Claim Number'])"},
+        {"type": "formula", "as": "kProg", "expr": "lower(toString(datum['Program Name']))"},
+        {"type": "formula", "as": "kLob", "expr": "lower(toString(datum['Clean Line of Business']))"},
+        {"type": "formula", "as": "kState", "expr": "toString(datum.State)"},
+        {"type": "formula", "as": "kDate", "expr": "datum.LossDate ? +datum.LossDate : 0"},
+        {"type": "formula", "as": "kInc", "expr": "datum.Incurred"},
+        // Prior quarter: null when the field is missing or blank (shown as an em dash)
+        {"type": "formula", "as": "PriorInc", "expr": "isValid(datum[priorField]) && datum[priorField] !== '' && isFinite(toNumber(datum[priorField])) ? toNumber(datum[priorField]) : null"},
+        {"type": "formula", "as": "kPrior", "expr": "isValid(datum.PriorInc) ? datum.PriorInc : -1e15"},
+        {"type": "formula", "as": "kDesc", "expr": "lower(trim(toString(datum['Description of Loss'])))"},
+        {"type": "formula", "as": "SortVal", "expr": "datum[sortState.key]"},
+        {
+          "type": "window",
+          "sort": {"field": ["SortVal", "Incurred"], "order": [{"signal": "sortState.desc ? 'descending' : 'ascending'"}, "descending"]},
+          "ops": ["row_number"], "as": ["rank"]
+        },
+        {"type": "formula", "as": "idx", "expr": "datum.rank - 1"}
+      ]
+    },
+    {
+      // Rows currently scrolled into view
+      "name": "rows",
+      "source": "sorted",
+      "transform": [
+        {"type": "formula", "as": "ry", "expr": "datum.idx * rowH - scrollPos"},
+        // Only draw rows that are on screen
+        {"type": "filter", "expr": "datum.ry > -rowH && datum.ry < bodyH"}
+      ]
+    },
+    {
+      "name": "stats",
+      "source": "dataset",
+      "transform": [
+        {"type": "filter", "expr": "isValid(datum['Large Loss Incurred'])"},
+        {"type": "formula", "as": "PriorInc", "expr": "isValid(datum[priorField]) && datum[priorField] !== '' && isFinite(toNumber(datum[priorField])) ? toNumber(datum[priorField]) : null"},
+        {
+          "type": "aggregate",
+          "fields": ["Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Large Loss Incurred", "Program Name", "Clean Line of Business", "PriorInc", "PriorInc"],
+          "ops": ["count", "sum", "max", "mean", "distinct", "distinct", "sum", "valid"],
+          "as": ["n", "total", "largest", "avg", "nProg", "nLob", "priorTotal", "nPrior"]
+        }
+      ]
+    },
+    {
+      // Claim number of the largest loss + one example program / LOB for the subtitle
+      "name": "top",
+      "source": "dataset",
+      "transform": [
+        {"type": "filter", "expr": "isValid(datum['Large Loss Incurred'])"},
+        {"type": "window", "sort": {"field": "Large Loss Incurred", "order": "descending"}, "ops": ["row_number"], "as": ["r"]},
+        {"type": "filter", "expr": "datum.r === 1"}
+      ]
+    },
+    {
+      "name": "kpis",
+      "source": "stats",
+      "transform": [
+        {
+          "type": "formula", "as": "list",
+          "expr": "[{i: 0, label: 'CLAIMS', value: format(datum.n, ','), note: threshold ? '≥ ' + threshold + ' each' : 'above threshold'}, {i: 1, label: 'TOTAL INCURRED', value: replace(format(datum.total, '$.3~s'), 'k', 'K'), note: format(datum.total, '$,.0f')}, {i: 2, label: 'LARGEST CLAIM', value: replace(format(datum.largest, '$.3~s'), 'k', 'K'), note: length(data('top')) ? toString(data('top')[0]['Claim Number']) + ' · ' + data('top')[0].State : ''}, {i: 3, label: 'AVERAGE CLAIM', value: replace(format(datum.avg, '$.3~s'), 'k', 'K'), note: 'per large loss'}]"
+        },
+        {"type": "flatten", "fields": ["list"], "as": ["k"]},
+        {"type": "project", "fields": ["k.i", "k.label", "k.value", "k.note"], "as": ["i", "label", "value", "note"]}
+      ]
+    },
+    {
+      "name": "cols",
+      // x = text anchor; x1 / x2 = clickable header area
+      "values": [
+        {"key": "kClaim", "label": "Claim number", "x": 12, "x1": 4, "x2": 150, "align": "left", "defDesc": false},
+        {"key": "kProg", "label": "Program", "x": 160, "x1": 152, "x2": 310, "align": "left", "defDesc": false},
+        {"key": "kLob", "label": "Line of business", "x": 320, "x1": 312, "x2": 430, "align": "left", "defDesc": false},
+        {"key": "kState", "label": "State", "x": 440, "x1": 432, "x2": 488, "align": "left", "defDesc": false},
+        {"key": "kDate", "label": "Date of loss", "x": 496, "x1": 488, "x2": 584, "align": "left", "defDesc": true},
+        {"key": "kInc", "label": "Large loss incurred", "x": 720, "x1": 584, "x2": 732, "align": "right", "defDesc": true},
+        {"key": "kPrior", "label": "Prior qtr", "x": 828, "x1": 732, "x2": 840, "align": "right", "defDesc": true},
+        {"key": "kDesc", "label": "Description of loss", "x": 852, "x1": 844, "x2": 0, "align": "left", "defDesc": false}
+      ],
+      "transform": [
+        {"type": "formula", "as": "active", "expr": "datum.key === sortState.key"},
+        {"type": "formula", "as": "text", "expr": "datum.label + (datum.active ? (sortState.desc ? '  ▼' : '  ▲') : '')"},
+        {"type": "formula", "as": "x2", "expr": "datum.x2 || tableW"}
+      ]
+    }
+  ],
+
+  "marks": [
+    // ── Title + context line ──
+    {
+      "type": "text",
+      "encode": {"enter": {"x": {"value": 4}, "y": {"value": 2}, "baseline": {"value": "top"}, "text": {"value": "Large Losses"}, "fontSize": {"value": 18}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}
+    },
+    {
+      "type": "text",
+      "from": {"data": "stats"},
+      "encode": {
+        "update": {
+          "x": {"value": 4}, "y": {"value": 30}, "baseline": {"value": "top"}, "fontSize": {"value": 11.5}, "fill": {"value": "#8a8984"},
+          "text": {"signal": "(datum.nProg === 1 ? toString(data('top')[0]['Program Name']) : datum.nProg + ' programs') + '  ·  ' + (datum.nLob === 1 ? toString(data('top')[0]['Clean Line of Business']) : datum.nLob + ' lines of business') + (lossType ? '  ·  Loss type: ' + lossType : '') + (threshold ? '  ·  Large loss ≥ ' + threshold : '')"}
+        }
+      }
+    },
+
+    // ── Summary tiles ──
+    {
+      "type": "group",
+      "from": {"data": "kpis"},
+      "encode": {
+        "update": {
+          "x": {"signal": "4 + datum.i * (tileW + 12)"},
+          "width": {"signal": "tileW"},
+          "y": {"value": 56}, "height": {"value": 60},
+          "fill": {"value": "#ffffff"}, "stroke": {"value": "#e8e7e3"}, "cornerRadius": {"value": 10}
+        }
+      },
+      "marks": [
+        {"type": "rect", "encode": {"update": {"x": {"value": 0}, "y": {"value": 14}, "width": {"value": 3}, "height": {"value": 32}, "cornerRadius": {"value": 2}, "fill": {"signal": "parent.i === 0 ? '#2a78d6' : parent.i === 1 ? '#184f95' : parent.i === 2 ? '#eb6834' : '#a3a29c'"}}}},
+        {"type": "text", "encode": {"update": {"x": {"value": 16}, "y": {"value": 12}, "baseline": {"value": "top"}, "text": {"signal": "parent.label"}, "fontSize": {"value": 10}, "fontWeight": {"value": 700}, "fill": {"value": "#8a8984"}}}},
+        {"type": "text", "encode": {"update": {"x": {"value": 16}, "y": {"value": 46}, "baseline": {"value": "alphabetic"}, "text": {"signal": "parent.value"}, "fontSize": {"value": 20}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}},
+        {"type": "text", "name": "kpiNote", "encode": {"update": {"x": {"signal": "tileW - 14"}, "y": {"value": 46}, "align": {"value": "right"}, "baseline": {"value": "alphabetic"}, "text": {"signal": "parent.note"}, "fontSize": {"value": 11}, "fill": {"value": "#8a8984"}, "limit": {"signal": "max(0, tileW - 130)"}}}}
+      ]
+    },
+
+    // ── Header ──
+    {
+      "type": "rect", "name": "headHit",
+      "from": {"data": "cols"},
+      "encode": {
+        "update": {
+          "x": {"field": "x1"}, "x2": {"field": "x2"}, "y": {"signal": "headY"}, "height": {"signal": "headH"},
+          "fill": {"value": "#3d3d3a"}, "cornerRadius": {"value": 6}, "opacity": {"value": 0}, "cursor": {"value": "pointer"}
+        },
+        "hover": {"opacity": {"value": 0.05}}
+      }
+    },
+    {
+      "type": "text", "interactive": false,
+      "from": {"data": "cols"},
+      "encode": {
+        "update": {
+          "x": {"field": "x"}, "y": {"signal": "headY + headH / 2"}, "align": {"field": "align"}, "baseline": {"value": "middle"},
+          "text": {"field": "text"}, "fontSize": {"value": 11}, "fontWeight": {"value": 600},
+          "fill": {"signal": "datum.active ? '#0b0b0b' : '#52514e'"}
+        }
+      }
+    },
+    {
+      "type": "rule", "interactive": false,
+      "encode": {"update": {"x": {"value": 4}, "x2": {"signal": "tableW"}, "y": {"signal": "bodyY - 0.5"}, "stroke": {"value": "#c9c8c2"}, "strokeWidth": {"value": 1}}}
+    },
+
+    // ── Body (clipped + scrollable) ──
+    {
+      "type": "group", "name": "body",
+      "encode": {"update": {"x": {"value": 0}, "y": {"signal": "bodyY"}, "width": {"signal": "width"}, "height": {"signal": "bodyH"}, "clip": {"value": true}}},
+      "marks": [
+        {
+          // Row: hover band + tooltip
+          "type": "rect", "name": "rowHit",
+          "from": {"data": "rows"},
+          "encode": {
+            "update": {
+              "x": {"value": 4}, "x2": {"signal": "tableW - 10"}, "y": {"signal": "datum.ry + 2"}, "height": {"signal": "rowH - 4"},
+              "fill": {"value": "#3d3d3a"}, "cornerRadius": {"value": 6},
+              "opacity": {"signal": "datum.idx === hoverRow ? 0.06 : 0"},
+              "tooltip": {"signal": "{'Claim number': datum['Claim Number'], 'Program': datum['Program Name'], 'Line of business': datum['Clean Line of Business'], 'State': datum.State, 'Date of loss': datum.DateText, 'Large loss incurred': format(datum.Incurred, '$,.2f'), 'Prior quarter incurred': isValid(datum.PriorInc) ? format(datum.PriorInc, '$,.2f') : '—', 'Change vs prior quarter': isValid(datum.PriorInc) ? format(datum.Incurred - datum.PriorInc, '+$,.0f') : '—', 'Description': datum['Description of Loss']}"}
+            }
+          }
+        },
+        {
+          "type": "rule", "interactive": false,
+          "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 4}, "x2": {"signal": "tableW - 10"}, "y": {"signal": "datum.ry + rowH - 0.5"}, "stroke": {"value": "#f0efeb"}, "strokeWidth": {"value": 1}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 12}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Claim Number"}, "fontSize": {"value": 12}, "fill": {"value": "#0b0b0b"}, "limit": {"value": 140}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 160}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Program Name"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}, "limit": {"value": 148}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 320}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Clean Line of Business"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}, "limit": {"value": 110}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 440}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "State"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 496}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "DateText"}, "fontSize": {"value": 12}, "fill": {"value": "#52514e"}}}
+        },
+        {
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 720}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.Incurred, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#0b0b0b"}}}
+        },
+        {
+          // Prior quarter incurred - muted, em dash when blank
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"value": 828}, "y": {"signal": "datum.ry + rowH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "isValid(datum.PriorInc) ? format(datum.PriorInc, '$,.0f') : '—'"}, "fontSize": {"value": 12}, "fill": {"signal": "isValid(datum.PriorInc) ? '#52514e' : '#c3c2bc'"}}}
+        },
+        {
+          // Description - one line, cut with … ; full text is in the tooltip
+          "type": "text", "interactive": false, "from": {"data": "rows"},
+          "encode": {"update": {"x": {"signal": "descX"}, "y": {"signal": "datum.ry + rowH / 2"}, "baseline": {"value": "middle"}, "text": {"field": "Description of Loss"}, "fontSize": {"value": 12}, "fill": {"value": "#3d3d3a"}, "limit": {"signal": "max(40, tableW - descX - 24)"}}}
+        },
+
+        // Scrollbar - only shown when the rows don't fit
+        {
+          "type": "rect", "interactive": false,
+          "encode": {"update": {"x": {"signal": "width - 6"}, "width": {"value": 4}, "y": {"value": 0}, "height": {"signal": "bodyH"}, "cornerRadius": {"value": 2}, "fill": {"value": "#f3f2ef"}, "opacity": {"signal": "maxScroll > 0 ? 1 : 0"}}}
+        },
+        {
+          "type": "rect", "name": "thumb",
+          "encode": {
+            "update": {"x": {"signal": "width - 8"}, "width": {"value": 8}, "y": {"signal": "thumbY"}, "height": {"signal": "thumbH"}, "fill": {"value": "transparent"}, "cursor": {"value": "grab"}}
+          }
+        },
+        {
+          "type": "rect", "interactive": false,
+          "encode": {"update": {"x": {"signal": "width - 6"}, "width": {"value": 4}, "y": {"signal": "thumbY"}, "height": {"signal": "thumbH"}, "cornerRadius": {"value": 2}, "fill": {"signal": "drag ? '#8a8984' : '#c9c8c2'"}, "opacity": {"signal": "maxScroll > 0 ? 1 : 0"}}}
+        },
+
+        // Empty state
+        {
+          "type": "text", "interactive": false,
+          "encode": {"update": {"x": {"signal": "width / 2"}, "y": {"value": 40}, "align": {"value": "center"}, "text": {"value": "No large losses for the current filters"}, "fontSize": {"value": 12}, "fill": {"value": "#8a8984"}, "opacity": {"signal": "nRows === 0 ? 1 : 0"}}}
+        }
+      ]
+    },
+
+    // ── Fade at the bottom edge while there are more rows below ──
+    {
+      "type": "rect", "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"value": 4}, "x2": {"signal": "tableW - 10"}, "y": {"signal": "bodyY + bodyH - 18"}, "height": {"value": 18},
+          "fill": {"value": {"gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1, "stops": [{"offset": 0, "color": "rgba(255,255,255,0)"}, {"offset": 1, "color": "rgba(255,255,255,0.95)"}]}},
+          "opacity": {"signal": "scrollPos < maxScroll - 1 ? 1 : 0"}
+        }
+      }
+    },
+
+    // ── Total row (pinned) ──
+    {
+      "type": "rule", "interactive": false,
+      "encode": {"update": {"x": {"value": 4}, "x2": {"signal": "tableW"}, "y": {"signal": "bodyY + bodyH + 0.5"}, "stroke": {"value": "#c9c8c2"}, "strokeWidth": {"value": 1}}}
+    },
+    {
+      "type": "text", "interactive": false, "from": {"data": "stats"},
+      "encode": {"update": {"x": {"value": 12}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "baseline": {"value": "middle"}, "text": {"value": "Total"}, "fontSize": {"value": 12}, "fontWeight": {"value": 700}, "fill": {"value": "#0b0b0b"}}}
+    },
+    {
+      "type": "text", "interactive": false, "from": {"data": "stats"},
+      "encode": {"update": {"x": {"value": 160}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.n, ',') + (datum.n === 1 ? ' claim' : ' claims')"}, "fontSize": {"value": 11.5}, "fill": {"value": "#8a8984"}}}
+    },
+    {
+      "type": "text", "interactive": false, "from": {"data": "stats"},
+      "encode": {"update": {"x": {"value": 720}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "format(datum.total, '$,.0f')"}, "fontSize": {"value": 12}, "fontWeight": {"value": 700}, "fill": {"value": "#0b0b0b"}}}
+    },
+    {
+      "type": "text", "interactive": false, "from": {"data": "stats"},
+      "encode": {"update": {"x": {"value": 828}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "datum.nPrior > 0 ? format(datum.priorTotal, '$,.0f') : '—'"}, "fontSize": {"value": 12}, "fontWeight": {"value": 600}, "fill": {"value": "#52514e"}}}
+    },
+    {
+      "type": "text", "interactive": false,
+      "encode": {"update": {"x": {"signal": "tableW - 10"}, "y": {"signal": "bodyY + bodyH + totalH / 2"}, "align": {"value": "right"}, "baseline": {"value": "middle"}, "text": {"signal": "maxScroll > 0 ? 'Showing ' + (floor(scrollPos / rowH) + 1) + '–' + min(nRows, ceil((scrollPos + bodyH) / rowH)) + ' of ' + nRows + (scrollPos < maxScroll - 1 ? '  ·  scroll for more' : '') : ''"}, "fontSize": {"value": 10.5}, "fill": {"value": "#8a8984"}}}
+    }
+  ],
+
+  "config": {
+    "background": "transparent",
+    "text": {"font": "Segoe UI, Helvetica Neue, Arial, sans-serif"},
+    "events": {"defaults": {"prevent": ["wheel"]}}
+  }
+}
