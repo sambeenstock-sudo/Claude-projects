@@ -59,6 +59,8 @@ Private Const PY_SHEET_CODE_COL As String = "L"      ' program code
 ' UploadProgramInfo: replaces the whole SQL table with the "Upload" sheet.
 Private Const PI_SHEET As String = "Upload"
 Private Const PI_TABLE As String = "[dbo].[Program Info]"
+' UploadDataToTable: replaces a table you name (when asked) with this sheet.
+Private Const DATA_SHEET As String = "Data"
 
 Private Const NEW_ROW_COL_I As String = "Expected Loss+ALAE Ratio                                     "
 ' ------------------------------------------------------------------------------
@@ -529,39 +531,87 @@ Private Function LastUsedRow(rng As Range) As Long
 End Function
 
 '===============================================================================
-' UploadProgramInfo
-'
-' 1. Reads the "Upload" sheet: row 1 = column names (from A1 to the last header),
-'    rows 2+ = data. Cells containing the text "NULL" are sent as SQL NULL.
-' 2. Signs in to SQL (asks for your work email, then the Entra MFA pop-up).
-' 3. In one transaction: creates [dbo].[Program Info] from the row 1 headers if
-'    it doesn't exist, deletes everything in it, and inserts the Upload rows.
-'    If anything fails, all of it is rolled back (the old contents stay).
-' 4. Clears the "Upload" sheet (contents only, formatting is kept).
+' UploadProgramInfo - replaces [dbo].[Program Info] with the "Upload" sheet.
+' UploadDataToTable - asks for a table name and replaces that table with the
+'                     "Data" sheet.
+' Both: create the table if it doesn't exist, delete all its rows, insert the
+' sheet (text "NULL" -> SQL NULL) in one transaction, then clear the sheet.
 '===============================================================================
 Public Sub UploadProgramInfo()
+    ReplaceTableFromSheet PI_SHEET, PI_TABLE
+End Sub
+
+Public Sub UploadDataToTable()
+    Dim answer As String, table As String
+
+    answer = GetSetting("UploadControlsToSQL", "DataUpload", "Table", "")
+    answer = Trim$(InputBox("Upload the '" & DATA_SHEET & "' sheet to which SQL table in " & _
+                            SQL_DATABASE & "?" & vbNewLine & vbNewLine & _
+                            "e.g.  My Table   or   dbo.My Table", "SQL table", answer))
+    If Len(answer) = 0 Then Exit Sub
+
+    table = SqlTableName(answer)
+    If Len(table) = 0 Then
+        MsgBox "'" & answer & "' isn't a valid table name. Use  Table  or  schema.Table.", vbExclamation
+        Exit Sub
+    End If
+    SaveSetting "UploadControlsToSQL", "DataUpload", "Table", answer
+
+    If MsgBox("This will DELETE ALL ROWS in " & table & " (if it exists) and replace them with the '" & _
+              DATA_SHEET & "' sheet, then clear '" & DATA_SHEET & "'." & vbNewLine & vbNewLine & _
+              "Continue?", vbOKCancel + vbExclamation, "Replace table") <> vbOK Then Exit Sub
+
+    ReplaceTableFromSheet DATA_SHEET, table
+End Sub
+
+' Turns "Name", "schema.Name", "[schema].[Name]" into "[schema].[Name]"
+' (schema defaults to dbo). Returns "" if it isn't a valid name.
+Private Function SqlTableName(ByVal s As String) As String
+    Dim parts() As String, i As Long
+    s = Replace(Replace(Trim$(s), "[", ""), "]", "")
+    If Len(s) = 0 Or InStr(s, ";") > 0 Or InStr(s, "'") > 0 Then Exit Function
+    parts = Split(s, ".")
+    For i = 0 To UBound(parts)
+        parts(i) = Trim$(parts(i))
+        If Len(parts(i)) = 0 Then Exit Function
+    Next i
+    Select Case UBound(parts)
+        Case 0: SqlTableName = "[dbo]." & QuoteName(parts(0))
+        Case 1: SqlTableName = QuoteName(parts(0)) & "." & QuoteName(parts(1))
+    End Select
+End Function
+
+' Replaces the whole SQL table with a sheet:
+' 1. Reads the sheet: row 1 = column names (from A1 to the last header),
+'    rows 2+ = data. Cells containing the text "NULL" are sent as SQL NULL.
+' 2. Signs in to SQL (asks for your work email, then the Entra MFA pop-up).
+' 3. In one transaction: creates the table from the row 1 headers if it
+'    doesn't exist, deletes everything in it, and inserts the sheet's rows.
+'    If anything fails, all of it is rolled back (the old contents stay).
+' 4. Clears the sheet (contents only, formatting is kept).
+Private Sub ReplaceTableFromSheet(ByVal sheetName As String, ByVal table As String)
     Dim ws As Worksheet, lastCol As Long, lastRow As Long
     Dim headers As Variant, data As Variant
     Dim conn As Object, inTrans As Boolean
     Dim uploaded As Long, deleted As Long
 
     On Error GoTo Fail
-    Set ws = ThisWorkbook.Worksheets(PI_SHEET)
+    Set ws = ThisWorkbook.Worksheets(sheetName)
 
     lastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
     If lastCol = 1 And IsEmpty(ws.Cells(1, 1).Value) Then
-        MsgBox "Row 1 of '" & PI_SHEET & "' is empty. Row 1 must contain the column names.", vbInformation
+        MsgBox "Row 1 of '" & sheetName & "' is empty. Row 1 must contain the column names.", vbInformation
         Exit Sub
     End If
     lastRow = LastUsedRow(ws.Range(ws.Cells(1, 1), ws.Cells(ws.Rows.Count, lastCol)))
     If lastRow < 2 Then
-        MsgBox "There is no data below row 1 on '" & PI_SHEET & "'. Nothing was uploaded.", vbInformation
+        MsgBox "There is no data below row 1 on '" & sheetName & "'. Nothing was uploaded.", vbInformation
         Exit Sub
     End If
 
     headers = To2D(ws.Range(ws.Cells(1, 1), ws.Cells(1, lastCol)).Value)
     data = To2D(ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, lastCol)).Value)
-    CheckForCellErrors data, PI_SHEET
+    CheckForCellErrors data, sheetName
 
     ' Text "NULL" (any case, surrounding spaces ignored) becomes a real SQL NULL.
     Dim r As Long, c As Long
@@ -578,7 +628,7 @@ Public Sub UploadProgramInfo()
 
     conn.BeginTrans
     inTrans = True
-    uploaded = InsertRows(conn, PI_TABLE, PI_SHEET, headers, data, True, deleted)
+    uploaded = InsertRows(conn, table, sheetName, headers, data, True, deleted)
     conn.CommitTrans
     inTrans = False
     conn.Close
@@ -587,9 +637,9 @@ Public Sub UploadProgramInfo()
     ws.UsedRange.ClearContents
 
     Application.StatusBar = False
-    MsgBox deleted & " old row(s) deleted from " & PI_TABLE & "." & vbNewLine & _
+    MsgBox deleted & " old row(s) deleted from " & table & "." & vbNewLine & _
            uploaded & " row(s) uploaded." & vbNewLine & _
-           "'" & PI_SHEET & "' has been cleared.", vbInformation
+           "'" & sheetName & "' has been cleared.", vbInformation
     Exit Sub
 
 Fail:
@@ -603,8 +653,8 @@ Fail:
     Application.StatusBar = False
     On Error GoTo 0
     If InStr(1, msg, "Invalid column name", vbTextCompare) > 0 Then
-        msg = msg & vbNewLine & vbNewLine & "A column name in row 1 of '" & PI_SHEET & _
-              "' doesn't exist in " & PI_TABLE & "."
+        msg = msg & vbNewLine & vbNewLine & "A column name in row 1 of '" & sheetName & _
+              "' doesn't exist in " & table & "."
     ElseIf InStr(1, msg, "Provider cannot be found", vbTextCompare) > 0 Then
         msg = msg & vbNewLine & vbNewLine & "Install the Microsoft OLE DB Driver 19 for SQL Server " & _
               "(or set OLEDB_PROVIDER to the driver you have)."
