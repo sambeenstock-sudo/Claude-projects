@@ -9,7 +9,16 @@ from nfl_elo.odds import prob_to_american
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
-games_idx = sched.set_index("game_id")
+
+
+def _grading_schedule(bets_raw):
+    """NFL schedule, plus college games when any bet is on one (their game ids start with 'cfb_')."""
+    if any(str(b.get("game_id") or "").startswith("cfb_") or any(str(leg.get("game_id") or "").startswith("cfb_")
+                                                                   for leg in b.get("legs") or [])
+           for b in bets_raw):
+        from nfl_elo.cfb import ui as cfb_ui
+        return pd.concat([sched, cfb_ui.grading_schedule()], ignore_index=True)
+    return sched
 
 pop = ui.page_header("Bet tracker", "Fake money, unlimited balance. Every bet is paid two ways: at the Vegas price and "
                      "at the model's fair price. Results settle themselves from final scores and play-by-play.",
@@ -26,7 +35,9 @@ earliest sign of real skill.
 """, settings=True)
 
 raw = bk.load_bets()
-df = bk.enrich(raw, sched, bk.make_td_lookup(), bk.make_yard_lookup())
+grade_sched = _grading_schedule(raw)
+games_idx = grade_sched.set_index("game_id")
+df = bk.enrich(raw, grade_sched, bk.make_td_lookup(), bk.make_yard_lookup())
 s = bk.paper_summary(df)
 bank = bk.load_bankroll()
 with pop:

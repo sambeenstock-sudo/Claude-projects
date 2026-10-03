@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HAVE_CACHE = any((ROOT / "data" / "cache").glob("schedules*")) or os.environ.get("RUN_PAGE_TESTS") == "1"
-PAGES = sorted(p.name for p in (ROOT / "views").glob("*.py"))
+PAGES = sorted(str(p.relative_to(ROOT / "views")) for p in [*(ROOT / "views").glob("*.py"), *(ROOT / "views" / "cfb").glob("*.py")])
 
 pytestmark = [pytest.mark.pages,
               pytest.mark.skipif(not HAVE_CACHE, reason="needs the local data cache (open the app once first)")]

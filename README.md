@@ -321,6 +321,39 @@ refit automatically when new results arrive or the code changes.
 python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026   # TD model backtest from the command line
 ```
 
+## 🎓 College football (FBS)
+
+Switch **NFL / College** at the top of the sidebar. College covers FBS-vs-FBS games only, with data from
+[CollegeFootballData](https://collegefootballdata.com) (key in `nfl_elo/cfb/data.py`, `CFBD_API_KEY` overrides). Pages:
+**Best picks** (straight up, spreads, over/under, moneyline value), **This week** (game cards with the odds board and
+parlay legs), **Power ratings** (plus conference strength), **Backtest** and **How the model works**. College bets go
+in the same bet tracker and parlay slip as NFL bets, and grade automatically.
+
+- **Elo**: last season's rating pulled 25% toward average, plus the 247 talent composite and returning production;
+  a bigger K for each team's first games; margin of victory capped at 32; home field re-estimated from results
+  (about 2.4 points now); opponent-adjusted PPA efficiency added to the rating gap. 23.5 Elo ≈ 1 point.
+- **Spreads**: margin distribution fit on college games (σ ≈ 16.6). The pick is the side the model's margin favors;
+  the cover % leans 90% on the line, because the line was the better guide on the tuning seasons.
+- **Totals**: offense / defense ratings in points with a pace factor, learned game by game.
+- **Lines**: median across the books CFBD reports. Broken moneylines (wrong favorite, absurd prices, or more than 15
+  points of probability away from the spread) are replaced by the spread.
+- **API budget**: the free plan has 1,000 calls a month. Past seasons are downloaded once; the current season
+  refreshes every 6 hours (3 calls) or from the refresh button on Best picks. Calls left are shown on the pages.
+
+Tuned on 2014–2021, checked on 2022–2025:
+
+| 2022–2025 holdout | Model | Vegas close |
+|---|---|---|
+| Straight-up accuracy | 70.8% | 73.0% |
+| Log loss (games with a line) | 0.551 | 0.520 |
+| ATS vs closing spread | 48.8% | — |
+| Over/under vs closing total | 50.4% | — |
+| Totals RMSE | 16.15 | 15.74 |
+
+The college model is good for straight-up picks and fair prices on every game, including ones nobody else models.
+Its spread and total picks have not beaten the closing line at any size of disagreement, so moneyline EV uses only
+25% model weight by default (adjustable under Settings on Best picks).
+
 ## Data sources
 
 | Data | Source | Fallback |
@@ -329,6 +362,7 @@ python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026   # TD model ba
 | QB EPA per game, snap counts | nflverse | — |
 | Current Vegas lines | ESPN public API (scoreboard + per-game odds, median across books) | lines published in nflverse schedules |
 | Injury reports | ESPN public API | official NFL injury report via nflverse |
+| College games, lines, talent, returning production, PPA | CollegeFootballData API | stale cached copy |
 
 ESPN's endpoints are unofficial. If they fail, the app says so and switches to the fallback
 automatically.
@@ -385,6 +419,8 @@ nfl_elo/futures.py      season simulation
 nfl_elo/scorecard.py    this season's grading
 nfl_elo/team_stats.py   season team stats from play-by-play
 nfl_elo/data/           nflverse, ESPN, SportsGameOdds and Odds API clients, disk cache
+nfl_elo/cfb/            college football: data (CFBD client), elo, totals, service (week table, picks, backtest), ui
+views/cfb/              college pages
 nfl_elo/model/          elo engine, adjustments, injuries (+ history), efficiency, margins, predict, backtest
 tests/                  pytest suite
 ```

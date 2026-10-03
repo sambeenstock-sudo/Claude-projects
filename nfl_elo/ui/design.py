@@ -368,7 +368,9 @@ def confidence(r) -> tuple[str, list[str]]:
     return ("High" if score == 0 else "Medium" if score <= 1 else "Low"), why
 
 
-def game_header_html(r, badges: list[str] | None = None, pick: str | None = None) -> str:
+def game_header_html(r, badges: list[str] | None = None, pick: str | None = None, colors: dict | None = None,
+                     logos: dict | None = None) -> str:
+    """Game card header. ``colors`` / ``logos`` (team -> value) override the NFL team colors and logos (college)."""
     at = "vs" if getattr(r, "neutral", False) else "@"
     kick = f"{pd.Timestamp(r.gameday):%a %b %d}" + (f" · {r.gametime} ET" if isinstance(r.gametime, str) else "")
     if getattr(r, "completed", False) and pd.notna(getattr(r, "home_score", np.nan)):
@@ -378,8 +380,10 @@ def game_header_html(r, badges: list[str] | None = None, pick: str | None = None
 
     def tm(t):
         # a background image (not <img>) so a blocked logo host leaves no broken-image icon
-        return (f'<span class="tm" style="--tc:{team_color(t)}"><span class="lg" '
-                f'style="background-image:url({logo_url(t)})"></span>{t}</span>')
+        col = (colors or {}).get(t) or team_color(t)
+        logo = (logos or {}).get(t) if logos is not None else logo_url(t)
+        img = f'<span class="lg" style="background-image:url({logo})"></span>' if logo else ""
+        return f'<span class="tm" style="--tc:{col}">{img}{t}</span>'
 
     return (f'<div class="gh"><span class="teams">{tm(r.away_team)}<span class="at">{at}</span>{tm(r.home_team)}</span>'
             f'<span class="meta">{kick}</span>{"".join(badges or [])}'
