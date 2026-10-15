@@ -100,7 +100,7 @@ def td_rows(cfg, season: int, weeks: list[int]) -> pd.DataFrame:
             continue
         done = players[players["game_id"].isin(ui.get_schedule().query("completed")["game_id"])]
         act = px[(px["season"] == season) & (px["week"] == w)][["game_id", "player_id", "tds"]]
-        d = done.merge(act, on=["game_id", "player_id"], how="left")
+        d = done.drop(columns=["tds"], errors="ignore").merge(act, on=["game_id", "player_id"], how="left")
         d["scored"] = (d["tds"].fillna(0) > 0).astype(float)
         out.append(d[["game_id", "player", "team", "position", "p_td", "book_fair", "best_odds", "scored"]].assign(week=w))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
