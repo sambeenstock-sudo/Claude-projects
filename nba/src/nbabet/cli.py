@@ -444,7 +444,8 @@ def picks_cmd(
     rep.parent.mkdir(parents=True, exist_ok=True)
     p.to_csv(rep, index=False)
     with pd.option_context("display.width", 220):
-        typer.echo(p[cols].head(top).assign(tip=p["tip"].astype(str).str[:16]).round(3).to_string(index=False))
+        tip = pd.to_datetime(p["tip"], utc=True).dt.tz_convert(ET).dt.strftime("%m-%d %H:%M ET")
+        typer.echo(p[cols].head(top).assign(tip=tip).round(3).to_string(index=False))
     typer.echo(f"{len(p)} bets, {p['stake'].sum():.1f} units staked; wrote {rep.name}")
     if log:
         typer.echo(f"logged {pk.log_bets(s.data_dir / 'bets.csv', p)} new bets to data/bets.csv")

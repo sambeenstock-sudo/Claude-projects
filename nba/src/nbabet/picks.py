@@ -1,0 +1,218 @@
+"""Daily workflow: rank today's bets (team markets and props, every book, best price per selection) and keep a bet
+log graded against results and closing lines (ROI and CLV).
+
+Probabilities that are bet on are the calibrated model+market blends (props: train-props; team markets: the
+calibrator `nbabet backtest` fits on its walk-forward rows, data/models/team_calibrator.pkl; without it team markets
+show the model but are never bet)."""
+
+from __future__ import annotations
+
+import pickle
+from datetime import UTC, datetime
+from pathlib import Path
+
+import duckdb
+import numpy as np
+import pandas as pd
+
+from . import backtest as bt
+from . import pricing
+from .models import props_pipeline as pp
+from .models import team_pipeline as tp
+from .models.team_model import TeamModel
+from .models.team_pricing import implied_mu, latest_quotes, price_game
+from .sgo import parse
+
+LOG_COLS = [
+    "placed_at", "event_id", "game_key", "tip", "market", "player", "side", "line", "bookmaker", "odds", "p",
+    "p_market", "ev", "stake", "odd_id", "status", "result", "score", "profit", "close_line", "p_close", "clv",
+    "clv_ev",
+]  # fmt: skip
+FIRST = {"home", "over"}
+
+
+def _first(side: str, p):
+    return p if side in FIRST else 1 - p
+
+
+def team_prices(con, model: TeamModel, cal: pp.Calibrator | None, date: str | None) -> pd.DataFrame:
+    """Every book price for moneyline / spread / total of upcoming games (on ``date``, Eastern), calibrated."""
+    f = tp.features(con)
+    up = f[f["margin"].isna()]
+    if date:
+        up = up[up["game_key"].str[:10] == date]
+    if up.empty:
+        return pd.DataFrame()
+    ev = con.execute("SELECT event_id, game_key FROM events").df()
+    q = latest_quotes(con).merge(ev, on="event_id")
+    out = []
+    for r in model.predict(up).itertuples():
+        g = price_game(r._asdict(), q[q["game_key"] == r.game_key], model.sigma_margin, model.sigma_total)
+        if g.empty:
+            continue
+        out.append(g.assign(game_key=r.game_key, tip=r.tip, player=f"{r.away} @ {r.home}"))
+    if not out:
+        return pd.DataFrame()
+    p = pd.concat(out, ignore_index=True).merge(ev, on="game_key")
+    p["p"] = np.nan
+    if cal is not None:
+        ok = p["p_market"].notna()
+        pf = cal.predict(p.loc[ok, "market"], _first_arr(p[ok], "p_model"), _first_arr(p[ok], "p_market"))
+        p.loc[ok, "p"] = np.where(p.loc[ok, "side"].isin(FIRST), pf, 1 - pf)
+        known = p["market"].isin(list(cal.coefs))
+        p.loc[~known, "p"] = np.nan
+    win = p["p"] * (1 - p["p_push"])
+    p["ev"] = [pricing.ev(w, o, pu) if pd.notna(w) else np.nan for w, o, pu in zip(win, p["odds"], p["p_push"])]
+    p["kelly"] = [pricing.kelly(w, o, pu) if pd.notna(w) else 0.0 for w, o, pu in zip(win, p["odds"], p["p_push"])]
+    p["edge"] = p["p"] - p["p_market"]
+    return p
+
+
+def _first_arr(d: pd.DataFrame, col: str) -> np.ndarray:
+    return np.where(d["side"].isin(FIRST), d[col], 1 - d[col])
+
+
+def prop_prices(con, bundle: pp.PropsBundle, date: str | None, out: pd.DataFrame | None) -> pd.DataFrame:
+    d = pp.frame(con, out)
+    q = pp.latest_prop_quotes(con)
+    if date:
+        q = q[q["game_key"].str[:10] == date]
+    p = pp.price_props(bundle, d, q, pp.sgo_player_keys(con))
+    if p.empty:
+        return p
+    return p.assign(market=p["stat"])
+
+
+def select(prices: pd.DataFrame, rules: bt.BetRules) -> pd.DataFrame:
+    """Best-EV book per selection (game, market, player, side), then the betting rules; ranked by EV."""
+    if prices.empty:
+        return prices
+    p = prices.dropna(subset=["ev"])
+    p = p.sort_values("ev", ascending=False).drop_duplicates(["game_key", "market", "player", "side"])
+    p = p[p["ev"] >= rules.min_ev].copy()
+    p["stake"] = [rules.bankroll * min(k, rules.cap) for k in p["kelly"]]
+    return p[p["stake"] > 0].reset_index(drop=True)
+
+
+def picks(con, s, date: str | None, rules: bt.BetRules, out: pd.DataFrame | None = None) -> pd.DataFrame:
+    models = s.data_dir / "models"
+    frames = []
+    if (models / "team.pkl").exists():
+        cal = _load(models / "team_calibrator.pkl")
+        frames.append(team_prices(con, TeamModel.load(models / "team.pkl"), cal, date))
+    if (models / "props.pkl").exists():
+        frames.append(prop_prices(con, pp.PropsBundle.load(models / "props.pkl"), date, out))
+    frames = [f for f in frames if len(f)]
+    if not frames:
+        return pd.DataFrame()
+    return select(pd.concat(frames, ignore_index=True), rules)
+
+
+def _load(path: Path):
+    return pickle.loads(path.read_bytes()) if path.exists() else None
+
+
+# --- bet log -----------------------------------------------------------------------------------------------------
+
+
+def read_log(path: Path) -> pd.DataFrame:
+    if not path.exists():
+        return pd.DataFrame(columns=LOG_COLS)
+    return pd.read_csv(path, dtype={"result": "object", "status": "object"})
+
+
+def log_bets(path: Path, picked: pd.DataFrame) -> int:
+    """Append picks to the bet log (skipping a selection already logged at the same book and line)."""
+    log = read_log(path)
+    new = picked.assign(placed_at=datetime.now(UTC).isoformat(timespec="seconds"), status="open")
+    new = new.reindex(columns=LOG_COLS)
+    if len(log):
+        key = ["odd_id", "bookmaker", "line"]
+        seen = set(map(tuple, log[key].astype(str).to_numpy()))
+        new = new[[tuple(x) not in seen for x in new[key].astype(str).to_numpy()]]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pd.concat([log, new], ignore_index=True).to_csv(path, index=False)
+    return len(new)
+
+
+def opposite(odd_id: str) -> str:
+    """The other side of a two-way market: over <-> under, home <-> away (entity and side)."""
+    parts = odd_id.split("-")
+    swap = {"over": "under", "under": "over", "home": "away", "away": "home"}
+    if parts[-2] in ("ml", "sp"):
+        parts[1] = swap.get(parts[1], parts[1])
+    parts[-1] = swap.get(parts[-1], parts[-1])
+    return "-".join(parts)
+
+
+def grade_log(con: duckdb.DuckDBPyConnection, log: pd.DataFrame, sigma=(14.0, 18.0), nb_k: float = 20.0):
+    """Grade open bets of finished games: result at the bet's own line, profit, and CLV vs the consensus close."""
+    log = log.copy()
+    for c in ("result", "status", "close_line"):
+        log[c] = log[c].astype(object)
+    for i, b in log[log["status"] == "open"].iterrows():
+        e = con.execute("SELECT status, home_score, away_score FROM events WHERE event_id = ?", [b.event_id]).fetchone()
+        if not e or e[0] != "final":
+            continue
+        meta = parse.parse_odd_id(b.odd_id)
+        res = con.execute(
+            "SELECT score, outcome_at_close FROM results WHERE event_id = ? AND odd_id = ?", [b.event_id, b.odd_id]
+        ).fetchone()
+        if res is None:
+            continue
+        if res[1] == "void":
+            result = "void"
+        else:
+            line = b.line if meta["bet_type"] != "ml" else None
+            result = parse.grade(meta["bet_type"], meta["side"], meta["entity"], res[0], line, e[1], e[2])
+        if result is None:
+            continue
+        dec = pricing.american_to_decimal(b.odds)
+        log.loc[i, ["status", "result", "score"]] = ["graded", result, res[0]]
+        log.loc[i, "profit"] = {"win": b.stake * (dec - 1), "loss": -b.stake}.get(result, 0.0)
+        pc, cl = close_prob(con, b, meta, sigma, nb_k)
+        if pc is not None:
+            log.loc[i, ["close_line", "p_close", "clv", "clv_ev"]] = [cl, pc, pc - b.p_market, pc * dec - 1]
+    return log
+
+
+def close_prob(con, b, meta, sigma, nb_k):
+    """De-vigged consensus closing chance of the bet's side at the bet's line (moved along a normal for team
+    spreads / totals, a negative binomial for props, when the closing line differs)."""
+    q = "SELECT close_odds, close_line FROM closing_lines WHERE event_id = ? AND odd_id = ? AND bookmaker = 'consensus'"
+    a = con.execute(q, [b.event_id, b.odd_id]).fetchone()
+    o = con.execute(q, [b.event_id, opposite(b.odd_id)]).fetchone()
+    if not a or not o or a[0] is None or o[0] is None:
+        return None, None
+    p, cl = pricing.devig(a[0], o[0])[0], a[1]
+    if meta["bet_type"] == "ml" or cl is None or cl == b.line:
+        return p, cl
+    over = meta["side"] == "over"
+    if meta["bet_type"] == "ou" and meta["entity"] not in ("home", "away", "all"):
+        mu = bt.nb_implied_mean(cl, p if over else 1 - p, nb_k)
+        x, _, y = bt.nb_over(mu, nb_k, b.line)
+        po = x / max(x + y, 1e-12)
+        return (po if over else 1 - po), cl
+    sd = sigma[0] if meta["bet_type"] == "sp" else sigma[1]
+    if meta["bet_type"] == "sp":  # side's own margin must beat -line
+        mu = implied_mu(-cl, p, sd)
+        x, push, _ = (float(v) for v in pricing.over_line(mu, sd, -b.line))
+        return x / max(1 - push, 1e-9), cl
+    mu = implied_mu(cl, p if over else 1 - p, sd)
+    x, push, y = (float(v) for v in pricing.over_line(mu, sd, b.line))
+    po = x / max(1 - push, 1e-9)
+    return (po if over else 1 - po), cl
+
+
+def summary(log: pd.DataFrame) -> dict:
+    g = log[(log["status"] == "graded") & (log["result"] != "void")]
+    if g.empty:
+        return {"graded": 0, "open": int((log["status"] == "open").sum())}
+    return {
+        "graded": len(g), "open": int((log["status"] == "open").sum()),
+        "record": f"{(g['result'] == 'win').sum()}-{(g['result'] == 'loss').sum()}-{(g['result'] == 'push').sum()}",
+        "staked": round(float(g["stake"].sum()), 2), "profit": round(float(g["profit"].sum()), 2),
+        "roi": round(float(g["profit"].sum() / g["stake"].sum()), 4),
+        "clv": round(float(g["clv"].mean()), 4) if g["clv"].notna().any() else None,
+        "beat_close": round(float((g["clv"] > 0).mean()), 3) if g["clv"].notna().any() else None,
+    }  # fmt: skip

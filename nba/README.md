@@ -34,13 +34,29 @@ SPORTSGAMEODDS_API_KEY=your-key
 | `nbabet games` | Model vs market spread, total and win chance for upcoming games (after `collect`). | 0 |
 | `nbabet train-props` | Fit the props model (minutes × per-minute rates, negative binomial) and its model+market calibration on graded prop lines. | 0 |
 | `nbabet props [--out "A,B"] [--min-ev 0.02]` | Price every points / rebounds / assists / combo prop at every book for upcoming games. Players expected to sit go in `data/expected_out.csv` (`player,team`) or `--out`. | 0 |
+| `nbabet backtest [--book draftkings] [--min-ev 0.02]` | Walk-forward backtest at a real book's opening prices; writes `reports/backtest.md` and CSVs, and the team-market calibrator used by `picks`. About 6 minutes. | 0 |
+| `nbabet picks --date today [--markets ast,reb,ra] [--min-ev 0.04] [--log]` | Ranked bets for a date from the latest collected odds: best book per selection, calibrated chance, EV, ¼-Kelly stake (capped at 3%). Writes `reports/picks_<date>.csv`; `--log` appends to the bet log `data/bets.csv`. `--markets all` includes team markets and every prop. | 0 |
+| `nbabet grade` | Grades the bet log after `close`: result at each bet's own line, profit, CLV against the consensus close; prints record, ROI, mean CLV and share of bets that beat the close. | 0 |
 | `nbabet usage` | Objects used this month and left (free call). | 0 |
 | `nbabet status` | Row counts. | 0 |
 
 Every API command accepts `--dry-run` (prints the request and an object estimate, spends nothing) and `--max-objects`
 (a hard cap for that run), and logs what it used to `data/usage_log.jsonl`.
 
-Example crontab for odds snapshots (three a day, then closing lines each morning):
+## Daily workflow
+
+```bash
+uv run nbabet close --days 2            # morning: last night's results, closing lines, box scores
+uv run nbabet sync-stats 2026-27        # refresh box scores (ESPN; free)
+uv run nbabet grade                     # settle yesterday's bets: ROI and CLV
+uv run nbabet collect --days 1          # today's odds (1 object per game)
+echo "player,team" > data/expected_out.csv   # list anyone ruled out (optional; e.g. "Joel Embiid,PHI")
+uv run nbabet picks --date today --log  # ranked bets, logged for grading
+```
+
+Re-fit the models every few weeks (`train-team`, `train-props`, then `backtest` to refresh the team calibrator).
+
+Example crontab (three odds snapshots a day, closing lines each morning):
 
 ```cron
 0 11,16,18 * * *  cd /path/to/repo/nba && uv run nbabet collect --days 1 >> data/cron.log 2>&1
@@ -49,3 +65,55 @@ Example crontab for odds snapshots (three a day, then closing lines each morning
 
 With about 8 games a day, three `collect` runs use ~24 objects a day (~700 a month during the season), within the
 free 2,500.
+
+## How the model works
+
+- **Team model**: an Elo rating with margin of victory, home court and back-to-backs, plus opponent-adjusted offensive
+  and defensive ratings per 100 possessions, pace, rest, 3-in-4 nights, travel, and the usual minutes and points of
+  rotation players who are missing. LightGBM and ridge regression (averaged) give the expected home margin and total;
+  the errors are normal with SDs fit on held-out games.
+- **Props**: expected minutes (LightGBM on recent and season minutes, role, rest, blowout risk, missing teammates)
+  times per-minute rates (season / recent / career blended toward the position average, opponent's allowance to the
+  position, pace, missing teammates' usage). Counts are negative binomial with a shared minutes draw, so
+  points + rebounds + assists are simulated jointly and combos stay consistent.
+- **What gets bet**: a per-market logistic calibration of logit(model) and logit(market) fit on graded lines; the
+  model is a nudge on the market, not a replacement for it. EV and Kelly use the calibrated chance and the book's
+  price (pushes refunded).
+- **No leakage**: every feature uses games that tipped before the one being predicted (tests change later games and
+  check earlier features don't move); odds snapshots are pre-tip only; the backtest refits month by month on earlier
+  data and uses only availability known before the opening line.
+
+## Backtest (Feb - Jun 2026, `reports/backtest.md`)
+
+Bets at DraftKings opening prices, ¼ Kelly, EV >= 2%, closing-line value against the de-vigged consensus close:
+
+| Markets | Bets | ROI | Beat the close | Value at the close |
+|---|---|---|---|---|
+| Assists | 643 | -0.9% | 70% | +2.1% |
+| Rebounds | 636 | +10.9% | 72% | +1.8% |
+| Rebounds + assists | 155 | -7.4% | 69% | +4.6% |
+| Points, PRA, P+R, P+A | 2,272 | +0.5% | 60-65% | -0.8% to -3.6% |
+| Moneyline / spread | 474 | -16% / -20% | 51% / 50% | -4.4% / -5.0% |
+| All | 4,180 | -1.9% | 64% | -1.5% |
+
+"Value at the close" is the EV of our price at the closing fair chance, which is the most reliable signal over a
+few months. Only assists, rebounds and reb+ast clear the vig, and their value grows with the model's EV, so `picks`
+bets those three at EV >= 4% by default. That choice was made on this same window: watch the CLV from `grade`
+before trusting it with money. Team markets showed no edge.
+
+## Limitations
+
+- **API tier**: the free SportsGameOdds plan allows 2,500 objects a month and 10 requests a minute. That covers three
+  odds snapshots a day in season, but not line-movement tracking through the day; some bookmaker odds are withheld on
+  historical events.
+- **Short, single-season test**: SGO's open/close prices are trustworthy only from about 2026-01-16 (before that the
+  "close" is the final in-game line), so every market result is from Jan - Jun 2026: ~700 games and ~50k props.
+- **Availability**: the model learns from who actually played. Live picks only know what you put in
+  `data/expected_out.csv` (default: nobody out besides players without prop lines); the backtest used "who sat the
+  previous game". Late scratches and minutes limits are where the market knows more than the model.
+- **Data sources**: stats.nba.com / cdn.nba.com are blocked on some networks (including where this was built), so box
+  scores come from ESPN via the sportsdataverse GitHub releases; nba_api is tried first when reachable.
+- **Season openers** lean on last season's minutes and roles; trades and rotation changes take a few games to show.
+- **The key**: a SportsGameOdds key also appears in the history of the NFL app in this repo (`nfl_elo/data/sgo.py`).
+  Rotate it in your SportsGameOdds account and keep the new one only in `.env`.
+- This is a research tool. Positive backtest CLV over five months is weak evidence; bet small, track `grade`.

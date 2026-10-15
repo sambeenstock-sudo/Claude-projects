@@ -110,6 +110,13 @@ same window, so treat it as a hypothesis that live CLV (`grade`) must confirm.
   2.7% vs ~6% at real books (it made an earlier run look +4.8%). Backtests bet one book's own opening pair.
 - Monte Carlo seeds use zlib.crc32 of (game, player); Python's hash() is randomized per process.
 
+## Daily workflow (Phase 5)
+
+close -> sync-stats -> grade -> collect -> picks --log (see README). Live check 2026-10-15: `collect --days 6` used 3
+objects (opening night, 3 games), `picks --date 2026-10-20` gave 11 bets (all unders, mostly assists) and logged them
+to data/bets.csv for `grade` after the games. SGO lists BOS @ DET at 19:00Z (3 pm ET), likely a placeholder time.
+The bet log is matched on odd_id + bookmaker + line, graded with parse.grade at the bet's own line.
+
 ## What the SportsGameOdds API actually returns (verified Oct 2026, free "amateur" key)
 
 - Billing: 1 object per event returned, however many markets/books; 2,500/month, **10 requests/minute**;
