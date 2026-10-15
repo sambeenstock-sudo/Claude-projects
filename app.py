@@ -24,21 +24,21 @@ pages = {
     "Games": [
         st.Page("views/this_week.py", title="This week", icon=":material/sports_football:"),
         st.Page("views/model_vs_vegas.py", title="Model vs Vegas", icon=":material/compare_arrows:"),
-        st.Page("views/totals.py", title="Over / under", icon=":material/swap_vert:"),
+        st.Page("views/teasers.py", title="Teasers", icon=":material/unfold_more:"),
         st.Page("views/alt_lines.py", title="Alt lines & halves", icon=":material/tune:"),
         st.Page("views/futures.py", title="Season odds", icon=":material/emoji_events:"),
     ],
-    "Players": [
+    "Betting": [
+        st.Page("views/bet_tracker.py", title="Bet tracker", icon=":material/receipt_long:"),
+        st.Page("views/odds_hub.py", title="Sportsbook odds", icon=":material/download:"),
+    ],
+    "Totals & props (experimental)": [
+        st.Page("views/totals.py", title="Over / under", icon=":material/swap_vert:"),
         st.Page("views/td_scorers.py", title="TD scorers", icon=":material/target:"),
         st.Page("views/td_top_bets.py", title="Top TD bets", icon=":material/military_tech:"),
         st.Page("views/yardage.py", title="Stat props", icon=":material/straighten:"),
-        st.Page("views/fantasy.py", title="Fantasy (PPR)", icon=":material/groups:"),
-    ],
-    "Betting": [
         st.Page("views/td_sgp.py", title="SGP builder", icon=":material/extension:"),
-        st.Page("views/teasers.py", title="Teasers", icon=":material/unfold_more:"),
-        st.Page("views/bet_tracker.py", title="Bet tracker", icon=":material/receipt_long:"),
-        st.Page("views/odds_hub.py", title="Sportsbook odds", icon=":material/download:"),
+        st.Page("views/fantasy.py", title="Fantasy (PPR)", icon=":material/groups:"),
     ],
     "Model & research": [
         st.Page("views/scorecard.py", title="Model scorecard", icon=":material/fact_check:"),

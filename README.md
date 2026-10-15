@@ -62,16 +62,13 @@ The app opens on **Best bets**. Pages are grouped in the sidebar:
 
 | Group | Page | What it shows |
 |---|---|---|
-| | **Best bets** | Every priced bet this week in five tabs: **ML / Spread** (by EV, no 7+ point underdogs), **Over / Under** (by EV, no unders on low totals), **Top TD bets** (most likely first), **Player yardage** and **Other props** (by EV); the three player tabs show starting-caliber players only (QB1, RB1 and a committee RB2, WR1-3, TE1, or 8+ projected touches, after injured players' touches are reassigned). Cards or a table, one-click "add to parlay" / "track bet", and an alert for new +EV bets since the last odds refresh |
-| Games | **This week** | Game cards (logos, team colors) with badges for rest, travel, weather, QB/injury news, line movement and a model-confidence grade; compact one-line view or full odds boards, plus the "why" breakdown |
-| | **Model vs Vegas** | Dumbbell chart, then cards or a table: edge, EV, Kelly, line move (open → now), best moneyline at any book |
-| | **Over / under** | Game and team totals vs Vegas, weather, calibrated leans |
-| | **Alt lines & halves** | Model and market-implied fair prices for every alternate spread/total; 1st-half and 1st-quarter lines |
-| | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, playoff picture (odds if win / lose this week, biggest games), win-total calculator |
-| Players | **TD scorers**, **Top TD bets** | Anytime / first / 2+ TD model vs book prices, with a last-6-games touches sparkline |
-| | **Stat props** | Yards, receptions, rush/pass attempts, completions, passing TDs, INTs, rush+rec yards, longest reception/rush |
-| | **Fantasy (PPR)** | Projections vs ESPN with matchup grades, start/sit comparisons and rest-of-season rankings |
-| Betting | **SGP builder**, **Teasers**, **Bet tracker**, **Sportsbook odds** | Same-game parlays; teasers priced with key numbers; fake-money tracker with tabs, bankroll, Kelly stake suggestions and ROI / CLV by bet type, model edge, book and week; odds refresh, scheduled-refresh log, API budget, arbitrage & middles finder |
+| | **Best bets** | Spread and moneyline bets of the kinds that have beaten the closing line (see *Model vs market* below), with the best stored moneyline price, line-move status, one-click "add to parlay" / "track bet", an alert for new flags since the last odds refresh, and the **paper record** of every flag (result and CLV). Totals and player props sit behind *Settings → Totals and player props (experimental)* |
+| Games | **This week** | Game cards with a side-by-side **Model vs Vegas** grid (picks, win %, moneyline, spread, all for the same team, plus the gap) and plain-language verdicts: spread bet / lean / no play, moneyline value or not, and whether the line has moved toward the model. Filters for flagged games and split picks; badges for rest, travel, weather, QB/injury news and confidence |
+| | **Model vs Vegas** | Spread-gap chart (3-point signal line), win-% chart with the blended probability, then cards or a table that compares like with like (lines and win % for the same team) with the spread and moneyline calls |
+| | **Teasers**, **Alt lines & halves** | Teasers priced with key numbers; fair prices for alternate spreads/totals and 1st-half / 1st-quarter lines |
+| | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, playoff picture, win-total calculator |
+| Betting | **Bet tracker**, **Sportsbook odds** | Fake-money tracker with bankroll, Kelly stakes and ROI / CLV by bet type, edge, book and week; odds refresh, scheduled-refresh log, API budget, arbitrage & middles |
+| Totals & props (experimental) | **Over / under**, **TD scorers**, **Top TD bets**, **Stat props**, **SGP builder**, **Fantasy (PPR)** | Models that haven't been shown to beat the book: game and team totals, anytime / first / 2+ TD, yards and other stat props (with the model's average and median next to the line), same-game parlays, PPR projections vs ESPN |
 | Model & research | **Model scorecard** | This season's record: straight up, ATS, O/U, log loss vs Vegas, how often lines moved toward the model, TD and stat-prop grading |
 | | **Power ratings**, **Team stats** | Elo ratings and history; EPA/play, success rate, pace, 3rd down, red zone, ATS and O/U records |
 | | **Injuries** | Impact summary (Elo cost and who picks up the slack), full list and manual overrides |
@@ -87,6 +84,26 @@ columns** for the rest, and click a row for the player breakdown. Missing values
 
 Every Elo constant can be changed live under **Model settings** in the sidebar. The backtest re-runs with your
 settings, so you can check whether a change actually helps.
+
+## Model vs market: which disagreements are worth betting
+
+The Elo model alone is slightly worse than the closing line, so raw model-vs-Vegas gaps mostly find games where the
+model is wrong. `nfl_elo/market.py` holds the rules that have actually beaten the close (chosen on 2008–19, checked on
+2020–25; the Backtest page recomputes them under *Where the model has beaten Vegas*):
+
+| Rule | 2008–19 | 2020–25 |
+|---|---|---|
+| Spread: model 3+ pts off the line, weeks 1–9 | 57.4% covered (442) | 58.7% (213) |
+| Spread: model 3+ pts off, weeks 10+ | 50.9% (334) | 50.0% (204) |
+| Spread: gap under 3 pts | 48% | 48% |
+| Moneyline: blended EV ≥ 2%, not a 7+ pt underdog | +8.9% ROI (400 bets) | +17.0% (147) |
+| Moneyline: blended EV ≥ 2% on 7+ pt underdogs | −4.4% (222) | −4.6% (103) |
+
+- **Blend**: win % for moneyline edges = `logit⁻¹(w·logit(model) + (1−w)·logit(Vegas))`, w = 25% in weeks 1–9 and 5%
+  after (the weights that minimized log loss in both periods).
+- **Spread cover %** comes from that record (shrunk toward 50%), not from the model's own margin distribution.
+- **Paper record** (`nfl_elo/paper.py`, data/paper_bets.json): every flagged bet is saved at the first price seen
+  (default model settings only, also by the scheduled refresh) and graded with the tracker's result and CLV logic.
 
 ## 🔢 Over / under (game totals and team totals)
 
@@ -378,7 +395,10 @@ nfl_elo/ui/             data.py (cached loaders, week tables), design.py (page_h
 nfl_elo/blend.py        prop probabilities shrunk toward the book, weight re-fit on graded bets
 nfl_elo/teasers.py      teaser legs and pricing
 nfl_elo/scheduled.py    scheduled odds refresh CLI (+ scripts/ for Windows Task Scheduler)
-nfl_elo/best_bets.py    every priced bet of the week + new-bet alerts
+nfl_elo/market.py       model-vs-market rules (blend weight, spread signal, moneyline value) + study()
+nfl_elo/board.py        spread/ML board: per-game verdicts and flagged bets
+nfl_elo/paper.py        paper record of flagged bets
+nfl_elo/best_bets.py    totals/props pricing for Best bets + new-bet alerts
 nfl_elo/arbs.py         arbitrage and middles across books
 nfl_elo/halves.py       1st-half / 1st-quarter model
 nfl_elo/futures.py      season simulation

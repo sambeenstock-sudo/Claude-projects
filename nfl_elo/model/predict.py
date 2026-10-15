@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from ..config import ELO_PER_POINT, ModelConfig
-from ..odds import devig, elo_prob, expected_value, kelly_fraction, margin_to_prob
+from ..odds import american_payout, devig, elo_prob, kelly_fraction, margin_to_prob
 from .elo import EloModel
 from .injuries import injury_penalties, norm_name
 
@@ -144,36 +144,62 @@ def compare_to_vegas(preds: pd.DataFrame, lines: pd.DataFrame, cfg: ModelConfig)
     df["vegas_p_home"] = vp
     df["vig"] = overround
     df["vegas_margin"] = -df["home_spread"]
-    df["edge_home"] = df["p_home"] - df["vegas_p_home"]
-
-    side, edge, ev, kelly, pick_p = [], [], [], [], []
-    for r in df.itertuples():
-        if pd.isna(r.edge_home):
-            side.append(None); edge.append(np.nan); ev.append(np.nan); kelly.append(np.nan); pick_p.append(np.nan)
-            continue
-        home = r.edge_home >= 0
-        p = r.p_home if home else 1 - r.p_home
-        odds = r.home_ml if home else r.away_ml
-        side.append(r.home_team if home else r.away_team)
-        edge.append(abs(r.edge_home))
-        ev.append(expected_value(p, None if pd.isna(odds) else odds))
-        kelly.append(kelly_fraction(p, None if pd.isna(odds) else odds))
-        pick_p.append(p)
-    df["value_side"], df["edge"], df["ev_per_100"], df["kelly"], df["value_side_p"] = side, edge, ev, kelly, pick_p
+    df["edge_home"] = df["p_home"] - df["vegas_p_home"]  # raw model vs Vegas
     df["spread_diff"] = df["model_margin"] - df["vegas_margin"]
 
-    # Against the spread, with key numbers (3, 7, ...): P(cover), P(push) for the side the model likes.
+    # Model vs market (see market.py): blended win chance for edges/EV, value = blended EV ≥ 2% and not a 7+ point
+    # underdog; spread cover chances from the record of games with the same kind of gap, not the model's own spread.
+    from .. import market as mk
+    week = df["week"] if "week" in df else pd.Series(1, index=df.index)
+    df["model_weight"] = mk.model_weight(week)
+    df["p_blend"] = mk.blend(df["p_home"], df["vegas_p_home"], week)
+
+    cols = {k: [] for k in ("value_side", "edge", "model_edge", "ev_per_100", "kelly", "value_side_p", "value",
+                            "value_odds", "value_team_line")}
+    for r in df.itertuples():
+        if pd.isna(r.edge_home):
+            for k, v in cols.items():
+                v.append(False if k == "value" else (None if k == "value_side" else np.nan))
+            continue
+        home = r.edge_home >= 0
+        p = r.p_blend if home else 1 - r.p_blend
+        odds = r.home_ml if home else r.away_ml
+        odds = None if pd.isna(odds) else odds
+        line = (r.home_spread if home else -r.home_spread) if pd.notna(r.home_spread) else np.nan
+        ev, is_value = mk.ml_value(p, odds, line)
+        cols["value_side"].append(r.home_team if home else r.away_team)
+        cols["edge"].append(abs(r.p_blend - r.vegas_p_home))
+        cols["model_edge"].append(abs(r.edge_home))
+        cols["ev_per_100"].append(ev * 100 if pd.notna(ev) else np.nan)
+        cols["kelly"].append(kelly_fraction(p, odds))
+        cols["value_side_p"].append(p)
+        cols["value"].append(is_value)
+        cols["value_odds"].append(odds if odds is not None else np.nan)
+        cols["value_team_line"].append(line)
+    for k, v in cols.items():
+        df[k] = v
+    df["kelly"] = pd.to_numeric(df["kelly"], errors="coerce")
+
+    # Against the spread: the side the model's margin favors; cover % (no push) from the historical record for this
+    # gap and week; push % from the key-number margin distribution centered on the Vegas line.
     from .margins import default as margin_model
     mm = margin_model()
-    side, cov, push = [], [], []
+    df["ats_signal"] = mk.ats_signal(df["spread_diff"].fillna(0), week) & df["home_spread"].notna()
+    df["ats_home_p"] = np.where(df["home_spread"].notna(), mk.home_cover_prob(df["spread_diff"].fillna(0), week), np.nan)
+    side, cov, push, ev, odds_l = [], [], [], [], []
     for r in df.itertuples():
         if pd.isna(r.home_spread) or pd.isna(r.model_margin):
-            side.append(None); cov.append(np.nan); push.append(np.nan)
+            side.append(None); cov.append(np.nan); push.append(np.nan); ev.append(np.nan); odds_l.append(np.nan)
             continue
-        c, pu, a = mm.cover(r.model_margin, r.home_spread)
-        home = c >= a
+        _, pu, _ = mm.cover(-r.home_spread, r.home_spread)
+        home = r.spread_diff >= 0
+        cp = r.ats_home_p if home else 1 - r.ats_home_p
+        o = r.home_spread_odds if home else r.away_spread_odds
+        o = -110.0 if o is None or pd.isna(o) else float(o)
         side.append(f"{r.home_team} {r.home_spread:+g}" if home else f"{r.away_team} {-r.home_spread:+g}")
-        cov.append((c if home else a) / max(c + a, 1e-12))
+        cov.append(cp)
         push.append(pu)
-    df["ats_side"], df["ats_cover_p"], df["ats_push_p"] = side, cov, push
+        ev.append(cp * (1 - pu) * american_payout(o) - (1 - cp) * (1 - pu) * 100)  # per $100, pushes refund
+        odds_l.append(o)
+    df["ats_side"], df["ats_cover_p"], df["ats_push_p"], df["ats_ev"], df["ats_odds"] = side, cov, push, ev, odds_l
     return df

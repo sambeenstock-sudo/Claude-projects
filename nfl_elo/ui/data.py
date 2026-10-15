@@ -31,6 +31,7 @@ def data_version(sched: pd.DataFrame) -> tuple:
 
 INPUT_FILES = ("game_odds.json", "td_odds.json", "yardage_odds.json", "team_totals_odds.json", "td_manual_odds.json",
                "yardage_manual.json", "team_totals_manual.json", "overrides.json", "blend_fit.json")
+# paper_bets.json is written by pages, so it is deliberately not an input
 
 
 def inputs_stamp(season: int, week: int) -> tuple:
@@ -236,6 +237,21 @@ def line_moves(df: pd.DataFrame) -> dict:
                           "now_home_ml": r.home_ml if pd.notna(r.home_ml) else None, "history": h,
                           "since": st_.get("open_home_spread") is not None and "open" or (first.get("t") or "")[5:16]}
     return out
+
+
+def spread_ml_board(cfg: ModelConfig, season: int, week: int, use_injuries: bool = True):
+    """(week_table, flagged spread/moneyline bets, line moves, info). Newly flagged bets go into the paper record,
+    but only with the default model settings and injuries on (so trying out sliders never pollutes it)."""
+    from .. import board, paper
+    df, info = week_table(cfg, season, week, use_injuries)
+    moves = line_moves(df)
+    b = board.week_board(df, season, week, oddsapi.load_store(), moves) if len(df) else pd.DataFrame()
+    try:
+        if use_injuries and cfg.key() == ModelConfig().key():
+            paper.record(b)
+    except Exception:  # the record is a convenience; never break a page over it
+        pass
+    return df, b, moves, info
 
 
 def best_prices(game_id: str) -> list[dict]:

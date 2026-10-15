@@ -55,3 +55,37 @@ with right:
 
 with st.expander("Season table"):
     st.dataframe(seasonal.round(4), hide_index=True, width="stretch")
+
+# ------------------------------------------------------------------ model vs market
+st.subheader("Where the model has beaten Vegas")
+st.caption("The rules the betting pages use (nfl_elo/market.py). They were chosen on 2008-19 and checked on 2020 "
+           "onward. The closing line is the benchmark, so anything that beats it here is a real edge, not a lucky "
+           "season.")
+
+
+@st.cache_data(show_spinner="Scoring every model-vs-market rule…", max_entries=4)
+def _study(cfg_key, version, _df):
+    from nfl_elo import market
+    d = _df.assign(model_margin=_df["elo_diff"] / 25.0)
+    return market.study(d)
+
+
+ms = _study(cfg.key(), ui.data_version(sched), all_df)
+c1, c2 = st.container(), st.container()
+with c1:
+    st.markdown("**Spreads: how often the model's side covered**")
+    ats = ms["ats"].assign(**{"vs break-even": ms["ats"]["Model side covered"] - 110 / 210})
+    ui.table(ats, fmt={"Model side covered": "pct1", "Games": "int", "vs break-even": "spct"},
+             shade={"vs break-even": 0.06})
+    st.caption("52.4% breaks even at −110. The signal is 3+ point gaps in weeks 1-9; late-season and small gaps "
+               "have been coin flips.")
+with c2:
+    st.markdown("**Moneylines flagged as value** (blended EV ≥ 2%)")
+    ui.table(ms["ml"], fmt={"Bets": "int", "Won": "pct1", "ROI": "spct"}, shade={"ROI": 0.15})
+    st.caption("ROI at the closing moneyline, $1 per bet. Value on 7+ point underdogs has lost in both periods, so "
+               "those are never flagged.")
+st.markdown("**How much weight the model deserves next to the closing line**")
+ui.table(ms["blend"], fmt={"Games": "int", "Best model weight": "pct", "Model LL": "f4", "Vegas LL": "f4",
+                           "Blend LL": "f4"})
+st.caption("Log loss of win probabilities (lower is better). Win % for edges = blend with 25% model weight in "
+           "weeks 1-9 and 5% after.")

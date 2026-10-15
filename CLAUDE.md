@@ -10,7 +10,8 @@ probabilities to Vegas implied odds. See README.md for the feature list and mode
 ## Repository structure
 
 ```
-app.py              Streamlit entrypoint; st.navigation groups (Best bets home, Games, Players, Betting, Model & research),
+app.py              Streamlit entrypoint; st.navigation groups (Best bets home, Games, Betting, Totals & props
+                    (experimental), Model & research),
                     injects GLOBAL_CSS, makes blank table cells show "—", creates the ordered sidebar slots
 .streamlit/config.toml  theme: model blue primary, light + dark palettes
 views/              one module per page (best_bets = home, this_week, model_vs_vegas, totals, alt_lines, futures, td_*,
@@ -30,10 +31,16 @@ nfl_elo/
                     game_header_html + game_badges + confidence, line_move_chip, team colors/logos, odds_editor
     sidebar.py      init_sidebar slots (week / settings / slip), sidebar_config, season_week_picker, data_status,
                     parlay slip + parlay_popover, week_game_legs
+  market.py         model vs market: logit blend weight by week (25% weeks 1-9, 5% after), spread signal (3+ pt gap,
+                    weeks 1-9) with historical cover %, moneyline value (blended EV ≥ 2%, no 7+ pt dogs), study() for the
+                    Backtest page; compare_to_vegas adds p_blend, value, ats_signal, ats_home_p, ats_ev
+  board.py          verdict(row) = plain-language model-vs-Vegas summary + side-by-side grid (ui.compare_html);
+                    week_board() = flagged spread/ML bets; ui.spread_ml_board() wraps it and feeds paper.py
+  paper.py          paper record: flagged bets saved at first price (default settings only), graded via bets.enrich
   blend.py          prop edges use w·model + (1−w)·book; w re-fit on graded pre-kickoff prices (scorecard), data/blend_fit.json
   teasers.py        teaser legs (margin model at the teased number, model- and market-centered) and pricing
   scheduled.py      scheduled odds refresh + model lock CLI (scripts/refresh_odds.bat, scripts/install_windows_tasks.ps1)
-  best_bets.py      every priced bet of the week (games, team totals, TD, stat props) + alerts for new +EV bets;
+  best_bets.py      totals / props pricing for the Best bets experimental section + alerts for new flags;
                     roles() = depth role / starting caliber from projected touches; categorize() = the page's five tabs
                     and their exclusions (7+ point dogs, unders on low totals, non-starters)
   arbs.py           arbitrage and middles from per-book prices (oddsapi store "books", yardage store rows)
@@ -132,6 +139,8 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 - Snapshot stores (snapshots.py) are rewritten only when a saved value changes; seasons older than KEEP_SEASONS are pruned.
 - Don't mutate the cached `EloModel` from UI code. `predict_games` deepcopies the model before
   it rolls into a new season.
+- Edges and EV on spreads / moneylines go through market.py (blend + signal rules), never the raw model %. After
+  changing the Elo model, re-check the Backtest page's "Where the model has beaten Vegas" tables (choose on 2008-19).
 - After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
   0.6217; Vegas is about 0.607). Choose new defaults on 2008–2019 (the "train" seasons) and only confirm on 2020–25.
 - Charts use the reference palette in `ui/design.py` (blue = model, orange = Vegas) with thin lines and

@@ -7,8 +7,8 @@ the app isn't open.
 
 Each run refreshes game lines and every prop from SportsGameOdds (1 of the monthly 2,500 per game fetched), which
 also appends to the line history (line movement, "moved toward the model"), then saves the model's pre-kickoff
-numbers for games, totals, TD and stat props, the same way opening those pages does. A line is appended to
-data/scheduled_log.jsonl.
+numbers for games, totals, TD and stat props, the same way opening those pages does, and records newly flagged
+spread / moneyline bets in the paper record. A line is appended to data/scheduled_log.jsonl.
 
 Suggested schedule (about 50 games a week, ~200 of the 2,500 a month):
     Tuesday 10:00         full refresh (opening lines)
@@ -59,7 +59,7 @@ def lock_model_numbers(season: int, week: int) -> list[str]:
     done = []
     cfg = ModelConfig()
     for label, fn in (
-        ("games", lambda: ui.week_table(cfg, season, week, use_injuries=True)),
+        ("games + paper record", lambda: ui.spread_ml_board(cfg, season, week, use_injuries=True)),
         ("totals", lambda: __import__("nfl_elo.totals.ui", fromlist=["x"]).totals_week(
             cfg, season, week, __import__("nfl_elo.totals.ui", fromlist=["x"]).TotalsConfig())),
         ("TD props", lambda: __import__("nfl_elo.td.ui", fromlist=["x"]).td_week(

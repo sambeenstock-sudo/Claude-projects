@@ -57,6 +57,22 @@ ODDS_BOARD_CSS = f"""
 .ob .sp {{font-variant-numeric:tabular-nums; white-space:nowrap;}}
 .ob .sp .m {{color:{MODEL_COLOR}; font-weight:700;}} .ob .sp .v {{color:{VEGAS_COLOR}; font-weight:700;}}
 .ob .na {{opacity:.45;}}
+.cmp {{display:grid; grid-template-columns:auto auto minmax(110px,1fr) auto auto; gap:5px 16px; align-items:center;
+       font-size:.92rem; margin:4px 0 6px 0; font-variant-numeric:tabular-nums; max-width:720px;}}
+.cmp .hd {{font-size:.68rem; letter-spacing:.05em; text-transform:uppercase; opacity:.6; white-space:nowrap;}}
+.cmp .who {{font-weight:800; white-space:nowrap;}} .cmp .who.m {{color:{MODEL_COLOR};}}
+.cmp .who.v {{color:{VEGAS_COLOR};}} .cmp .who.d {{opacity:.6; font-weight:600; font-size:.8rem;}}
+.cmp .num {{font-weight:600; text-align:right; white-space:nowrap;}}
+.cmp .d {{font-size:.8rem; opacity:.75; white-space:nowrap;}}
+.cmp .bar {{position:relative; height:22px; border-radius:6px; background:rgba(128,128,128,.13); overflow:hidden;}}
+.cmp .fill {{position:absolute; inset:0 auto 0 0; border-radius:6px;}}
+.cmp .fill.m {{background:{MODEL_COLOR}33; border-right:3px solid {MODEL_COLOR};}}
+.cmp .fill.v {{background:{VEGAS_COLOR}33; border-right:3px solid {VEGAS_COLOR};}}
+.cmp .pct {{position:relative; padding-left:8px; line-height:22px; font-weight:600;}}
+.vd {{display:grid; grid-template-columns:92px minmax(0,1fr); gap:5px 8px; align-items:baseline; font-size:.86rem;
+      margin:2px 0 4px 0;}}
+.vd .chip {{text-align:center; display:block; margin:0;}}
+@media (max-width: 640px) {{ .cmp {{grid-template-columns:auto auto minmax(70px,1fr) auto auto; gap:4px 8px;}} }}
 </style>
 """
 
@@ -76,6 +92,31 @@ def _spread(x) -> str:
     if x is None or pd.isna(x):
         return "–"
     return "PK" if abs(x) < 0.05 else f"{x:+.1f}"
+
+
+def compare_html(v: dict) -> str:
+    """Model vs Vegas grid (pick, win %, moneyline, spread, all for one team) plus the verdict lines, from
+    board.verdict()."""
+    ref = v["ref"]
+    cells = ['<div class="hd"></div><div class="hd">Picks</div>',
+             f'<div class="hd">{ref} win %</div><div class="hd">{ref} ML</div><div class="hd">{ref} spread</div>']
+    for row in v["rows"]:
+        k = "m" if row["who"] == "Model" else "v"
+        w = row["win"]
+        bar = (f'<div class="bar"><div class="fill {k}" style="width:{w * 100:.0f}%"></div>'
+               f'<div class="pct">{w:.0%}</div></div>') if w is not None and pd.notna(w) else '<div class="na">–</div>'
+        cells.append(f'<div class="who {k}">{row["who"]}</div><div class="num" style="text-align:left">'
+                     f'{row["pick"] or "–"}</div>{bar}<div class="num">{_odds(row["ml"])}</div>'
+                     f'<div class="num">{_spread(row["spread"])}</div>')
+    d = v["diff"]
+    dw = (f'model {abs(d["win"]):.0%} {"higher" if d["win"] > 0 else "lower"}' if pd.notna(d["win"]) and abs(d["win"]) >= 0.005
+          else ("same" if pd.notna(d["win"]) else ""))
+    ds = (f'{abs(d["spread"]):.1f} pts apart' if pd.notna(d["spread"]) and abs(d["spread"]) >= 0.25
+          else ("same" if pd.notna(d["spread"]) else ""))
+    cells.append(f'<div class="who d">Gap</div><div></div><div class="d">{dw}</div><div></div>'
+                 f'<div class="d" style="text-align:right">{ds}</div>')
+    items = "".join(f"{chip(label, kind)}<div>{text}</div>" for kind, label, text in v["items"])
+    return f'<div class="cmp">{"".join(cells)}</div><div class="vd">{items}</div>'
 
 
 def odds_board_html(r) -> str:
@@ -257,7 +298,7 @@ _FMT = {
     "pct": lambda v: f"{v:.0%}", "pct1": lambda v: f"{v:.1%}", "spct": lambda v: f"{v:+.1%}",
     "money": lambda v: f"${v:,.2f}", "smoney": lambda v: f"{'+' if v > 0 else '−' if v < 0 else ''}${abs(v):,.2f}",
     "odds": lambda v: f"{v:+.0f}", "f0": lambda v: f"{v:.0f}", "f1": lambda v: f"{v:.1f}", "f2": lambda v: f"{v:.2f}",
-    "f3": lambda v: f"{v:.3f}", "sf1": lambda v: f"{v:+.1f}", "sf2": lambda v: f"{v:+.2f}", "sf3": lambda v: f"{v:+.3f}",
+    "f3": lambda v: f"{v:.3f}", "f4": lambda v: f"{v:.4f}", "sf1": lambda v: f"{v:+.1f}", "sf2": lambda v: f"{v:+.2f}", "sf3": lambda v: f"{v:+.3f}",
     "int": lambda v: f"{v:.0f}", "x": lambda v: f"{v:.2f}×",
 }
 

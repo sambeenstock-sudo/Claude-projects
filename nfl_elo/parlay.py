@@ -69,14 +69,22 @@ def game_legs(w, t=None, spread_prob=None) -> dict:
     """Moneyline / spread / total legs for one game.
 
     ``w``: a week_table row (model margin, win %, Vegas lines). ``t``: optional totals row (model total, lines,
-    over/under probabilities ``p_over``/``p_under``). ``spread_prob(margin, line, home)``: model cover chance.
+    over/under probabilities ``p_over``/``p_under``). ``spread_prob(margin, line, home)``: model cover chance, used
+    when the row has no market-calibrated ``ats_home_p``. Moneylines use the blended ``p_blend`` when present
+    (see market.py).
     """
+    def _num(k):
+        v = w.get(k)
+        return float(v) if v is not None and pd.notna(v) else None
+
+    p_home, ats_home = _num("p_blend"), _num("ats_home_p")
+    p_home = float(w["p_home"]) if p_home is None else p_home
     ctx = {"home_team": w["home_team"], "away_team": w["away_team"], "mu_margin": float(w["model_margin"])}
     if t is not None and pd.notna(t.get("total")):
         ctx["mu_total"] = float(t["total"])
     out = {}
     for team, home in ((w["away_team"], False), (w["home_team"], True)):
-        p = w["p_home"] if home else 1 - w["p_home"]
+        p = p_home if home else 1 - p_home
         ml = w["home_ml"] if home else w["away_ml"]
         out[f"{team} ML"] = _base(w["season"], w["week"], w["game_id"], "Moneyline", f"{team} ML", ml, p,
                                   selection=team, team=team, ctx=ctx)
@@ -85,7 +93,8 @@ def game_legs(w, t=None, spread_prob=None) -> dict:
             so = w.get("home_spread_odds") if home else w.get("away_spread_odds")
             out[f"{team} {line:+g}"] = _base(w["season"], w["week"], w["game_id"], "Spread", f"{team} {line:+g}",
                                              so if so is not None and pd.notna(so) else -110.0,
-                                             spread_prob(w["model_margin"], line, home),
+                                             (ats_home if home else 1 - ats_home) if ats_home is not None
+                                             else spread_prob(w["model_margin"], line, home),
                                              selection=team, team=team, line=float(line), ctx=ctx)
     if t is not None:
         line = t.get("total_line")

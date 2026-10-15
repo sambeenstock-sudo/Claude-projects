@@ -1,15 +1,23 @@
 import pandas as pd
 import streamlit as st
 
-from nfl_elo import ui
+from nfl_elo import board, market, ui
 
 cfg = ui.sidebar_config()
 sched = ui.get_schedule()
 season, week = ui.season_week_picker(sched)
 
-HOW = """
-**Model %** is the Elo model's win chance (fair price = no vig). **Vegas %** is the sportsbook moneyline with the
-vig removed. The spread column shows each side's line: model / Vegas.
+HOW = f"""
+Each game shows the **model** (blue) and **Vegas** (orange) side by side, every number from the same team's point of
+view (Vegas's favorite): who each picks, that team's win chance, its moneyline (the model's is the fair price, no vig)
+and its spread. **Gap** is how far apart they are.
+
+Below the grid, in plain words:
+- **Spread**: flagged (green) when the model is {market.MC.ats_gap:g}+ points off the line in weeks
+  1-{market.MC.early_weeks}, which has covered about 58% historically; smaller or late-season gaps are leans only.
+- **Moneyline**: flagged when the blended model + Vegas win chance gives EV ≥ {market.MC.min_ev:.0%} at the price,
+  never on a {market.MC.max_dog:g}+ point underdog.
+- **Line move**: where the spread opened vs now, and whether it moved toward the model's number.
 
 **Badges:** rest (bye / short week), long trips, kickoff weather, QB news and injuries, and a **confidence** grade:
 lower early in the season, after a QB change, with many key injuries, or without a market line.
@@ -21,14 +29,14 @@ pop = ui.page_header(f"Week {week} · {season}", "Every game with the model's an
 with pop:
     use_inj = st.toggle("Apply injury adjustments", value=True, key="tw_inj")
 
-df, info = ui.week_table(cfg, season, week, use_inj)
+df, flagged, moves, info = ui.spread_ml_board(cfg, season, week, use_inj)
 if df.empty:
     st.info("No games this week.")
     st.stop()
 srow = sched.set_index("game_id")
 wx = ui.week_weather(season, week)
 notes = ui.injury_notes(cfg, season, week) if use_inj else {}
-moves = ui.line_moves(df)
+verdicts = {r.game_id: board.verdict(r, moves.get(r.game_id)) for r in df.itertuples()}
 
 ADJ_LABELS = {
     "adj_hfa": "Home field", "adj_travel": "Travel", "adj_rest_bye": "Bye / short week",
@@ -38,48 +46,42 @@ ADJ_LABELS = {
 
 # ------------------------------------------------------------------ summary
 upcoming = df[~df["locked"]]
-big = upcoming[upcoming["edge"].fillna(0) >= 0.04]
-top = upcoming.sort_values("edge", ascending=False).head(1)
 done = df[df["completed"]]
 right = sum((r.home_score > r.away_score) == (r.p_home >= 0.5) for r in done.itertuples())
+agree = [v["agree"] for v in verdicts.values() if v["agree"] is not None]
+splits = [g for g, v in verdicts.items() if v["agree"] is False]
+n_sp = int(upcoming["ats_signal"].sum())
+n_ml = int(upcoming["value"].sum())
 ui.metric_cards([
     ("Games", len(df), f"{len(upcoming)} not started"),
-    ("Model vs Vegas gaps ≥ 4%", len(big), ", ".join(big["value_side"].astype(str)) or "none"),
-    ("Biggest edge", f"{top['edge'].iloc[0]:+.1%}" if len(top) and pd.notna(top["edge"].iloc[0]) else "—",
-     f"{top['value_side'].iloc[0]} ({top['away_team'].iloc[0]} @ {top['home_team'].iloc[0]})" if len(top) else "",
-     "pos" if len(top) and (top["edge"].iloc[0] or 0) > 0 else ""),
+    ("Model and Vegas agree", f"{sum(agree)} of {len(agree)}" if agree else "—",
+     ("split: " + ", ".join(f"{df.set_index('game_id').loc[g, 'away_team']} @ {df.set_index('game_id').loc[g, 'home_team']}"
+                            for g in splits[:3])) if splits else "same winner in every game"),
+    ("Flagged bets", n_sp + n_ml, f"{n_sp} spread · {n_ml} moneyline" if week <= market.MC.early_weeks
+     else f"{n_ml} moneyline · spread signals off after week {market.MC.early_weeks}", "pos" if n_sp + n_ml else ""),
     ("Model picks this week", f"{right}-{len(done) - right}" if len(done) else "—", "straight up, finished games"),
 ])
 if info.get("injury_source") and use_inj:
     st.caption(f"Injuries from {info['injury_source']} plus your overrides.")
 
 st.markdown(ui.ODDS_BOARD_CSS, unsafe_allow_html=True)
-c1, c2 = st.columns([3, 1], vertical_alignment="center")
-mode = c2.segmented_control("Layout", ["Compact", "Full"], default="Compact", key="tw_mode",
-                            label_visibility="collapsed") or "Compact"
-sort = c1.segmented_control("Sort", ["Kickoff", "Biggest edge"], default="Kickoff", key="tw_sort",
+c1, c2 = st.columns([3, 2], vertical_alignment="center")
+sort = c1.segmented_control("Sort", ["Kickoff", "Flagged first", "Biggest gap"], default="Kickoff", key="tw_sort",
                             label_visibility="collapsed") or "Kickoff"
+only = c2.segmented_control("Show", ["All games", "Flagged", "Split picks"], default="All games", key="tw_only",
+                            label_visibility="collapsed") or "All games"
 legs_by_game = ui.week_game_legs(cfg, season, week, df)
-order = df.sort_values(["gameday", "gametime"]) if sort == "Kickoff" else df.sort_values("edge", ascending=False)
-
-
-def one_liner(r) -> str:
-    fav_m = r.home_team if r.p_home >= 0.5 else r.away_team
-    pm = max(r.p_home, 1 - r.p_home)
-    s = (f'<span style="color:{ui.MODEL_COLOR}; font-weight:700">Model</span> {fav_m} {pm:.0%} '
-         f'({ui._ml(pm)}) · spread {fav_m} {ui._spread(-abs(r.model_margin))}')
-    if pd.notna(r.vegas_p_home):
-        fav_v = r.home_team if r.vegas_p_home >= 0.5 else r.away_team
-        pv = max(r.vegas_p_home, 1 - r.vegas_p_home)
-        ml = r.home_ml if fav_v == r.home_team else r.away_ml
-        sp = r.home_spread if fav_v == r.home_team else -r.home_spread
-        s += (f' &nbsp;&nbsp; <span style="color:{ui.VEGAS_COLOR}; font-weight:700">Vegas</span> {fav_v} {pv:.0%} '
-              f'({ui._odds(ml)}) · spread {fav_v} {ui._spread(sp)}')
-        if pd.notna(r.total):
-            s += f" · total {r.total:g}"
-    else:
-        s += ' &nbsp;&nbsp; <span class="muted-note">no Vegas line yet</span>'
-    return f'<div style="font-size:.9rem; margin:4px 0 2px">{s}</div>'
+df = df.assign(_flag=df["ats_signal"].astype(int) + df["value"].astype(int),
+               _gap=df["spread_diff"].abs().fillna(0))
+order = {"Kickoff": df.sort_values(["gameday", "gametime"]),
+         "Flagged first": df.sort_values(["_flag", "_gap"], ascending=False),
+         "Biggest gap": df.sort_values("_gap", ascending=False)}[sort]
+if only == "Flagged":
+    order = order[order["_flag"] > 0]
+elif only == "Split picks":
+    order = order[order["game_id"].isin(splits)]
+if order.empty:
+    st.info("No games match." if only == "Split picks" else "No flagged games this week.")
 
 
 def breakdown(r) -> None:
@@ -101,8 +103,8 @@ def breakdown(r) -> None:
                    + (f", ML {r.home_team} {r.home_ml:+.0f} / {r.away_team} {r.away_ml:+.0f}" if pd.notna(r.home_ml) else "")
                    + (f", total {r.total:.1f}" if pd.notna(r.total) else ""))
         if pd.notna(r.ats_cover_p):
-            st.caption(f"Against the spread: **{r.ats_side}** covers {r.ats_cover_p:.0%} of non-push outcomes "
-                       f"(push {r.ats_push_p:.1%}, key numbers included).")
+            st.caption(f"Against the spread: **{r.ats_side}** covers {r.ats_cover_p:.1%} of non-push outcomes by the "
+                       f"historical record for this gap and week (push {r.ats_push_p:.1%}, key numbers included).")
     conf, why = ui.confidence(r)
     st.caption(f"**{conf} confidence:** " + "; ".join(why) + ".")
     if r.locked:
@@ -114,32 +116,24 @@ for r in order.itertuples():
     s = srow.loc[r.game_id] if r.game_id in srow.index else None
     badges = ui.game_badges(r, s, wx.get(r.game_id), "; ".join(filter(None, [notes.get(r.away_team),
                                                                                 notes.get(r.home_team)])))
-    mv = ui.line_move_chip(r, moves.get(r.game_id))
-    if mv:
-        badges.insert(0, mv)
+    v = verdicts[r.game_id]
     if r.completed:
         fav = r.home_team if r.p_home >= 0.5 else r.away_team
         winner = r.home_team if r.home_score > r.away_score else r.away_team
         pick = ui.chip(f"model pick {fav} {'✓' if winner == fav else '✗'}", "good" if winner == fav else "bad")
-    elif pd.notna(r.edge):
-        pick = ui.chip(f"model likes {r.value_side} {r.edge:+.1%}", "good" if r.edge >= 0.02 else "muted",
-                       "Model win % minus Vegas no-vig win % on that side")
+    elif r.ats_signal or r.value:
+        pick = ui.chip("flagged: " + " · ".join(x for x in (v.get("spread_bet") if r.ats_signal else None,
+                                                             f"{r.value_side} ML" if r.value else None) if x),
+                       "good")
+    elif v["agree"] is False:
+        pick = ui.chip("model and Vegas split", "warn")
     else:
         pick = None
     with st.container(border=True):
         st.markdown(ui.game_header_html(r, badges, pick), unsafe_allow_html=True)
-        if mode == "Compact":
-            st.markdown(one_liner(r), unsafe_allow_html=True)
-            with st.expander("Odds board, breakdown & parlay"):
-                st.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
-                if not r.locked:
-                    ui.parlay_popover(st, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
-                breakdown(r)
-        else:
-            c1, c2 = st.columns([4, 1.1], vertical_alignment="center")
-            c1.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
-            c2.caption(f"{r.away_qb or '?'} vs {r.home_qb or '?'}")
+        st.markdown(ui.compare_html(v), unsafe_allow_html=True)
+        with st.expander("Odds board, why the model says this, parlay"):
+            st.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
             if not r.locked:
-                ui.parlay_popover(c2, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
-            with st.expander("Why? Rating breakdown"):
-                breakdown(r)
+                ui.parlay_popover(st, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
+            breakdown(r)
