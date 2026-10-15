@@ -126,6 +126,31 @@ def study(df: pd.DataFrame, train: tuple[int, int] = (2008, 2019), test: tuple[i
     out["ats"] = (s.groupby(["Gap", "stage", "period"])["won"].agg(["mean", "size"]).reset_index()
                   .rename(columns={"stage": "Stage", "period": "Seasons", "mean": "Model side covered", "size": "Games"}))
 
+    # flagged spreads (3+ pts, weeks 1-early_weeks) by the picked team's own line: the model's margins are smaller
+    # than Vegas's, so most flags are underdogs
+    sig = s[(s["gap"].abs() >= mc.ats_gap) & (s["week"] <= mc.early_weeks)].copy()
+    line = np.where(sig["gap"] > 0, -sig["spread_line"], sig["spread_line"])  # + = picked team is the underdog
+    sig["Picked team"] = pd.cut(line, [-99, -mc.max_dog, 0, mc.max_dog - 0.01, 99], right=False,
+                                labels=[f"Favorite by {mc.max_dog:g}+", f"Favorite by < {mc.max_dog:g}",
+                                        f"Underdog by < {mc.max_dog:g}", f"Underdog by {mc.max_dog:g}+"])
+    out["ats_by_line"] = (sig.groupby(["Picked team", "period"], observed=True)["won"].agg(["mean", "size"])
+                          .reset_index().rename(columns={"period": "Seasons", "mean": "Covered", "size": "Games"}))
+
+    # teams that were bad last season (win % ≤ .350): does the model overrate them?
+    reg = d[d["week"] <= 18]
+    rec = pd.concat([pd.DataFrame({"season": reg["season"] + 1, "team": reg["home_team"],
+                                   "w": (reg["home_score"] > reg["away_score"]).astype(float)}),
+                     pd.DataFrame({"season": reg["season"] + 1, "team": reg["away_team"],
+                                   "w": (reg["away_score"] > reg["home_score"]).astype(float)})])
+    prev = rec.groupby(["season", "team"])["w"].mean()
+    picked = np.where(s["gap"] > 0, s["home_team"], s["away_team"])
+    s["prev"] = [prev.get((se, t), np.nan) for se, t in zip(s["season"], picked)]
+    b = s[s["prev"].notna() & (s["gap"].abs() >= mc.ats_gap)].copy()
+    b["Picked team was"] = np.where(b["prev"] <= 0.35, "bad last season (≤ .350)", "everyone else")
+    out["bad_last_year"] = (b.groupby(["Picked team was", "stage", "period"])["won"].agg(["mean", "size"])
+                            .reset_index().rename(columns={"stage": "Stage", "period": "Seasons", "mean": "Covered",
+                                                           "size": "Games"}))
+
     rows = []
     for r in v.itertuples():
         pb = float(blend(r.p_home, r.vegas_p_home, r.week, mc))

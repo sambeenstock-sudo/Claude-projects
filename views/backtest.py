@@ -84,6 +84,21 @@ with c2:
     ui.table(ms["ml"], fmt={"Bets": "int", "Won": "pct1", "ROI": "spct"}, shade={"ROI": 0.15})
     st.caption("ROI at the closing moneyline, $1 per bet. Value on 7+ point underdogs has lost in both periods, so "
                "those are never flagged.")
+c3, c4 = st.container(), st.container()
+with c3:
+    st.markdown("**Flagged spreads by the picked team's line** (3+ pt gaps, weeks 1-9)")
+    t = ms["ats_by_line"].assign(**{"vs break-even": ms["ats_by_line"]["Covered"] - 110 / 210})
+    ui.table(t, fmt={"Covered": "pct1", "Games": "int", "vs break-even": "spct"}, shade={"vs break-even": 0.06})
+    st.caption("The model's spreads run about 18% smaller than Vegas's (it knows less, so it hedges toward a close "
+               "game), so most flags are underdogs. Big-underdog spreads have covered as often as the rest; it's their "
+               "moneylines that lose, which is why those are never flagged.")
+with c4:
+    st.markdown("**Teams that were bad last season**: the model's side with a 3+ pt gap")
+    t = ms["bad_last_year"].assign(**{"vs break-even": ms["bad_last_year"]["Covered"] - 110 / 210})
+    ui.table(t, fmt={"Covered": "pct1", "Games": "int", "vs break-even": "spct"}, shade={"vs break-even": 0.06})
+    st.caption("Elo rates teams on results, and pulls bad teams partly back to average each offseason, so it often likes "
+               "last year's bad teams more than Vegas does. When it backs them, they've covered at least as often as "
+               "its other picks.")
 st.markdown("**How much weight the model deserves next to the closing line**")
 ui.table(ms["blend"], fmt={"Games": "int", "Best model weight": "pct", "Model LL": "f4", "Vegas LL": "f4",
                            "Blend LL": "f4"})

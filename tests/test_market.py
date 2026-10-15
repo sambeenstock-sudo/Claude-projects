@@ -35,16 +35,18 @@ def test_ml_value_requires_ev_and_skips_big_underdogs():
 def test_study_tables_from_a_backtest_frame():
     rng = np.random.default_rng(0)
     n = 400
-    d = pd.DataFrame({"season": rng.choice([2010, 2022], n), "week": rng.integers(1, 18, n),
+    d = pd.DataFrame({"season": rng.choice([2010, 2011, 2021, 2022], n), "week": rng.integers(1, 18, n),
                       "p_home": rng.uniform(.3, .7, n), "home_score": rng.integers(10, 35, n),
                       "away_score": rng.integers(10, 35, n), "home_moneyline": -130.0, "away_moneyline": 110.0,
-                      "spread_line": 2.5})
+                      "spread_line": 2.5, "home_team": rng.choice(["KC", "NYG", "CLE"], n),
+                      "away_team": rng.choice(["BUF", "TEN", "ARI"], n)})
     d = d[d["home_score"] != d["away_score"]]
     d["home_win"] = (d["home_score"] > d["away_score"]).astype(int)
     d["vegas_p_home"] = 0.55
     d["model_margin"] = (d["p_home"] - 0.5) * 30
     out = market.study(d)
-    assert set(out) == {"blend", "ats", "ml"}
+    assert set(out) == {"blend", "ats", "ml", "ats_by_line", "bad_last_year"}
+    assert len(out["bad_last_year"]) and len(out["ats_by_line"])  # 2011 / 2022 picks have last season's record
     assert out["ats"]["Games"].sum() == (d["home_score"] - d["away_score"] - 2.5 != 0).sum()
 
 

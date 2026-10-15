@@ -66,6 +66,9 @@ def verdict(r, mv: dict | None = None) -> dict:
             out["spread_kind"] = "bet"
             out["spread_text"] = (f"{bet}: model is {gap:.1f} pts off the line; that kind of gap (3+ pts, weeks 1-9) "
                                   f"has covered {mk.MC.ats_hit_early:.0%} of the time")
+            if line >= mk.MC.max_dog:
+                out["spread_text"] += (". Big underdogs: the spread has covered about as often (58%), but the model "
+                                       "overrates their chance to win outright, so their moneyline is never flagged")
         elif gap >= 1.5:
             out["spread_kind"] = "lean"
             why = "late-season gaps have been coin flips" if gap >= mk.MC.ats_gap else f"under the {mk.MC.ats_gap:g}-pt signal"
