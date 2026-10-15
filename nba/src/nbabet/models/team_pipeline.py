@@ -32,16 +32,21 @@ def upcoming_games(con: duckdb.DuckDBPyConnection, after: pd.Timestamp | None = 
 
 
 def features(
-    con: duckdb.DuckDBPyConnection, expected_missing: pd.DataFrame | None = None, cfg: tf.TeamConfig | None = None
+    con: duckdb.DuckDBPyConnection,
+    expected_missing: pd.DataFrame | None = None,
+    cfg: tf.TeamConfig | None = None,
+    lag_availability: bool = False,
 ) -> pd.DataFrame:
     """Features for every finished game and every upcoming SGO event. Finished games use who actually played;
     upcoming games use ``expected_missing`` (game_key, team, missing_min, missing_pts, missing_starters; default:
-    nobody out)."""
+    nobody out). ``lag_availability``: finished games use who sat the team's previous game (pre-open knowledge)."""
     games = tf.games_frame(con.execute("SELECT * FROM team_game_stats").df())
     up = upcoming_games(con)
     allg = pd.concat([games, up], ignore_index=True) if len(up) else games
     f = tf.build(allg, cfg)
     missing = availability.team_missing(player_games(con))
+    if lag_availability:
+        missing = availability.lag_missing(missing)
     if expected_missing is not None and len(expected_missing):
         missing = pd.concat([missing, expected_missing], ignore_index=True)
     return tf.add_availability(f, missing)

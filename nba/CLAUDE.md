@@ -42,9 +42,16 @@ src/nbabet/
                          minus data/expected_out.csv), graded_lines (consensus pair at its own line), Calibrator
                          (per stat logistic on logit model + logit market), PropsBundle (data/models/props.pkl),
                          price_props (every book price vs calibrated chance, EV, Kelly)
+  backtest.py            walk-forward backtest at a real book's OPENING prices (book_opens): team model refit monthly,
+                         props model trained on seasons before the test one, calibrators refit monthly on earlier
+                         months, availability lagged (who sat the previous game); CLV vs the de-vigged consensus close
+                         at the bet's line (normal / negative binomial line moves); BetRules (min EV, 1/4 Kelly, cap);
+                         write_report -> reports/backtest.md + CSVs; saves data/models/team_calibrator.pkl
+  picks.py               daily picks (best book per selection, rules, stakes) and the bet log data/bets.csv:
+                         log_bets, grade_log (result at the bet's own line, profit, CLV), summary
   db.py                  DuckDB schema (+ migrate() adds new columns to old files), upserts, usage rate, starters
   cli.py                 Typer CLI: collect, close, backfill, reingest, sync-stats, train-team, games, train-props,
-                         props, usage, status
+                         props, backtest, picks, grade, usage, status
 tests/                   pytest; fixtures/sgo_*.json are trimmed REAL API responses
 data/                    nbabet.duckdb, raw/ API + download cache, usage_log.jsonl (gitignored)
 reports/                 backtest reports (Phase 4)
@@ -65,6 +72,9 @@ uv run nbabet train-team                              # fit team model -> data/m
 uv run nbabet games                                   # model vs market for upcoming games (after collect)
 uv run nbabet train-props                             # props model + calibration -> data/models/props.pkl (~2 min)
 uv run nbabet props [--out "Name,Name"] [--min-ev 0.02]   # price upcoming props (after collect)
+uv run nbabet backtest [--book draftkings]           # walk-forward backtest -> reports/ (~6 min, 0 objects)
+uv run nbabet picks --date today [--log]              # ranked bets (default markets ast,reb,ra; EV >= 4%)
+uv run nbabet grade                                   # settle data/bets.csv after `close`: ROI and CLV
 uv run nbabet usage | status
 ```
 
@@ -85,6 +95,20 @@ uv run nbabet usage | status
   the model's raw over-projection is absorbed by the calibration intercept.
 - SGO's `fairOdds` for props are quoted at SGO's own fair line, which differs from the book line ~1/3 of the time.
   Never pair fair odds with a book line; de-vig a book's (or the consensus) over/under at the same line.
+
+## Backtest results (Phase 4; reports/backtest.md)
+
+Feb - Jun 2026 bets at DraftKings opening prices, CLV vs the consensus close, EV >= 2%, 1/4 Kelly capped at 3%:
+4,180 bets, ROI -1.9%, 64% beat the close (+1.9 points of fair probability), but the close-implied value of our
+prices is -1.5% (the vig eats it). By market: assists / rebounds / reb+ast have positive close-implied value
+(+2.1% / +1.8% / +4.6%) and it rises with the model's EV (6%+ EV: +2.7% to +10%); points and the other combos beat
+the close by a little but not by the vig; team markets have no edge at all (CLV ~0, ROI -16% / -20%: the blend
+loses log loss to the open market on spreads). `picks` therefore defaults to ast,reb,ra at EV >= 4% — chosen on this
+same window, so treat it as a hypothesis that live CLV (`grade`) must confirm.
+
+- The consensus OPEN price is not bettable: ~1 prop in 6 opens at a placeholder +100/+100 and its average vig is
+  2.7% vs ~6% at real books (it made an earlier run look +4.8%). Backtests bet one book's own opening pair.
+- Monte Carlo seeds use zlib.crc32 of (game, player); Python's hash() is randomized per process.
 
 ## What the SportsGameOdds API actually returns (verified Oct 2026, free "amateur" key)
 

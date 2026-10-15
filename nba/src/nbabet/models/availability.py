@@ -83,3 +83,12 @@ def _last_team(last_team: dict, player_key, tip) -> str | None:
         return None
     i = np.searchsorted(tips, pd.Timestamp(tip).value, side="left")
     return teams[i - 1] if i > 0 else None
+
+
+def lag_missing(missing: pd.DataFrame) -> pd.DataFrame:
+    """Availability as known before the opening line: each team's missing players from its *previous* game (who sat
+    last time is assumed to sit again). Used by the backtest, which bets at opening prices."""
+    m = missing.assign(_d=missing["game_key"].str[:10]).sort_values(["team", "_d"])
+    cols = [c for c in ("missing_min", "missing_pts", "missing_n", "missing_starters") if c in m]
+    m[cols] = m.groupby("team")[cols].shift(1).fillna(0.0)
+    return m.drop(columns="_d")

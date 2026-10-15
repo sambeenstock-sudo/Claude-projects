@@ -9,6 +9,7 @@ graded closing lines from games *after* the model's validation season gives the 
 from __future__ import annotations
 
 import pickle
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -131,11 +132,12 @@ def expected_missing(pgs: pd.DataFrame, games: pd.DataFrame, out: pd.DataFrame, 
     return m.groupby(["game_key", "team"], as_index=False).sum()
 
 
-def frame(con: duckdb.DuckDBPyConnection, out: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Model rows for every finished player-game and every expected player in upcoming SGO games."""
+def frame(con: duckdb.DuckDBPyConnection, out: pd.DataFrame | None = None, lag: bool = False) -> pd.DataFrame:
+    """Model rows for every finished player-game and every expected player in upcoming SGO games (``lag``: team
+    availability as known before the opening line, see availability.lag_missing)."""
     pgs = player_games(con)
     up = tp.upcoming_games(con)
-    team_f = tp.features(con, expected_missing(pgs, up, out))
+    team_f = tp.features(con, expected_missing(pgs, up, out), lag_availability=lag)
     rows = upcoming_rows(con, up, out)
     allp = pd.concat([pgs.assign(sgo_player_id=None), rows], ignore_index=True) if len(rows) else pgs
     f = pf.player_frame(allp)
@@ -171,7 +173,8 @@ def graded_lines(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
         "close_odds_consensus_over": "odds_over",
         "close_odds_consensus_under": "odds_under", "close_odds_consensus_fair_over": "fair_over",
         "close_odds_consensus_fair_under": "fair_under", "open_line_consensus_over": "open_line",
-        "open_odds_consensus_over": "open_over", "open_odds_consensus_under": "open_under",
+        "open_line_consensus_under": "open_line_under", "open_odds_consensus_over": "open_over",
+        "open_odds_consensus_under": "open_under",
     }  # fmt: skip
     w = w.rename(columns=ren).reindex(
         columns=["game_key", "tip", "event_id", "sgo_player_id", "stat_id", *ren.values()]
@@ -203,7 +206,7 @@ def model_probs(m: props.PropsModel, means: pd.DataFrame, lines: pd.DataFrame, n
         row = mi.loc[(gk, pk)]
         if isinstance(row, pd.DataFrame):
             row = row.iloc[0]
-        dr = m.simulate(row, n=n, seed=abs(hash((gk, pk))) % 2**32)
+        dr = m.simulate(row, n=n, seed=zlib.crc32(f"{gk}|{pk}".encode()))  # stable across runs
         for r in g.itertuples():
             o, push, u = props.p_over(dr[r.stat], r.line)
             out.append(
@@ -324,7 +327,8 @@ def price_props(b: PropsBundle, d: pd.DataFrame, quotes: pd.DataFrame, keys: pd.
         side = (lambda x: x) if over else (lambda x: 1 - x)
         win = side(p_cal) * (1 - push)
         rows.append({
-            "game_key": r.game_key, "tip": r.tip, "player": r.name, "player_key": r.player_key, "stat": r.stat,
+            "event_id": r.event_id, "odd_id": r.odd_id, "game_key": r.game_key, "tip": r.tip, "player": r.name,
+            "player_key": r.player_key, "stat": r.stat,
             "side": r.side, "line": r.line, "bookmaker": r.bookmaker, "odds": r.odds, "proj": float(lr["proj"]),
             "mu_min": float(mm.get((r.game_key, r.player_key), np.nan)), "p_model": side(pm_over),
             "p_market": side(pk_over), "p": side(p_cal), "p_push": push, "edge": side(p_cal) - side(pk_over),

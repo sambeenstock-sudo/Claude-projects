@@ -379,6 +379,102 @@ def props_cmd(
 
 
 @app.command()
+def backtest(
+    start: str = typer.Option("2026-01-16", help="first test date (reliable opens/closes start 2026-01-16)"),
+    end: str = typer.Option("2026-06-30", help="last test date"),
+    props_valid: str = typer.Option("2024-25", help="props model validation season (trained on earlier ones)"),
+    min_ev: float = typer.Option(0.02, help="minimum EV per unit to bet"),
+    book: str = typer.Option("draftkings", help="book whose opening prices are bet"),
+    kelly: float = typer.Option(0.25, help="Kelly fraction"),
+    cap: float = typer.Option(0.03, help="max stake as a share of bankroll"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """Walk-forward backtest at opening prices (team markets and props); writes reports/backtest.md and CSVs."""
+    import pickle
+    from pathlib import Path
+
+    from . import backtest as bt
+
+    s, con = _setup(verbose)
+    res = bt.run(con, start, end, props_valid, bt.BetRules(min_ev=min_ev, kelly_fraction=kelly, cap=cap), book)
+    files = bt.write_report(res, Path(__file__).resolve().parents[2] / "reports")
+    path = s.data_dir / "models" / "team_calibrator.pkl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pickle.dumps(res["team_calibrator"]))
+    typer.echo(res["by_stat"].round(4).to_string(index=False))
+    typer.echo("wrote " + ", ".join(str(f.name) for f in files))
+
+
+@app.command("picks")
+def picks_cmd(
+    date: str = typer.Option("today", help="game date (Eastern), YYYY-MM-DD or 'today'; 'all' = every upcoming game"),
+    out: str = typer.Option(None, help="comma-separated players expected to sit (adds to data/expected_out.csv)"),
+    markets: str = typer.Option(
+        "ast,reb,ra", help="markets to bet: comma list of moneyline,spread,total,pts,reb,ast,pra,pr,pa,ra, or 'all'"
+    ),
+    min_ev: float = typer.Option(0.04, help="minimum EV per unit"),
+    kelly: float = typer.Option(0.25, help="Kelly fraction"),
+    cap: float = typer.Option(0.03, help="max stake as a share of bankroll"),
+    bankroll: float = typer.Option(100.0, help="bankroll in units (stakes are printed in these units)"),
+    log: bool = typer.Option(False, "--log", help="append the picks to the bet log (data/bets.csv)"),
+    top: int = typer.Option(30, help="rows to print"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """Ranked bets for a date from the latest pre-tip odds (run `collect` first): best book per selection, EV at
+    least --min-ev, fractional Kelly stakes. Writes reports/picks_<date>.csv."""
+    from pathlib import Path
+
+    import pandas as pd
+
+    from . import backtest as bt
+    from . import picks as pk
+    from .sgo.parse import ET
+
+    s, con = _setup(verbose)
+    day = None if date == "all" else (datetime.now(ET).date().isoformat() if date == "today" else date)
+    rules = bt.BetRules(min_ev=min_ev, kelly_fraction=kelly, cap=cap, bankroll=bankroll)
+    p = pk.picks(con, s, day, rules, _expected_out(s, out))
+    if markets != "all" and not p.empty:
+        p = p[p["market"].isin([m.strip() for m in markets.split(",")])]
+    if p.empty:
+        typer.echo(f"no bets for {day or 'upcoming games'} (no odds collected, or nothing clears the rules)")
+        return
+    cols = ["tip", "player", "market", "side", "line", "bookmaker", "odds", "p", "p_market", "ev", "stake"]
+    rep = Path(__file__).resolve().parents[2] / "reports" / f"picks_{day or 'all'}.csv"
+    rep.parent.mkdir(parents=True, exist_ok=True)
+    p.to_csv(rep, index=False)
+    with pd.option_context("display.width", 220):
+        typer.echo(p[cols].head(top).assign(tip=p["tip"].astype(str).str[:16]).round(3).to_string(index=False))
+    typer.echo(f"{len(p)} bets, {p['stake'].sum():.1f} units staked; wrote {rep.name}")
+    if log:
+        typer.echo(f"logged {pk.log_bets(s.data_dir / 'bets.csv', p)} new bets to data/bets.csv")
+
+
+@app.command()
+def grade(verbose: bool = typer.Option(False, "-v")):
+    """Grade the bet log (data/bets.csv) against results (run `close` first): result at the bet's own line, profit,
+    CLV vs the consensus close; prints running ROI and CLV."""
+    from . import picks as pk
+    from .models.team_model import TeamModel
+
+    s, con = _setup(verbose)
+    path = s.data_dir / "bets.csv"
+    log = pk.read_log(path)
+    if log.empty:
+        typer.echo("bet log is empty (use `nbabet picks --log`)")
+        return
+    team = s.data_dir / "models" / "team.pkl"
+    sigma = (14.0, 18.0)
+    if team.exists():
+        m = TeamModel.load(team)
+        sigma = (m.sigma_margin, m.sigma_total)
+    before = int((log["status"] == "graded").sum())
+    log = pk.grade_log(con, log, sigma)
+    log.to_csv(path, index=False)
+    typer.echo(json.dumps({"newly_graded": int((log["status"] == "graded").sum()) - before, **pk.summary(log)}))
+
+
+@app.command()
 def reingest(verbose: bool = typer.Option(False, "-v")):
     """Rebuild the derived tables (events, closing lines, results, box scores) from the cached raw API responses
     after a parser change. Uses no API objects. Odds snapshots are the append-only record of what `collect` saw and
