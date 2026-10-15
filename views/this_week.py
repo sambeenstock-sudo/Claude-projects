@@ -14,7 +14,7 @@ and its spread. **Gap** is how far apart they are.
 
 Below the grid, in plain words:
 - **Spread**: flagged (green) when the model is {market.MC.ats_gap:g}+ points off the line in weeks
-  1-{market.MC.early_weeks}, which has covered about 58% historically; smaller or late-season gaps are leans only.
+  1-{market.MC.early_weeks}, which has covered about 57% historically; smaller or late-season gaps are leans only.
 - **Moneyline**: flagged when the blended model + Vegas win chance gives EV ≥ {market.MC.min_ev:.0%} at the price,
   never on a {market.MC.max_dog:g}+ point underdog.
 - **Line move**: where the spread opened vs now, and whether it moved toward the model's number.
@@ -42,6 +42,7 @@ ADJ_LABELS = {
     "adj_hfa": "Home field", "adj_travel": "Travel", "adj_rest_bye": "Bye / short week",
     "adj_rest_days": "Rest-day edge", "adj_qb": "QB change vs. usual starter",
     "adj_efficiency": "Play-by-play passing efficiency", "adj_injuries": "Injuries",
+    "adj_situational": "Letdown / division revenge spot",
 }
 
 # ------------------------------------------------------------------ summary
@@ -134,6 +135,12 @@ for r in order.itertuples():
         st.markdown(ui.compare_html(v), unsafe_allow_html=True)
         with st.expander("Odds board, why the model says this, parlay"):
             st.markdown(ui.odds_board_html(r), unsafe_allow_html=True)
+            b1, b2, b3 = st.columns([1, 1, 2])
+            for col, t in ((b1, r.away_team), (b2, r.home_team)):
+                if col.button(f"{t} team page", key=f"tw_team_{r.game_id}_{t}", icon=":material/shield:",
+                              width="stretch"):
+                    st.session_state["team_pick"] = t
+                    st.switch_page("views/team.py")
             if not r.locked:
-                ui.parlay_popover(st, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
+                ui.parlay_popover(b3, legs_by_game.get(r.game_id, {}), key=f"tw_{r.game_id}")
             breakdown(r)

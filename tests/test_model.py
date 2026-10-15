@@ -147,3 +147,19 @@ def test_injury_unit_cap():
                          "share": [0.9] * n, "name_key": list("abcdef")})
     totals, _ = injury_penalties(inj, keys, cfg)
     assert totals["KC"] == pytest.approx(cfg.unit_caps["SECONDARY"])
+
+
+def test_letdown_after_big_upset_and_division_revenge():
+    cfg = ModelConfig()
+    m = EloModel(cfg)
+    # BAL wins at KC as an 8-point underdog (nflverse spread_line + = home favored), a division game
+    m.play(game(game_id="g1", spread_line=8.0, div_game=1, home_score=17.0, away_score=24.0))
+    nxt = m.matchup(game(game_id="g2", week=2, home_team="BAL", away_team="CIN", spread_line=0.0, div_game=0))
+    assert nxt["adj_situational"] == pytest.approx(-cfg.letdown_upset)
+    # KC lost the first meeting: revenge in the rematch
+    re = m.matchup(game(game_id="g3", week=10, home_team="BAL", away_team="KC", spread_line=0.0, div_game=1))
+    assert re["adj_situational"] == pytest.approx(-cfg.letdown_upset - cfg.div_revenge)
+    # a new season clears the letdown
+    nxt_season = m.matchup(game(game_id="g4", season=2025, home_team="BAL", away_team="CIN", spread_line=0.0,
+                                div_game=0))
+    assert nxt_season["adj_situational"] == 0.0

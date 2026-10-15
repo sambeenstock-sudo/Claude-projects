@@ -37,6 +37,8 @@ class TeamState:
     last_qb: str | None = None      # gsis id of last starting QB
     last_qb_name: str | None = None
     qb_value: float | None = None   # EWMA of the team's starting-QB value ("usual" QB)
+    last_upset: bool = False        # last game: won as a 7+ point underdog (letdown spot)
+    last_season: int | None = None  # season of the team's last game
 
     def weight(self, cfg: ModelConfig) -> float:
         return cfg.prior_games / (cfg.prior_games + self.games) if cfg.prior_games > 0 else 0.0
@@ -108,6 +110,7 @@ class EloModel:
             self.qb_epa = {(int(r.season), int(r.week), r.player_id): float(r.epa)
                            for r in qb_games.itertuples()}
         self.qb = QBTracker(cfg, repl)
+        self.div_first: dict[tuple, float] = {}  # (season, team, opponent) -> margin in their first division meeting
         self.hfa = float(cfg.hfa)  # current home-field value (re-estimated from results when cfg.hfa_rolling)
 
     # --- season handling ----------------------------------------------------
@@ -153,6 +156,7 @@ class EloModel:
             hp, hr = self.eff.get((g.game_id, home), (0.0, 0.0))
             ap, ar = self.eff.get((g.game_id, away), (0.0, 0.0))
             adj["efficiency"] = self.cfg.eff_pass_w * (hp - ap) + self.cfg.eff_rush_w * (hr - ar)
+        adj["situational"] = self._spot(g, home, away, th) - self._spot(g, away, home, ta)
         if report_injuries and self.inj:
             adj["injuries"] = self.inj.get((g.game_id, away), 0.0) - self.inj.get((g.game_id, home), 0.0)
         rh, ra = th.rating(self.cfg), ta.rating(self.cfg)
@@ -162,6 +166,27 @@ class EloModel:
             "away_prior_w": ta.weight(self.cfg), **{f"adj_{k}": v for k, v in adj.items()},
             "elo_diff": diff, "p_home": elo_prob(diff),
         }
+
+    def _spot(self, g, team: str, opp: str, t: TeamState) -> float:
+        """Situational Elo for ``team`` (fit on 2008-19): a letdown after an upset win as a 7+ point underdog, and
+        revenge in a division rematch after losing the first meeting this season."""
+        v = 0.0
+        if t.last_upset and t.last_season == g.season:
+            v -= self.cfg.letdown_upset
+        first = self.div_first.get((g.season, team, opp))
+        if first is not None and first < 0 and bool(getattr(g, "div_game", 0) == 1):
+            v += self.cfg.div_revenge
+        return v
+
+    def _record_spots(self, g, hs: float, as_: float) -> None:
+        line = g.spread_line if hasattr(g, "spread_line") else None
+        for team, opp, t, margin, home in ((g.home_team, g.away_team, self._team(g.home_team), hs - as_, True),
+                                           (g.away_team, g.home_team, self._team(g.away_team), as_ - hs, False)):
+            dog = None if line is None or pd.isna(line) else (-line if home else line)  # + = underdog by that much
+            t.last_upset = bool(margin > 0 and dog is not None and dog >= 7)
+            t.last_season = int(g.season)
+            if bool(getattr(g, "div_game", 0) == 1):
+                self.div_first.setdefault((int(g.season), team, opp), margin)
 
     def _update_qbs(self, g) -> None:
         for side in ("home", "away"):
@@ -212,6 +237,7 @@ class EloModel:
                 t.wins += 0.5
                 t.ties += 1
         self._update_qbs(g)
+        self._record_spots(g, hs, as_)
 
         row = {"game_id": g.game_id, "season": g.season, "week": g.week, "game_type": g.game_type,
                "gameday": g.gameday, "home_team": g.home_team, "away_team": g.away_team,

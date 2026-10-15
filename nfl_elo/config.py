@@ -40,6 +40,10 @@ class ModelConfig:
     short_week_penalty: float = 10.0   # <= 5 days rest
     rest_per_day: float = 2.0          # per day of rest advantage (capped at 3 days)
 
+    # --- situational spots (Elo), fit on 2008-19: log loss 0.6191 -> 0.6186 (2020-25: 0.6217 -> 0.6206) ----------
+    letdown_upset: float = 25.0        # off an upset win as a 7+ point underdog (those teams covered 44-48% next week)
+    div_revenge: float = 25.0          # division rematch after losing the first meeting this season
+
     # --- quarterbacks -------------------------------------------------------
     qb_scale: float = 16.0             # Elo per QB EPA/game above the team's usual QB (fit on 2008-19)
     qb_ewma_games: float = 20.0        # memory of QB value (games)

@@ -24,7 +24,8 @@ SNAPSHOT_PATH = Path(__file__).resolve().parents[1] / "data" / "snapshots.json"
 ET = ZoneInfo("America/New_York")
 
 MODEL_COLS = ["home_elo", "away_elo", "home_prior_w", "away_prior_w", "adj_hfa", "adj_travel",
-              "adj_rest_bye", "adj_rest_days", "adj_qb", "adj_injuries", "qb_injury_note",
+              "adj_rest_bye", "adj_rest_days", "adj_qb", "adj_injuries", "adj_efficiency", "adj_situational",
+              "qb_injury_note",
               "elo_diff", "p_home", "model_margin"]
 LINE_COLS = ["home_ml", "away_ml", "home_spread", "home_spread_odds", "away_spread_odds", "total", "over_odds",
              "under_odds", "line_source"]

@@ -43,6 +43,7 @@ pages = {
     "Model & research": [
         st.Page("views/scorecard.py", title="Model scorecard", icon=":material/fact_check:"),
         st.Page("views/power_ratings.py", title="Power ratings", icon=":material/leaderboard:"),
+        st.Page("views/team.py", title="Teams", icon=":material/shield:"),
         st.Page("views/team_stats.py", title="Team stats", icon=":material/query_stats:"),
         st.Page("views/injuries.py", title="Injuries", icon=":material/personal_injury:"),
         st.Page("views/backtest.py", title="Backtest", icon=":material/science:"),

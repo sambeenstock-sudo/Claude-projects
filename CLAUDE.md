@@ -16,7 +16,7 @@ app.py              Streamlit entrypoint; st.navigation groups (Best bets home, 
 .streamlit/config.toml  theme: model blue primary, light + dark palettes
 views/              one module per page (best_bets = home, this_week, model_vs_vegas, totals, alt_lines, futures, td_*,
                     yardage, fantasy, bet_tracker, odds_hub = odds refresh + budget + arbs/middles + data status,
-                    scorecard, power_ratings, team_stats, injuries, backtest, how_it_works); views/explain/*.py are the
+                    scorecard, power_ratings, team (one team's season vs Vegas), team_stats, injuries, backtest, how_it_works); views/explain/*.py are the
                     explainer sections run by how_it_works (runpy, only the chosen one)
 nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
@@ -35,6 +35,8 @@ nfl_elo/
                     weeks 1-9) with historical cover %, moneyline value (blended EV ≥ 2%, no 7+ pt dogs), study() for the
                     Backtest page; compare_to_vegas adds p_blend, value, ats_signal, ats_home_p, ats_ev
   board.py          verdict(row) = plain-language model-vs-Vegas summary + side-by-side grid (ui.compare_html);
+                    why()/why_text() = the model margin split into ratings / home field / QB / efficiency / injuries /
+                    rest / situational, in points for one team (keep PARTS in sync with new adj_* columns);
                     week_board() = flagged spread/ML bets; ui.spread_ml_board() wraps it and feeds paper.py
   paper.py          paper record: flagged bets saved at first price (default settings only), graded via bets.enrich
   blend.py          prop edges use w·model + (1−w)·book; w re-fit on graded pre-kickoff prices (scorecard), data/blend_fit.json
@@ -64,7 +66,9 @@ nfl_elo/
                     every refresh's consensus line; vegas_lines priority: fresh stored lines (<24h) > ESPN > stale > nflverse
   model/
     elo.py          EloModel: prior/form blend, MOV multiplier, QB tracker, season rollover
-    adjustments.py  HFA, travel, rest; home-perspective Elo deltas
+    adjustments.py  HFA, travel, rest; home-perspective Elo deltas (situational spots live in elo.py: _spot /
+                    _record_spots: letdown after an upset win as a 7+ pt dog, division revenge; cfg letdown_upset,
+                    div_revenge)
     injuries.py     key-player detection from snap share, position-weighted penalties (unit caps, then injury_scale), overrides
     injury_history.py  replays official injury reports since 2016 into per-game penalties (used inside the Elo engine)
     efficiency.py   play-by-play EPA/play ratings (garbage time dropped, opponent-adjusted, EWMA) -> adj "efficiency"
@@ -142,7 +146,7 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 - Edges and EV on spreads / moneylines go through market.py (blend + signal rules), never the raw model %. After
   changing the Elo model, re-check the Backtest page's "Where the model has beaten Vegas" tables (choose on 2008-19).
 - After changing model logic, run the backtest and compare log loss on 2020–2025 (default about
-  0.6217; Vegas is about 0.607). Choose new defaults on 2008–2019 (the "train" seasons) and only confirm on 2020–25.
+  0.6206; Vegas is about 0.607). Choose new defaults on 2008–2019 (the "train" seasons) and only confirm on 2020–25.
 - Charts use the reference palette in `ui/design.py` (blue = model, orange = Vegas) with thin lines and
   hover tooltips. Semantic colors: GOOD_COLOR green = good for the bettor, BAD_COLOR red, WARN_COLOR amber.
 - Pages follow one template: `ui.sidebar_config()`, `ui.season_week_picker()`, `ui.page_header(title, sub, how=...,

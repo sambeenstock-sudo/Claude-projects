@@ -55,7 +55,11 @@ def _row(**kw):
                 model_margin=5.5, home_spread=-2.5, spread_diff=3.0, ats_signal=True, ats_home_p=0.55,
                 ats_cover_p=0.55, ats_push_p=0.0, ats_odds=-110.0, value=True, value_side="KC", value_odds=-120.0,
                 value_side_p=0.6, ev_per_100=10.0, value_team_line=-2.5, home_ml=-130.0, away_ml=110.0,
-                locked=False, gameday="2026-10-04", gametime="13:00")
+                locked=False, gameday="2026-10-04", gametime="13:00",
+                # model margin 5.5 = (1560 − 1505 + 48 + 10 + 17 + 7.5) / 25
+                home_elo=1560.0, away_elo=1505.0, adj_hfa=48.0, adj_travel=0.0, adj_rest_bye=10.0, adj_rest_days=0.0,
+                adj_qb=17.0, adj_efficiency=7.5, adj_injuries=0.0, adj_situational=0.0, home_prior_w=0.3,
+                away_prior_w=0.3, home_qb="Patrick Mahomes", away_qb="Josh Allen")
     base.update(kw)
     return base
 
@@ -82,3 +86,14 @@ def test_week_board_and_paper_record(tmp_path, monkeypatch):
     assert paper.record(b) == 0                    # first price seen is kept
     assert len(paper.load()) == len(b)
 
+
+
+def test_why_parts_add_up_to_the_model_line():
+    r = SimpleNamespace(**_row())
+    w = board.why(r, "KC")
+    assert sum(p for _, p, _ in w["parts"]) == pytest.approx(5.5)
+    assert w["parts"][0][0] == "team ratings" and w["parts"][0][1] == pytest.approx(2.2)
+    away = board.why(r, "BUF")
+    assert away["margin"] == pytest.approx(-5.5) and away["parts"][0][1] == pytest.approx(-2.2)
+    txt = board.why_text(r, "KC", -2.5)
+    assert txt.startswith("Model KC -5.5 vs Vegas -2.5 (3.0 pts more on KC)") and "last season's" in txt

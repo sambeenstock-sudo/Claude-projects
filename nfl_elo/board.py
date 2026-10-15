@@ -14,6 +14,7 @@ import pandas as pd
 
 from . import market as mk
 from . import parlay
+from .config import ELO_PER_POINT
 from .odds import american_payout, prob_to_american
 
 KINDS = ("Moneyline", "Spread")
@@ -29,6 +30,51 @@ def _fmt_line(x) -> str:
 
 def _ml_text(o) -> str:
     return "—" if o is None or pd.isna(o) else f"{o:+.0f}"
+
+
+PARTS = (("ratings", "team ratings"), ("adj_hfa", "home field"), ("adj_travel", "travel"),
+         ("rest", "rest / bye"), ("adj_qb", "QB"), ("adj_efficiency", "passing efficiency"),
+         ("adj_injuries", "injuries"), ("adj_situational", "letdown / revenge spot"))
+
+
+def why(r, team: str) -> dict:
+    """Where the model's number for ``team`` comes from, in points (+ = helps ``team``), biggest first.
+
+    {parts: [(label, points, detail)], margin: model margin for team, prior_w: share of the ratings still from last
+    season's prior (average of the two teams)}."""
+    sign = 1.0 if team == r.home_team else -1.0
+    opp = r.away_team if team == r.home_team else r.home_team
+    vals = {"ratings": r.home_elo - r.away_elo,
+            "rest": (getattr(r, "adj_rest_bye", 0) or 0) + (getattr(r, "adj_rest_days", 0) or 0)}
+    for k, _ in PARTS:
+        if k.startswith("adj_"):
+            v = getattr(r, k, 0)
+            vals[k] = 0.0 if v is None or pd.isna(v) else float(v)
+    t_elo, o_elo = (r.home_elo, r.away_elo) if sign > 0 else (r.away_elo, r.home_elo)
+    t_qb = getattr(r, "home_qb" if sign > 0 else "away_qb", None)
+    o_qb = getattr(r, "away_qb" if sign > 0 else "home_qb", None)
+    detail = {"ratings": f"{team} {t_elo:.0f} vs {opp} {o_elo:.0f}",
+              "adj_qb": f"{t_qb} vs {o_qb}" if isinstance(t_qb, str) and isinstance(o_qb, str) else "",
+              "adj_hfa": "" if team == r.home_team else f"{opp} at home"}
+    parts = [(label, sign * vals[k] / ELO_PER_POINT, detail.get(k, "")) for k, label in PARTS]
+    parts = sorted([p for p in parts if abs(p[1]) >= 0.25], key=lambda p: -abs(p[1]))
+    pw = np.nanmean([getattr(r, "home_prior_w", np.nan), getattr(r, "away_prior_w", np.nan)])
+    return {"parts": parts, "margin": sign * r.model_margin, "prior_w": pw}
+
+
+def why_text(r, team: str, vegas_line=None) -> str:
+    """'Model: KC −5.5 vs Vegas −2.5 (3.0 pts more on KC): team ratings +3.1 (KC 1556 vs …) · home field +1.5 · …'."""
+    w = why(r, team)
+    pieces = " · ".join(f"{label} {pts:+.1f}" + (f" ({d})" if d else "") for label, pts, d in w["parts"]) or "even"
+    m_line = -w["margin"]
+    head = f"Model {team} {'PK' if abs(m_line) < 0.05 else f'{m_line:+.1f}'}"
+    if vegas_line is not None and pd.notna(vegas_line):
+        diff = (-w["margin"]) - vegas_line
+        head += (f" vs Vegas {_fmt_line(vegas_line)}" + ("" if abs(diff) < 0.25 else
+                 f" ({abs(diff):.1f} pts {'more' if diff < 0 else 'less'} on {team})"))
+    tail = (f". Early season: the ratings are still {w['prior_w']:.0%} last season's"
+            if pd.notna(w["prior_w"]) and w["prior_w"] >= 0.2 else "")
+    return f"{head} = {pieces}{tail}"
 
 
 def verdict(r, mv: dict | None = None) -> dict:
@@ -67,7 +113,7 @@ def verdict(r, mv: dict | None = None) -> dict:
             out["spread_text"] = (f"{bet}: model is {gap:.1f} pts off the line; that kind of gap (3+ pts, weeks 1-9) "
                                   f"has covered {mk.MC.ats_hit_early:.0%} of the time")
             if line >= mk.MC.max_dog:
-                out["spread_text"] += (". Big underdogs: the spread has covered about as often (58%), but the model "
+                out["spread_text"] += (". Big underdogs: the spread has covered about as often (58-60%), but the model "
                                        "overrates their chance to win outright, so their moneyline is never flagged")
         elif gap >= 1.5:
             out["spread_kind"] = "lean"
@@ -117,7 +163,9 @@ def verdict(r, mv: dict | None = None) -> dict:
          "spread": v_line},
     ]
     out["diff"] = {"win": pm - pv if has_v else np.nan, "spread": m_line - v_line if pd.notna(v_line) else np.nan}
+    out["why"] = why_text(r, ref, v_line)
     out["items"] = [
+        ("info", "Why", out["why"]),
         ("good" if out["spread_kind"] == "bet" else "muted", "Spread", out["spread_text"]),
         ("good" if out["ml_kind"] == "value" else "muted", "Moneyline", out["ml_text"]),
     ]

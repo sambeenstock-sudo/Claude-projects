@@ -63,13 +63,14 @@ The app opens on **Best bets**. Pages are grouped in the sidebar:
 | Group | Page | What it shows |
 |---|---|---|
 | | **Best bets** | Spread and moneyline bets of the kinds that have beaten the closing line (see *Model vs market* below), with the best stored moneyline price, line-move status, one-click "add to parlay" / "track bet", an alert for new flags since the last odds refresh, and the **paper record** of every flag (result and CLV). Totals and player props sit behind *Settings → Totals and player props (experimental)* |
-| Games | **This week** | Game cards with a side-by-side **Model vs Vegas** grid (picks, win %, moneyline, spread, all for the same team, plus the gap) and plain-language verdicts: spread bet / lean / no play, moneyline value or not, and whether the line has moved toward the model. Filters for flagged games and split picks; badges for rest, travel, weather, QB/injury news and confidence |
+| Games | **This week** | Game cards with a side-by-side **Model vs Vegas** grid (picks, win %, moneyline, spread, all for the same team, plus the gap), a **Why** line breaking the model's number into ratings, home field, QB, efficiency, injuries, rest and situational spots, and plain-language verdicts: spread bet / lean / no play, moneyline value or not, and whether the line has moved toward the model. Filters for flagged games and split picks; badges for rest, travel, weather, QB/injury news and confidence |
 | | **Model vs Vegas** | Spread-gap chart (3-point signal line), win-% chart with the blended probability, then cards or a table that compares like with like (lines and win % for the same team) with the spread and moneyline calls |
 | | **Teasers**, **Alt lines & halves** | Teasers priced with key numbers; fair prices for alternate spreads/totals and 1st-half / 1st-quarter lines |
 | | **Season odds** | 10,000 simulated seasons: projected wins, playoff / division / #1 seed / conference / Super Bowl odds, playoff picture, win-total calculator |
 | Betting | **Bet tracker**, **Sportsbook odds** | Fake-money tracker with bankroll, Kelly stakes and ROI / CLV by bet type, edge, book and week; odds refresh, scheduled-refresh log, API budget, arbitrage & middles |
 | Totals & props (experimental) | **Over / under**, **TD scorers**, **Top TD bets**, **Stat props**, **SGP builder**, **Fantasy (PPR)** | Models that haven't been shown to beat the book: game and team totals, anytime / first / 2+ TD, yards and other stat props (with the model's average and median next to the line), same-game parlays, PPR projections vs ESPN |
 | Model & research | **Model scorecard** | This season's record: straight up, ATS, O/U, log loss vs Vegas, how often lines moved toward the model, TD and stat-prop grading |
+| | **Teams** | One team: rating history, model vs Vegas line every week (and whether they covered), the next game's grid with where the model's number comes from, and how the team covered whenever the model was 3+ points more bullish than Vegas (every season since 2008) |
 | | **Power ratings**, **Team stats** | Elo ratings and history; EPA/play, success rate, pace, 3rd down, red zone, ATS and O/U records |
 | | **Injuries** | Impact summary (Elo cost and who picks up the slack), full list and manual overrides |
 | | **Backtest**, **How the models work** | Historical accuracy; every model explained on one page |
@@ -93,11 +94,11 @@ model is wrong. `nfl_elo/market.py` holds the rules that have actually beaten th
 
 | Rule | 2008–19 | 2020–25 |
 |---|---|---|
-| Spread: model 3+ pts off the line, weeks 1–9 | 57.4% covered (442) | 58.7% (213) |
-| Spread: model 3+ pts off, weeks 10+ | 50.9% (334) | 50.0% (204) |
-| Spread: gap under 3 pts | 48% | 48% |
-| Moneyline: blended EV ≥ 2%, not a 7+ pt underdog | +8.9% ROI (400 bets) | +17.0% (147) |
-| Moneyline: blended EV ≥ 2% on 7+ pt underdogs | −4.4% (222) | −4.6% (103) |
+| Spread: model 3+ pts off the line, weeks 1–9 | 57.1% covered (431) | 58.2% (208) |
+| Spread: model 3+ pts off, weeks 10+ | 51.5% (340) | 49.3% (217) |
+| Spread: gap under 3 pts | 48–50% | 48–52% |
+| Moneyline: blended EV ≥ 2%, not a 7+ pt underdog | +9.0% ROI (400 bets) | +15.8% (146) |
+| Moneyline: blended EV ≥ 2% on 7+ pt underdogs | −2.8% (224) | −7.3% (106) |
 
 - **Blend**: win % for moneyline edges = `logit⁻¹(w·logit(model) + (1−w)·logit(Vegas))`, w = 25% in weeks 1–9 and 5%
   after (the weights that minimized log loss in both periods).
@@ -368,13 +369,17 @@ never saw:
 
 | 2020–2025 | Model | Vegas close |
 |---|---|---|
-| Log loss | 0.6217 | 0.607 |
-| Brier | 0.217 | 0.210 |
-| Straight-up accuracy | 65.3% | 66.7% |
+| Log loss | 0.6206 | 0.607 |
+| Brier | 0.216 | 0.210 |
+| Straight-up accuracy | 65.8% | 66.7% |
 
 Log loss went from 0.6285 (Elo only) to 0.6280 with efficiency, 0.6265 with fitted injury history, 0.6234 with the
 rolling home-field advantage (2008–19 unchanged at 0.6192, so it isn't overfitting the recent seasons), and 0.6217
-with travel at 0 and QB value 16 Elo per EPA/game (both chosen on 2008–19, where they tie or help). Weather was
+with travel at 0 and QB value 16 Elo per EPA/game (both chosen on 2008–19, where they tie or help), and 0.6206 with two
+situational spots (1 point off a team coming off an upset win as a 7+ point underdog, 1 point for a team in a division
+rematch after losing the first meeting; 2008–19 0.6191 → 0.6186). Tested and rejected on 2008–19: extra offseason
+regression for a new head coach (either direction), fading a QB's value after seasons he missed, West Coast teams in
+1pm ET games (already priced: those teams covered 55-57%), short weeks after overtime or road games. Weather was
 tested as a pull toward 50/50 on the win probability and made the holdout worse, so it's used only for totals and props.
 Spread cover/push with key numbers: 3-way log loss 0.7739 → 0.7696 vs a plain bell curve.
 

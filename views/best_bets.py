@@ -14,12 +14,12 @@ HOW = f"""
 Spread and moneyline bets of the two kinds that have **beaten the closing line** in the past:
 
 - **Spread**: the model's line is {mc.ats_gap:g}+ points off the Vegas spread in weeks 1-{mc.early_weeks}.
-  Those games covered 57.4% on 2008-19 and 58.7% on 2020-25 (52.4% breaks even at −110). After week
+  Those games covered 57.1% on 2008-19 and 58.2% on 2020-25 (52.4% breaks even at −110). After week
   {mc.early_weeks} and on smaller gaps it has been a coin flip, so nothing is flagged then.
 - **Moneyline**: the win chance used is a blend of model and Vegas ({mc.w_early:.0%} model in weeks
   1-{mc.early_weeks}, {mc.w_late:.0%} after: the mix that predicted best), and the bet needs EV ≥ {mc.min_ev:.0%} at the
   price. Never on a team that's a {mc.max_dog:g}+ point underdog: those lost money in both test periods. The flagged
-  ones returned +8.9% (2008-19) and +17% (2020-25) at closing prices.
+  ones returned +9.0% (2008-19) and +15.8% (2020-25) at closing prices.
 
 **Win chance** is what the bet is priced with; **needs** is the break-even at the price; **EV** is profit per $1.
 Moneylines show the best price at any book from the last odds refresh when it beats the consensus.

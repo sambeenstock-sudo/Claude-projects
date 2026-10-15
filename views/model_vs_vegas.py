@@ -11,7 +11,7 @@ mc = market.MC
 
 HOW = f"""
 **Spread gap** = how many points the model's line differs from Vegas's, toward the team the model likes more.
-Gaps of **{mc.ats_gap:g}+ points in weeks 1-{mc.early_weeks}** are flagged: the model's side covered 57-59% of those
+Gaps of **{mc.ats_gap:g}+ points in weeks 1-{mc.early_weeks}** are flagged: the model's side covered 57-58% of those
 on both 2008-19 and 2020-25 (52.4% breaks even). Smaller gaps, and any gap after week {mc.early_weeks}, have been coin
 flips, so they're shown as leans only.
 

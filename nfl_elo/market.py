@@ -6,9 +6,9 @@ gaps mostly find games where the model is wrong. What history says (settings cho
 
 - **Moneylines**: the best blend of the two is ``logit p = w·logit(model) + (1−w)·logit(Vegas)`` with w ≈ 0.25 in weeks
   1-9 (both periods) and ≈ 0.05 after. Value = blended EV ≥ 2% at the price, and the team is not a 7+ point underdog:
-  +8.9% ROI on 2008-19 (400 bets) and +17% on 2020-25 (147). Value bets on 7+ point underdogs lost (−4.5% in both).
-- **Spreads**: when the model's margin is 3+ points off the spread in weeks 1-9, the model's side covered 57.4%
-  (2008-19, 442 games) and 58.7% (2020-25, 213); after week 9 it was 50-51%, and smaller gaps 48-49%. Cover chances
+  +9.0% ROI on 2008-19 (400 bets) and +15.8% on 2020-25 (146). Value bets on 7+ point underdogs lost (−2.8% / −7.3%).
+- **Spreads**: when the model's margin is 3+ points off the spread in weeks 1-9, the model's side covered 57.1%
+  (2008-19, 431 games) and 58.2% (2020-25, 208); after week 9 it was 49-51%, and smaller gaps 48-52%. Cover chances
   use those records (shrunk toward 50%), not the model's own margin distribution, which is overconfident.
 
 Early-season markets lean on last year and on preseason narratives; the model's prior + efficiency ratings adjust
@@ -32,8 +32,8 @@ class MarketConfig:
     min_ev: float = 0.02         # blended EV a moneyline needs to count as value
     max_dog: float = 7.0         # ... and the team must not be an underdog of this many points or more
     ats_gap: float = 3.0         # model margin vs spread (points) for a spread signal
-    ats_hit_early: float = 0.578  # model side's cover rate, gap ≥ ats_gap in weeks 1-9 (2008-25, 655 games)
-    ats_n_early: int = 655
+    ats_hit_early: float = 0.574  # model side's cover rate, gap ≥ ats_gap in weeks 1-9 (2008-25, 639 games)
+    ats_n_early: int = 639
     ats_prior_n: float = 300.0   # shrink the record toward 50% as if it had this many extra coin flips
 
 
