@@ -29,6 +29,11 @@ SPORTSGAMEODDS_API_KEY=your-key
 | `nbabet collect [--days 2]` | Snapshot of pre-tip odds for upcoming games (consensus + every book; append-only so line movement is kept). | 1 per game |
 | `nbabet close [--days 3]` | Closing lines, settled results and box scores for finished games. | 1 per game |
 | `nbabet backfill --start YYYY-MM-DD --end YYYY-MM-DD` | Same as `close` for a date range. Probes access first; asks before large pulls. | 1 per game |
+| `nbabet reingest` | Rebuild closing lines, results and box scores from the raw API cache after a parser change. | 0 |
+| `nbabet train-team` | Fit the team model (Elo + ratings + availability -> LightGBM/ridge margin and total). | 0 |
+| `nbabet games` | Model vs market spread, total and win chance for upcoming games (after `collect`). | 0 |
+| `nbabet train-props` | Fit the props model (minutes × per-minute rates, negative binomial) and its model+market calibration on graded prop lines. | 0 |
+| `nbabet props [--out "A,B"] [--min-ev 0.02]` | Price every points / rebounds / assists / combo prop at every book for upcoming games. Players expected to sit go in `data/expected_out.csv` (`player,team`) or `--out`. | 0 |
 | `nbabet usage` | Objects used this month and left (free call). | 0 |
 | `nbabet status` | Row counts. | 0 |
 

@@ -378,12 +378,24 @@ def grade(
     return "win" if d > 0 else "loss" if d < 0 else "push"
 
 
+def played(stats: dict | None) -> bool:
+    """Did the player take the floor (box-score minutes or seconds above zero)?"""
+    if not stats:
+        return False
+    m = num(stats.get("minutesPlayed"))
+    if m is None and num(stats.get("secondsPlayed")) is not None:
+        m = num(stats["secondsPlayed"]) / 60
+    return bool(m and m > 0)
+
+
 def result_rows(ev: dict) -> list[dict]:
-    """Settled score of every scored market, graded at the consensus closing line when that line is reliable."""
+    """Settled score of every scored market, graded at the consensus closing line when that line is reliable.
+    Player props on players who didn't play are 'void' (SGO scores them 0; books refund them)."""
     if not (ev.get("status") or {}).get("finalized"):
         return []
     e = event_row(ev)
     reliable = close_reliable(ev)
+    box = (ev.get("results") or {}).get("game") or {}
     rows = []
     for odd_id, o in (ev.get("odds") or {}).items():
         score = num(o.get("score"))
@@ -391,6 +403,10 @@ def result_rows(ev: dict) -> list[dict]:
             continue
         meta = parse_odd_id(odd_id)
         close_line = _line(o, "closeBook") if reliable else None
+        if is_player(meta["entity"]) and not played(box.get(meta["entity"])):
+            rows.append({"event_id": ev["eventID"], "odd_id": odd_id, **meta, "score": score,
+                         "close_line": close_line, "outcome_at_close": "void"})  # fmt: skip
+            continue
         rows.append(
             {
                 "event_id": ev["eventID"],

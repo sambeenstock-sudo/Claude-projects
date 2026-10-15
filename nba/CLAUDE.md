@@ -32,8 +32,19 @@ src/nbabet/
   models/team_pipeline.py  features(con) for finished + upcoming SGO games; fit(f, valid_season)
   models/team_pricing.py   price_game: every book price vs model and vs the market's fair chance at the same line
                          (implied mean from SGO fair odds); latest_quotes = latest pre-tip snapshot per book
+  models/player_features.py  per player-game pre-game features (rolling minutes / starts, per-minute rates for the
+                         last 3 / 10 / season / career, position prior from games tipped strictly earlier); rows
+                         flagged `upcoming` keep NaN stats and get features from history; opponent_allowed = how much
+                         a defense allows per minute to each position vs the league (EWMA of earlier games)
+  models/props.py        PropsModel: LightGBM minutes (target = minutes - base) and per-stat rate multipliers;
+                         negative binomial counts with one shared minutes draw -> pts/reb/ast/pra/pr/pa/ra; p_over
+  models/props_pipeline.py  frame(con, out) for finished + upcoming games (upcoming players = those with prop quotes,
+                         minus data/expected_out.csv), graded_lines (consensus pair at its own line), Calibrator
+                         (per stat logistic on logit model + logit market), PropsBundle (data/models/props.pkl),
+                         price_props (every book price vs calibrated chance, EV, Kelly)
   db.py                  DuckDB schema (+ migrate() adds new columns to old files), upserts, usage rate, starters
-  cli.py                 Typer CLI: collect, close, backfill, reingest, sync-stats, train-team, games, usage, status
+  cli.py                 Typer CLI: collect, close, backfill, reingest, sync-stats, train-team, games, train-props,
+                         props, usage, status
 tests/                   pytest; fixtures/sgo_*.json are trimmed REAL API responses
 data/                    nbabet.duckdb, raw/ API + download cache, usage_log.jsonl (gitignored)
 reports/                 backtest reports (Phase 4)
@@ -52,6 +63,8 @@ uv run nbabet backfill --start 2026-01-01 --end 2026-06-20 --dry-run   # estimat
 uv run nbabet reingest                                # rebuild derived tables from data/raw (0 objects)
 uv run nbabet train-team                              # fit team model -> data/models/team.pkl
 uv run nbabet games                                   # model vs market for upcoming games (after collect)
+uv run nbabet train-props                             # props model + calibration -> data/models/props.pkl (~2 min)
+uv run nbabet props [--out "Name,Name"] [--min-ev 0.02]   # price upcoming props (after collect)
 uv run nbabet usage | status
 ```
 
@@ -61,6 +74,17 @@ uv run nbabet usage | status
   2025-26 was noisy, the closing spread's own error on Feb-Jun games was 14.3), total RMSE 18.9, win log loss 0.592.
 - Against real closing lines (710 games, Jan 16 - Jun 2026): model margin RMSE 14.8 vs market 14.3; totals 18.6 vs
   18.1. Missing-player features cut the margin gap from 0.9 to ~0.45 points.
+
+## Props results (Phase 3)
+
+- Model fit on 2016-24, validation 2024-25; graded on ~75k reliable closing prop lines (Jan 16 - Jun 2026).
+  Projections track the line closely (correlation ~0.95), but on their own the probabilities are worse than the
+  market (log loss ~0.70-0.73 vs ~0.68-0.69): the market knows about rest days and minutes limits the box scores don't.
+- Calibrated model+market (fit before Mar 16, tested after) beats the de-vigged consensus close on every stat, but
+  only slightly: assists +0.002 log loss, reb-ast +0.0016, rebounds/pa/pr +0.0007, pts/pra ~0. Overs hit 47-49%;
+  the model's raw over-projection is absorbed by the calibration intercept.
+- SGO's `fairOdds` for props are quoted at SGO's own fair line, which differs from the book line ~1/3 of the time.
+  Never pair fair odds with a book line; de-vig a book's (or the consensus) over/under at the same line.
 
 ## What the SportsGameOdds API actually returns (verified Oct 2026, free "amateur" key)
 
@@ -84,4 +108,5 @@ uv run nbabet usage | status
   pre-tip only; never read live price fields of started events. Add a test for any new feature source.
 - game_key = `<Eastern date>_<away>_<home>` with NBA abbreviations; it joins SGO events, ESPN and nba_api rows.
 - Never spend large shares of the 2,500 monthly objects without asking: use `--dry-run` and `--max-objects`.
+- Props for players who didn't play are void (SGO scores them 0); graded_lines also drops pushes.
 - Lint/format: `uv run ruff check . && uv run ruff format .` (line length 120).

@@ -308,6 +308,76 @@ def games(verbose: bool = typer.Option(False, "-v")):
     typer.echo(pd.DataFrame(rows).to_string(index=False) if rows else "no upcoming games with odds")
 
 
+def _expected_out(s, names: str | None):
+    """Expected-out players: data/expected_out.csv (player,team) plus names given with --out."""
+    import pandas as pd
+
+    from .models import props_pipeline as pp
+
+    out = pp.load_expected_out(s.data_dir / "expected_out.csv")
+    if names:
+        extra = pd.DataFrame({"player": [n.strip() for n in names.split(",") if n.strip()], "team": None})
+        out = pd.concat([out, extra], ignore_index=True)
+    return out
+
+
+@app.command("train-props")
+def train_props(
+    valid_season: str = typer.Option(None, help="season for early stopping / dispersion (default: second latest)"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """Fit the props model (minutes x rate) and its model+market calibration on graded prop lines from the seasons
+    after the validation season. Saves data/models/props.pkl."""
+    import numpy as np
+
+    from .models import props_pipeline as pp
+
+    s, con = _setup(verbose)
+    d = pp.frame(con)
+    seasons = sorted(d.loc[d["minutes"].notna(), "season"].unique())
+    vs = valid_season or seasons[-2]
+    m = pp.fit_model(d, vs)
+    e = pp.calibration_rows(m, d, pp.graded_lines(con), vs)
+    cal = pp.Calibrator().fit(e)
+    b = pp.PropsBundle(m, cal, vs, str(e["game_key"].max())[:10] if len(e) else None, {"calib_rows": len(e)})
+    b.save(s.data_dir / "models" / "props.pkl")
+
+    def ll(p, y):
+        p = np.clip(p, 1e-6, 1 - 1e-6)
+        return round(float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), 4)
+
+    per = {}
+    for st, g in e.groupby("stat"):  # in-sample for the calibrator; see `nbabet backtest` for out-of-sample
+        per[st] = {"n": len(g), "market_ll": ll(g["p_market"], g["y"]), "model_ll": ll(g["p_model"], g["y"]),
+                   "coefs": [round(x, 3) for x in cal.coefs.get(st, ())]}  # fmt: skip
+    typer.echo(json.dumps({"valid_season": vs, **m.info, "nb_k": {k: round(v, 1) for k, v in m.nb_k.items()}, **per}))
+
+
+@app.command("props")
+def props_cmd(
+    out: str = typer.Option(None, help="comma-separated players expected to sit (adds to data/expected_out.csv)"),
+    min_ev: float = typer.Option(0.0, help="only show prices with at least this EV per unit"),
+    top: int = typer.Option(40, help="rows to print"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """Price every player prop (pts, reb, ast and combos) of upcoming games at every book (run `collect` first)."""
+    import pandas as pd
+
+    from .models import props_pipeline as pp
+
+    s, con = _setup(verbose)
+    b = pp.PropsBundle.load(s.data_dir / "models" / "props.pkl")
+    d = pp.frame(con, _expected_out(s, out))
+    p = pp.price_props(b, d, pp.latest_prop_quotes(con), pp.sgo_player_keys(con))
+    if p.empty:
+        typer.echo("no upcoming props with odds (run `nbabet collect` first)")
+        return
+    p = p[p["ev"] >= min_ev].sort_values("ev", ascending=False)
+    cols = ["game_key", "player", "stat", "side", "line", "bookmaker", "odds", "proj", "mu_min", "p", "p_market", "ev"]
+    with pd.option_context("display.width", 200):
+        typer.echo(p[cols].head(top).round(3).to_string(index=False))
+
+
 @app.command()
 def reingest(verbose: bool = typer.Option(False, "-v")):
     """Rebuild the derived tables (events, closing lines, results, box scores) from the cached raw API responses

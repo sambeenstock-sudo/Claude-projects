@@ -109,3 +109,10 @@ def test_consensus_close_without_book_closes_is_not_trusted(final_2026):
     assert parse.close_reliable(final_2026) and not parse.close_reliable(ev)
     assert parse.closing_rows(ev) == []
     assert all(r["outcome_at_close"] is None for r in parse.result_rows(ev) if r["bet_type"] in ("sp", "ou"))
+
+
+def test_props_on_players_who_did_not_play_are_void(final_2025):
+    res = {r["odd_id"]: r for r in parse.result_rows(final_2025)}
+    dnp = [r for k, r in res.items() if "DENI_AVDIJA" in k]  # 0 minutes in this game
+    assert dnp and all(r["outcome_at_close"] == "void" for r in dnp)
+    assert parse.played({"minutesPlayed": 32.2}) and not parse.played({"secondsPlayed": 0}) and not parse.played(None)
