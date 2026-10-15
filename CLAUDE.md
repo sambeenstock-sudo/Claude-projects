@@ -10,16 +10,13 @@ probabilities to Vegas implied odds. See README.md for the feature list and mode
 ## Repository structure
 
 ```
-app.py              Streamlit entrypoint; NFL / College sport switch (segmented control) over a hidden st.navigation and a
-                    custom sidebar menu of st.page_link per sport (Best bets home, Games, Players, Betting, Model &
-                    research); the bet tracker page is shared and keeps the current sport; injects GLOBAL_CSS, makes
-                    blank table cells show "—", creates the ordered sidebar slots
+app.py              Streamlit entrypoint; st.navigation groups (Best bets home, Games, Players, Betting, Model & research),
+                    injects GLOBAL_CSS, makes blank table cells show "—", creates the ordered sidebar slots
 .streamlit/config.toml  theme: model blue primary, light + dark palettes
 views/              one module per page (best_bets = home, this_week, model_vs_vegas, totals, alt_lines, futures, td_*,
                     yardage, fantasy, bet_tracker, odds_hub = odds refresh + budget + arbs/middles + data status,
                     scorecard, power_ratings, team_stats, injuries, backtest, how_it_works); views/explain/*.py are the
-                    explainer sections run by how_it_works (runpy, only the chosen one); views/cfb/ = college pages
-                    (picks = college home, week, ratings, backtest, how)
+                    explainer sections run by how_it_works (runpy, only the chosen one)
 nfl_elo/
   config.py         ModelConfig (frozen dataclass) holds every tunable constant; ELO_PER_POINT = 25
   odds.py           American odds <-> prob, de-vig, spread <-> prob, EV, Kelly
@@ -33,18 +30,6 @@ nfl_elo/
                     game_header_html + game_badges + confidence, line_move_chip, team colors/logos, odds_editor
     sidebar.py      init_sidebar slots (week / settings / slip), sidebar_config, season_week_picker, data_status,
                     parlay slip + parlay_popover, week_game_legs
-  cfb/              college football (FBS vs FBS only), CollegeFootballData API (1,000 calls/month free):
-    data.py         CFBD client (key, usage in data/cfbd_usage.json), games/schedule (week_key: postseason after the
-                    last regular week), lines -> consensus_lines (median, broken moneylines dropped), talent, returning,
-                    advanced (PPA, plays); past seasons cached a year, the current season CURRENT_TTL hours
-    elo.py          CFBConfig + CFBElo (preseason talent/returning, early-season K, capped MOV, rolling HFA, PPA EWMA);
-                    ELO_PER_POINT 23.5
-    totals.py       points model (offense/defense/pace) and over_probs
-    service.py      build (margin model + spread shrink fit on TRAIN), vegas_prob (spread fallback), week_table +
-                    attach_picks (SU / ATS / O/U / ML picks, MODEL_WEIGHT blend, kickoff lock in data/cfb_snapshots.json),
-                    backtest_frame
-    ui.py           cached data/models, week picker, legs (parlay/tracker, game ids "cfb_<id>"), grading_schedule (the
-                    tracker grades college bets with it), team colors/logos
   blend.py          prop edges use w·model + (1−w)·book; w re-fit on graded pre-kickoff prices (scorecard), data/blend_fit.json
   teasers.py        teaser legs (margin model at the teased number, model- and market-centered) and pricing
   scheduled.py      scheduled odds refresh + model lock CLI (scripts/refresh_odds.bat, scripts/install_windows_tasks.ps1)
@@ -129,8 +114,6 @@ data/               cache/, overrides.json, snapshots.json, td_*.json, game_odds
 - Backtest: `python -m nfl_elo.model.backtest --seasons 2015-2025`
 - Totals backtest: `python -m nfl_elo.totals.backtest --seasons 2020-2025` (RMSE ~13.21 vs Vegas 13.08)
 - TD backtest: `python -m nfl_elo.td.backtest --train 2017-2023 --test 2024-2026` (log loss ~0.435)
-- College: tuned on 2014-2021, checked on 2022-2025 (views/cfb/backtest.py): ~70.8% straight up, log loss 0.551 vs
-  Vegas 0.520, ATS/O-U about 50%. Re-tune with the same split after changing nfl_elo/cfb logic.
 - Stat props backtest: `python -m nfl_elo.yards.backtest`; halves: `python -m nfl_elo.halves`
 
 ## Conventions

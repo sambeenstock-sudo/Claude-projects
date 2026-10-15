@@ -87,7 +87,9 @@ def cached_pickle(name: str, key: object, loader: Callable[[], object], code: tu
     return obj
 
 
-OBSOLETE = ("pstats_", "pstats2_")  # caches replaced by newer versions (pstats3_ has the extra stat columns)
+OBSOLETE = ("pstats_", "pstats2_",  # caches replaced by newer versions (pstats3_ has the extra stat columns)
+            "cfb_")  # the college football feature was removed
+OBSOLETE_DATA = ("cfb_snapshots.json", "cfbd_usage.json")  # data/ stores of removed features
 
 
 def cleanup_obsolete() -> int:
@@ -98,4 +100,9 @@ def cleanup_obsolete() -> int:
             if f.name.startswith(OBSOLETE):
                 f.unlink(missing_ok=True)
                 n += 1
+    for name in OBSOLETE_DATA:
+        f = CACHE_DIR.parent / name
+        if f.exists():
+            f.unlink()
+            n += 1
     return n
