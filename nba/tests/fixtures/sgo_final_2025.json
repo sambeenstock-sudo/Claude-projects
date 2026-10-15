@@ -1,0 +1,1746 @@
+{
+ "success": true,
+ "data": [
+  {
+   "eventID": "JqfSzasF9bT1srNNlGOM",
+   "sportID": "BASKETBALL",
+   "leagueID": "NBA",
+   "type": "match",
+   "info": {
+    "seasonWeek": "NBA 24/25"
+   },
+   "status": {
+    "hardStart": true,
+    "started": true,
+    "delayed": false,
+    "completed": true,
+    "finalized": true,
+    "ended": true,
+    "cancelled": false,
+    "live": false,
+    "displayLong": "Final",
+    "currentPeriodID": "",
+    "previousPeriodID": "",
+    "displayShort": "F",
+    "oddsPresent": true,
+    "oddsAvailable": false,
+    "inBreak": false,
+    "startsAt": "2025-03-01T00:30:00.000Z"
+   },
+   "teams": {
+    "home": {
+     "statEntityID": "home",
+     "names": {
+      "nickname": "Nets",
+      "short": "BKN",
+      "location": "Brooklyn",
+      "medium": "Nets",
+      "long": "Brooklyn Nets"
+     },
+     "teamID": "BROOKLYN_NETS_NBA"
+    },
+    "away": {
+     "statEntityID": "away",
+     "names": {
+      "nickname": "Trail Blazers",
+      "short": "POR",
+      "location": "Portland",
+      "medium": "Trail Blazers",
+      "long": "Portland Trail Blazers"
+     },
+     "teamID": "PORTLAND_TRAIL_BLAZERS_NBA"
+    }
+   },
+   "odds": {
+    "points-home-game-sp-home": {
+     "oddID": "points-home-game-sp-home",
+     "opposingOddID": "points-away-game-sp-away",
+     "marketName": "Spread",
+     "statID": "points",
+     "statEntityID": "home",
+     "periodID": "game",
+     "betTypeID": "sp",
+     "sideID": "home",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+154",
+     "bookOdds": "-106",
+     "fairSpread": "+18.5",
+     "bookSpread": "+23.5",
+     "closeFairOdds": "+154",
+     "closeBookOdds": "-106",
+     "closeFairSpread": "+18.5",
+     "closeBookSpread": "+23.5",
+     "score": 102,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "pointsbet": {
+       "odds": "+100",
+       "spread": "+21.5",
+       "lastUpdatedAt": "2025-03-01T02:57:56.000Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "-118",
+       "spread": "+1.5",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "+100",
+       "spread": "+23.5",
+       "lastUpdatedAt": "2025-03-01T02:54:07.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-all-game-ou-under": {
+     "oddID": "points-all-game-ou-under",
+     "opposingOddID": "points-all-game-ou-over",
+     "marketName": "Over/Under",
+     "statID": "points",
+     "statEntityID": "all",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+177",
+     "bookOdds": "-110",
+     "fairOverUnder": "226.5",
+     "bookOverUnder": "220.5",
+     "closeFairOdds": "+177",
+     "closeBookOdds": "-110",
+     "closeFairOverUnder": "226.5",
+     "closeBookOverUnder": "220.5",
+     "score": 223,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "fanduel": {
+       "odds": "-114",
+       "overUnder": "221",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "-115",
+       "overUnder": "228.5",
+       "lastUpdatedAt": "2025-03-01T02:50:26.775Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-105",
+       "overUnder": "220.5",
+       "lastUpdatedAt": "2025-03-01T03:01:27.758Z",
+       "available": false
+      }
+     }
+    },
+    "points-away-game-sp-away": {
+     "oddID": "points-away-game-sp-away",
+     "opposingOddID": "points-home-game-sp-home",
+     "marketName": "Spread",
+     "statID": "points",
+     "statEntityID": "away",
+     "periodID": "game",
+     "betTypeID": "sp",
+     "sideID": "away",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-154",
+     "bookOdds": "-125",
+     "fairSpread": "-18.5",
+     "bookSpread": "-23.5",
+     "closeFairOdds": "-154",
+     "closeBookOdds": "-125",
+     "closeFairSpread": "-18.5",
+     "closeBookSpread": "-23.5",
+     "score": 121,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "pointsbet": {
+       "odds": "-120",
+       "spread": "-21.5",
+       "lastUpdatedAt": "2025-03-01T02:57:56.000Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "-112",
+       "spread": "-1.5",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "-130",
+       "spread": "-23.5",
+       "lastUpdatedAt": "2025-03-01T02:54:07.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-all-game-ou-over": {
+     "oddID": "points-all-game-ou-over",
+     "opposingOddID": "points-all-game-ou-under",
+     "marketName": "Over/Under",
+     "statID": "points",
+     "statEntityID": "all",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-177",
+     "bookOdds": "-110",
+     "fairOverUnder": "226.5",
+     "bookOverUnder": "220.5",
+     "closeFairOdds": "-177",
+     "closeBookOdds": "-110",
+     "closeFairOverUnder": "226.5",
+     "closeBookOverUnder": "220.5",
+     "score": 223,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "fanduel": {
+       "odds": "-114",
+       "overUnder": "221",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "-115",
+       "overUnder": "228.5",
+       "lastUpdatedAt": "2025-03-01T02:50:26.775Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-115",
+       "overUnder": "220.5",
+       "lastUpdatedAt": "2025-03-01T03:01:27.758Z",
+       "available": false
+      }
+     }
+    },
+    "points-home-game-ml-home": {
+     "oddID": "points-home-game-ml-home",
+     "opposingOddID": "points-away-game-ml-away",
+     "marketName": "Moneyline",
+     "statID": "points",
+     "statEntityID": "home",
+     "periodID": "game",
+     "betTypeID": "ml",
+     "sideID": "home",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+114",
+     "bookOdds": "+105",
+     "closeFairOdds": "+114",
+     "closeBookOdds": "+105",
+     "score": 102,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "pointsbet": {
+       "odds": "+8000",
+       "lastUpdatedAt": "2025-03-01T02:38:57.000Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "+100",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "+100",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      }
+     }
+    },
+    "points-away-game-ml-away": {
+     "oddID": "points-away-game-ml-away",
+     "opposingOddID": "points-home-game-ml-home",
+     "marketName": "Moneyline",
+     "statID": "points",
+     "statEntityID": "away",
+     "periodID": "game",
+     "betTypeID": "ml",
+     "sideID": "away",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-114",
+     "bookOdds": "-125",
+     "closeFairOdds": "-114",
+     "closeBookOdds": "-125",
+     "score": 121,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "pointsbet": {
+       "odds": "-100000",
+       "lastUpdatedAt": "2025-03-01T02:38:57.000Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "-128",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "-130",
+       "lastUpdatedAt": "2025-03-01T03:02:27.258Z",
+       "available": false
+      }
+     }
+    },
+    "points-home-game-ou-under": {
+     "oddID": "points-home-game-ou-under",
+     "opposingOddID": "points-home-game-ou-over",
+     "marketName": "Brooklyn Nets Points Over/Under",
+     "statID": "points",
+     "statEntityID": "home",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+116",
+     "bookOdds": "-339",
+     "fairOverUnder": "103.5",
+     "bookOverUnder": "105.5",
+     "closeFairOdds": "+116",
+     "closeBookOdds": "-339",
+     "closeFairOverUnder": "103.5",
+     "closeBookOverUnder": "105.5",
+     "score": 102,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-135",
+       "overUnder": "105.5",
+       "lastUpdatedAt": "2025-03-01T02:45:30.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "-125",
+       "overUnder": "105.5",
+       "lastUpdatedAt": "2025-03-01T02:45:05.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-110",
+       "overUnder": "107.5",
+       "lastUpdatedAt": "2025-03-01T02:09:17.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-home-game-ou-over": {
+     "oddID": "points-home-game-ou-over",
+     "opposingOddID": "points-home-game-ou-under",
+     "marketName": "Brooklyn Nets Points Over/Under",
+     "statID": "points",
+     "statEntityID": "home",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-116",
+     "bookOdds": "+223",
+     "fairOverUnder": "103.5",
+     "bookOverUnder": "105.5",
+     "closeFairOdds": "-116",
+     "closeBookOdds": "+223",
+     "closeFairOverUnder": "103.5",
+     "closeBookOverUnder": "105.5",
+     "score": 102,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "+105",
+       "overUnder": "105.5",
+       "lastUpdatedAt": "2025-03-01T02:45:30.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "-102",
+       "overUnder": "105.5",
+       "lastUpdatedAt": "2025-03-01T02:45:05.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-120",
+       "overUnder": "107.5",
+       "lastUpdatedAt": "2025-03-01T02:09:17.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-away-game-ou-under": {
+     "oddID": "points-away-game-ou-under",
+     "opposingOddID": "points-away-game-ou-over",
+     "marketName": "Portland Trail Blazers Points Over/Under",
+     "statID": "points",
+     "statEntityID": "away",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+114",
+     "bookOdds": "+100",
+     "fairOverUnder": "123.5",
+     "bookOverUnder": "122.5",
+     "closeFairOdds": "+114",
+     "closeBookOdds": "+100",
+     "closeFairOverUnder": "123.5",
+     "closeBookOverUnder": "122.5",
+     "score": 121,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-105",
+       "overUnder": "122.5",
+       "lastUpdatedAt": "2025-03-01T02:45:30.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "-125",
+       "overUnder": "122.5",
+       "lastUpdatedAt": "2025-03-01T02:40:35.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-115",
+       "overUnder": "108.5",
+       "lastUpdatedAt": "2025-02-28T11:56:49.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-away-game-ou-over": {
+     "oddID": "points-away-game-ou-over",
+     "opposingOddID": "points-away-game-ou-under",
+     "marketName": "Portland Trail Blazers Points Over/Under",
+     "statID": "points",
+     "statEntityID": "away",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-114",
+     "bookOdds": "-130",
+     "fairOverUnder": "123.5",
+     "bookOverUnder": "122.5",
+     "closeFairOdds": "-114",
+     "closeBookOdds": "-130",
+     "closeFairOverUnder": "123.5",
+     "closeBookOverUnder": "122.5",
+     "score": 121,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-125",
+       "overUnder": "122.5",
+       "lastUpdatedAt": "2025-03-01T02:45:30.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "-102",
+       "overUnder": "122.5",
+       "lastUpdatedAt": "2025-03-01T02:40:35.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-115",
+       "overUnder": "108.5",
+       "lastUpdatedAt": "2025-02-28T11:56:49.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-CAMERON_JOHNSON_1_NBA-game-ou-over": {
+     "oddID": "points-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "opposingOddID": "points-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "marketName": "Cameron Johnson Points Over/Under",
+     "statID": "points",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-118",
+     "bookOdds": "-135",
+     "fairOverUnder": "15.5",
+     "bookOverUnder": "15.5",
+     "closeFairOdds": "-118",
+     "closeBookOdds": "-135",
+     "closeFairOverUnder": "15.5",
+     "closeBookOverUnder": "15.5",
+     "score": 14,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-135",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:57:48.000Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-109",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-110",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T02:26:46.000Z",
+       "available": false
+      }
+     }
+    },
+    "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-over": {
+     "oddID": "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "opposingOddID": "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "marketName": "Cameron Johnson Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+133",
+     "bookOdds": "+120",
+     "fairOverUnder": "23.5",
+     "bookOverUnder": "23.5",
+     "closeFairOdds": "+133",
+     "closeBookOdds": "+120",
+     "closeFairOverUnder": "23.5",
+     "closeBookOverUnder": "23.5",
+     "score": 22,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "-130",
+       "overUnder": "23.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-120",
+       "overUnder": "27.5",
+       "lastUpdatedAt": "2025-03-01T02:26:46.000Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-137",
+       "overUnder": "23.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-under": {
+     "oddID": "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "opposingOddID": "points+rebounds+assists-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "marketName": "Cameron Johnson Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-133",
+     "bookOdds": "-154",
+     "fairOverUnder": "23.5",
+     "bookOverUnder": "23.5",
+     "closeFairOdds": "-133",
+     "closeBookOdds": "-154",
+     "closeFairOverUnder": "23.5",
+     "closeBookOverUnder": "23.5",
+     "score": 22,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "+101",
+       "overUnder": "23.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-120",
+       "overUnder": "27.5",
+       "lastUpdatedAt": "2025-03-01T02:26:46.000Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "+100",
+       "overUnder": "23.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "points-CAMERON_JOHNSON_1_NBA-game-ou-under": {
+     "oddID": "points-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "opposingOddID": "points-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "marketName": "Cameron Johnson Points Over/Under",
+     "statID": "points",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+118",
+     "bookOdds": "+105",
+     "fairOverUnder": "15.5",
+     "bookOverUnder": "15.5",
+     "closeFairOdds": "+118",
+     "closeBookOdds": "+105",
+     "closeFairOverUnder": "15.5",
+     "closeBookOverUnder": "15.5",
+     "score": 14,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "+105",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:57:48.000Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-125",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-130",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T02:26:46.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-KILLIAN_HAYES_1_NBA-game-ou-over": {
+     "oddID": "points-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "opposingOddID": "points-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "marketName": "Killian Hayes Points Over/Under",
+     "statID": "points",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "-118",
+     "fairOverUnder": "7.5",
+     "bookOverUnder": "7.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "-118",
+     "closeFairOverUnder": "7.5",
+     "closeBookOverUnder": "7.5",
+     "score": 16,
+     "scoringSupported": true,
+     "byBookmaker": {}
+    },
+    "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-over": {
+     "oddID": "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "opposingOddID": "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "marketName": "Killian Hayes Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+119",
+     "bookOdds": "-118",
+     "fairOverUnder": "16.5",
+     "bookOverUnder": "16.5",
+     "closeFairOdds": "+119",
+     "closeBookOdds": "-118",
+     "closeFairOverUnder": "16.5",
+     "closeBookOverUnder": "16.5",
+     "score": 24,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "+165",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T00:39:28.000Z",
+       "available": false
+      }
+     }
+    },
+    "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-under": {
+     "oddID": "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "opposingOddID": "points+rebounds+assists-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "marketName": "Killian Hayes Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-119",
+     "bookOdds": "-155",
+     "fairOverUnder": "16.5",
+     "bookOverUnder": "16.5",
+     "closeFairOdds": "-119",
+     "closeBookOdds": "-155",
+     "closeFairOverUnder": "16.5",
+     "closeBookOverUnder": "16.5",
+     "score": 24,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "-220",
+       "overUnder": "17.5",
+       "lastUpdatedAt": "2025-03-01T00:39:28.000Z",
+       "available": false
+      }
+     }
+    },
+    "points-KILLIAN_HAYES_1_NBA-game-ou-under": {
+     "oddID": "points-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "opposingOddID": "points-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "marketName": "Killian Hayes Points Over/Under",
+     "statID": "points",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "-118",
+     "fairOverUnder": "7.5",
+     "bookOverUnder": "7.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "-118",
+     "closeFairOverUnder": "7.5",
+     "closeBookOverUnder": "7.5",
+     "score": 16,
+     "scoringSupported": true,
+     "byBookmaker": {}
+    },
+    "points-DENI_AVDIJA_1_NBA-game-ou-under": {
+     "oddID": "points-DENI_AVDIJA_1_NBA-game-ou-under",
+     "opposingOddID": "points-DENI_AVDIJA_1_NBA-game-ou-over",
+     "marketName": "Deni Avdija Points Over/Under",
+     "statID": "points",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-107",
+     "bookOdds": "-105",
+     "fairOverUnder": "16.5",
+     "bookOverUnder": "15.5",
+     "closeFairOdds": "-107",
+     "closeBookOdds": "-105",
+     "closeFairOverUnder": "16.5",
+     "closeBookOverUnder": "15.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-110",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-109",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-105",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-under": {
+     "oddID": "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-under",
+     "opposingOddID": "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-over",
+     "marketName": "Deni Avdija Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "-115",
+     "fairOverUnder": "27",
+     "bookOverUnder": "26.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "-115",
+     "closeFairOverUnder": "27",
+     "closeBookOverUnder": "26.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-125",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-113",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-116",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "rebounds-DENI_AVDIJA_1_NBA-game-ou-under": {
+     "oddID": "rebounds-DENI_AVDIJA_1_NBA-game-ou-under",
+     "opposingOddID": "rebounds-DENI_AVDIJA_1_NBA-game-ou-over",
+     "marketName": "Deni Avdija Rebounds Over/Under",
+     "statID": "rebounds",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-104",
+     "bookOdds": "-120",
+     "fairOverUnder": "6.5",
+     "bookOverUnder": "6.5",
+     "closeFairOdds": "-104",
+     "closeBookOdds": "-120",
+     "closeFairOverUnder": "6.5",
+     "closeBookOverUnder": "6.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-130",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-125",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-120",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "points-DENI_AVDIJA_1_NBA-game-ou-over": {
+     "oddID": "points-DENI_AVDIJA_1_NBA-game-ou-over",
+     "opposingOddID": "points-DENI_AVDIJA_1_NBA-game-ou-under",
+     "marketName": "Deni Avdija Points Over/Under",
+     "statID": "points",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+107",
+     "bookOdds": "-125",
+     "fairOverUnder": "16.5",
+     "bookOverUnder": "15.5",
+     "closeFairOdds": "+107",
+     "closeBookOdds": "-125",
+     "closeFairOverUnder": "16.5",
+     "closeBookOverUnder": "15.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-120",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-125",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-125",
+       "overUnder": "15.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-over": {
+     "oddID": "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-over",
+     "opposingOddID": "points+rebounds+assists-DENI_AVDIJA_1_NBA-game-ou-under",
+     "marketName": "Deni Avdija Points + Rebounds + Assists Over/Under",
+     "statID": "points+rebounds+assists",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "-116",
+     "fairOverUnder": "27",
+     "bookOverUnder": "26.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "-116",
+     "closeFairOverUnder": "27",
+     "closeBookOverUnder": "26.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-105",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-121",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-111",
+       "overUnder": "26.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "rebounds-DENI_AVDIJA_1_NBA-game-ou-over": {
+     "oddID": "rebounds-DENI_AVDIJA_1_NBA-game-ou-over",
+     "opposingOddID": "rebounds-DENI_AVDIJA_1_NBA-game-ou-under",
+     "marketName": "Deni Avdija Rebounds Over/Under",
+     "statID": "rebounds",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+104",
+     "bookOdds": "-110",
+     "fairOverUnder": "6.5",
+     "bookOverUnder": "6.5",
+     "closeFairOdds": "+104",
+     "closeBookOdds": "-110",
+     "closeFairOverUnder": "6.5",
+     "closeBookOverUnder": "6.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "+100",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-109",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-108",
+       "overUnder": "6.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "assists-DENI_AVDIJA_1_NBA-game-ou-over": {
+     "oddID": "assists-DENI_AVDIJA_1_NBA-game-ou-over",
+     "opposingOddID": "assists-DENI_AVDIJA_1_NBA-game-ou-under",
+     "marketName": "Deni Avdija Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+148",
+     "bookOdds": "-148",
+     "fairOverUnder": "4.5",
+     "bookOverUnder": "3.5",
+     "closeFairOdds": "+148",
+     "closeBookOdds": "-148",
+     "closeFairOverUnder": "4.5",
+     "closeBookOverUnder": "3.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "-145",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "-148",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "-145",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "assists-DENI_AVDIJA_1_NBA-game-ou-under": {
+     "oddID": "assists-DENI_AVDIJA_1_NBA-game-ou-under",
+     "opposingOddID": "assists-DENI_AVDIJA_1_NBA-game-ou-over",
+     "marketName": "Deni Avdija Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-148",
+     "bookOdds": "+110",
+     "fairOverUnder": "4.5",
+     "bookOverUnder": "3.5",
+     "closeFairOdds": "-148",
+     "closeBookOdds": "+110",
+     "closeFairOverUnder": "4.5",
+     "closeBookOverUnder": "3.5",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "draftkings": {
+       "odds": "+114",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "caesars": {
+       "odds": "+108",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      },
+      "espnbet": {
+       "odds": "+110",
+       "overUnder": "3.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.340Z",
+       "available": false
+      }
+     }
+    },
+    "assists-CAMERON_JOHNSON_1_NBA-game-ou-over": {
+     "oddID": "assists-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "opposingOddID": "assists-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "marketName": "Cameron Johnson Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+1463",
+     "bookOdds": "+1400",
+     "fairOverUnder": "4.5",
+     "bookOverUnder": "4.5",
+     "closeFairOdds": "+1463",
+     "closeBookOdds": "+1400",
+     "closeFairOverUnder": "4.5",
+     "closeBookOverUnder": "4.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "+115",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T01:30:22.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-114",
+       "overUnder": "2.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "+1400",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:58:52.000Z",
+       "available": false
+      }
+     }
+    },
+    "assists-CAMERON_JOHNSON_1_NBA-game-ou-under": {
+     "oddID": "assists-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "opposingOddID": "assists-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "marketName": "Cameron Johnson Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-1463",
+     "bookOdds": "-4000",
+     "fairOverUnder": "4.5",
+     "bookOverUnder": "4.5",
+     "closeFairOdds": "-1463",
+     "closeBookOdds": "-4000",
+     "closeFairOverUnder": "4.5",
+     "closeBookOverUnder": "4.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "-165",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T01:30:22.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-114",
+       "overUnder": "2.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "-4000",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:58:52.000Z",
+       "available": false
+      }
+     }
+    },
+    "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-yes": {
+     "oddID": "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-yes",
+     "opposingOddID": "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-no",
+     "marketName": "Deni Avdija Any Double-Double Yes/No",
+     "statID": "doubleDouble",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "yn",
+     "sideID": "yes",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+483",
+     "bookOdds": "+440",
+     "closeFairOdds": "+483",
+     "closeBookOdds": "+440",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "+375",
+       "lastUpdatedAt": "2025-02-28T22:59:16.000Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "+500",
+       "lastUpdatedAt": "2025-02-28T23:00:45.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "+450",
+       "lastUpdatedAt": "2025-02-28T23:01:13.000Z",
+       "available": false
+      }
+     }
+    },
+    "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-over": {
+     "oddID": "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "opposingOddID": "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "marketName": "Cameron Johnson Rebounds Over/Under",
+     "statID": "rebounds",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "+120",
+     "fairOverUnder": "4",
+     "bookOverUnder": "4.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "+120",
+     "closeFairOverUnder": "4",
+     "closeBookOverUnder": "4.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "-240",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:13:20.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "+120",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "-178",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      }
+     }
+    },
+    "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-under": {
+     "oddID": "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-under",
+     "opposingOddID": "rebounds-CAMERON_JOHNSON_1_NBA-game-ou-over",
+     "marketName": "Cameron Johnson Rebounds Over/Under",
+     "statID": "rebounds",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+100",
+     "bookOdds": "-160",
+     "fairOverUnder": "4",
+     "bookOverUnder": "4.5",
+     "closeFairOdds": "+100",
+     "closeBookOdds": "-160",
+     "closeFairOverUnder": "4",
+     "closeBookOverUnder": "4.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "+160",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:13:20.000Z",
+       "available": false
+      },
+      "bovada": {
+       "odds": "-156",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      },
+      "fanduel": {
+       "odds": "+132",
+       "overUnder": "4.5",
+       "lastUpdatedAt": "2025-03-01T02:59:25.341Z",
+       "available": false
+      }
+     }
+    },
+    "assists-KILLIAN_HAYES_1_NBA-game-ou-over": {
+     "oddID": "assists-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "opposingOddID": "assists-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "marketName": "Killian Hayes Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "over",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+118",
+     "bookOdds": "+104",
+     "fairOverUnder": "5.5",
+     "bookOverUnder": "5.5",
+     "closeFairOdds": "+118",
+     "closeBookOdds": "+104",
+     "closeFairOverUnder": "5.5",
+     "closeBookOverUnder": "5.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "+105",
+       "overUnder": "5.5",
+       "lastUpdatedAt": "2025-03-01T00:39:28.000Z",
+       "available": false
+      }
+     }
+    },
+    "assists-KILLIAN_HAYES_1_NBA-game-ou-under": {
+     "oddID": "assists-KILLIAN_HAYES_1_NBA-game-ou-under",
+     "opposingOddID": "assists-KILLIAN_HAYES_1_NBA-game-ou-over",
+     "marketName": "Killian Hayes Assists Over/Under",
+     "statID": "assists",
+     "statEntityID": "KILLIAN_HAYES_1_NBA",
+     "periodID": "game",
+     "betTypeID": "ou",
+     "sideID": "under",
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-118",
+     "bookOdds": "-136",
+     "fairOverUnder": "5.5",
+     "bookOverUnder": "5.5",
+     "closeFairOdds": "-118",
+     "closeBookOdds": "-136",
+     "closeFairOverUnder": "5.5",
+     "closeBookOverUnder": "5.5",
+     "score": 4,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "bovada": {
+       "odds": "-135",
+       "overUnder": "5.5",
+       "lastUpdatedAt": "2025-03-01T00:39:28.000Z",
+       "available": false
+      }
+     }
+    },
+    "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-no": {
+     "oddID": "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-no",
+     "opposingOddID": "doubleDouble-DENI_AVDIJA_1_NBA-game-yn-yes",
+     "marketName": "Deni Avdija Any Double-Double Yes/No",
+     "statID": "doubleDouble",
+     "statEntityID": "DENI_AVDIJA_1_NBA",
+     "periodID": "game",
+     "betTypeID": "yn",
+     "sideID": "no",
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-483",
+     "bookOdds": "-840",
+     "closeFairOdds": "-483",
+     "closeBookOdds": "-840",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "espnbet": {
+       "odds": "-700",
+       "lastUpdatedAt": "2025-02-28T22:59:16.000Z",
+       "available": false
+      },
+      "betmgm": {
+       "odds": "-900",
+       "lastUpdatedAt": "2025-02-28T23:01:13.000Z",
+       "available": false
+      }
+     }
+    },
+    "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-yes": {
+     "oddID": "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-yes",
+     "opposingOddID": "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-no",
+     "marketName": "Cameron Johnson Any Double-Double Yes/No",
+     "statID": "doubleDouble",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "yn",
+     "sideID": "yes",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "+3090",
+     "bookOdds": "+3015",
+     "closeFairOdds": "+3090",
+     "closeBookOdds": "+3015",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {
+      "fanduel": {
+       "odds": "+3300",
+       "lastUpdatedAt": "2025-03-01T00:41:35.000Z",
+       "available": false
+      },
+      "draftkings": {
+       "odds": "+2800",
+       "lastUpdatedAt": "2025-03-01T00:37:55.000Z",
+       "available": false
+      }
+     }
+    },
+    "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-no": {
+     "oddID": "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-no",
+     "opposingOddID": "doubleDouble-CAMERON_JOHNSON_1_NBA-game-yn-yes",
+     "marketName": "Cameron Johnson Any Double-Double Yes/No",
+     "statID": "doubleDouble",
+     "statEntityID": "CAMERON_JOHNSON_1_NBA",
+     "periodID": "game",
+     "betTypeID": "yn",
+     "sideID": "no",
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "started": true,
+     "ended": true,
+     "cancelled": false,
+     "bookOddsAvailable": false,
+     "fairOddsAvailable": false,
+     "fairOdds": "-3090",
+     "bookOdds": "-12405",
+     "closeFairOdds": "-3090",
+     "closeBookOdds": "-12405",
+     "score": 0,
+     "scoringSupported": true,
+     "byBookmaker": {}
+    }
+   },
+   "players": {
+    "CAMERON_JOHNSON_1_NBA": {
+     "playerID": "CAMERON_JOHNSON_1_NBA",
+     "firstName": "Cameron",
+     "lastName": "Johnson",
+     "name": "Cameron Johnson",
+     "teamID": "BROOKLYN_NETS_NBA"
+    },
+    "KILLIAN_HAYES_1_NBA": {
+     "playerID": "KILLIAN_HAYES_1_NBA",
+     "firstName": "Killian",
+     "lastName": "Hayes",
+     "name": "Killian Hayes",
+     "teamID": "BROOKLYN_NETS_NBA"
+    },
+    "DENI_AVDIJA_1_NBA": {
+     "playerID": "DENI_AVDIJA_1_NBA",
+     "firstName": "Deni",
+     "lastName": "Avdija",
+     "name": "Deni Avdija",
+     "teamID": "PORTLAND_TRAIL_BLAZERS_NBA"
+    }
+   },
+   "results": {
+    "game": {
+     "home": {
+      "freeThrowsMade": 23,
+      "freeThrowsAttempted": 27,
+      "twoPointersMade": 29,
+      "twoPointersAttempted": 58,
+      "threePointersMade": 7,
+      "threePointersAttempted": 29,
+      "fieldGoalsMade": 36,
+      "fieldGoalsAttempted": 87,
+      "rebounds": 45,
+      "defensiveRebounds": 24,
+      "offensiveRebounds": 21,
+      "assists": 20,
+      "turnovers": 21,
+      "steals": 13,
+      "blocks": 2,
+      "fouls": 23,
+      "secondsInLead": 106,
+      "largestLead": 4,
+      "points": 102,
+      "fieldGoalPercent": 41.4,
+      "freeThrowPercent": 85.2,
+      "threePointerPercent": 24.1,
+      "plusMinus": -19,
+      "longestScoringRun": 8,
+      "twoPointerPercent": 50,
+      "points+rebounds+assists": 167,
+      "points+rebounds": 147,
+      "points+assists": 122,
+      "rebounds+assists": 65,
+      "blocks+steals": 15,
+      "doubleDouble": 1,
+      "tripleDouble": 1,
+      "minutesInLead": 1.77
+     },
+     "away": {
+      "freeThrowsMade": 16,
+      "freeThrowsAttempted": 27,
+      "twoPointersMade": 30,
+      "twoPointersAttempted": 42,
+      "threePointersMade": 15,
+      "threePointersAttempted": 36,
+      "fieldGoalsMade": 45,
+      "fieldGoalsAttempted": 78,
+      "rebounds": 36,
+      "defensiveRebounds": 27,
+      "offensiveRebounds": 9,
+      "assists": 32,
+      "turnovers": 22,
+      "steals": 11,
+      "blocks": 4,
+      "fouls": 20,
+      "secondsInLead": 2660,
+      "largestLead": 26,
+      "points": 121,
+      "fieldGoalPercent": 85.2,
+      "freeThrowPercent": 59.3,
+      "threePointerPercent": 41.7,
+      "plusMinus": 19,
+      "longestScoringRun": 9,
+      "twoPointerPercent": 71.43,
+      "points+rebounds+assists": 189,
+      "points+rebounds": 157,
+      "points+assists": 153,
+      "rebounds+assists": 68,
+      "blocks+steals": 15,
+      "doubleDouble": 1,
+      "tripleDouble": 1,
+      "minutesInLead": 44.33
+     },
+     "CAMERON_JOHNSON_1_NBA": {
+      "points": 14,
+      "fieldGoalsMade": 4,
+      "fieldGoalsAttempted": 11,
+      "fieldGoalPercent": 36,
+      "freeThrowsMade": 4,
+      "freeThrowsAttempted": 4,
+      "freeThrowPercent": 100,
+      "threePointersMade": 2,
+      "threePointersAttempted": 6,
+      "threePointerPercent": 33.3,
+      "offensiveRebounds": 1,
+      "defensiveRebounds": 3,
+      "rebounds": 4,
+      "assists": 4,
+      "fouls": 2,
+      "steals": 2,
+      "turnovers": 3,
+      "blocks": 0,
+      "plusMinus": -14,
+      "secondsPlayed": 1457,
+      "twoPointersMade": 2,
+      "twoPointersAttempted": 5,
+      "twoPointerPercent": 40,
+      "points+rebounds+assists": 22,
+      "points+rebounds": 18,
+      "points+assists": 18,
+      "rebounds+assists": 8,
+      "blocks+steals": 2,
+      "doubleDouble": 0,
+      "tripleDouble": 0,
+      "minutesPlayed": 24.28
+     },
+     "KILLIAN_HAYES_1_NBA": {
+      "points": 16,
+      "fieldGoalsMade": 5,
+      "fieldGoalsAttempted": 8,
+      "fieldGoalPercent": 63,
+      "freeThrowsMade": 4,
+      "freeThrowsAttempted": 4,
+      "freeThrowPercent": 100,
+      "threePointersMade": 2,
+      "threePointersAttempted": 3,
+      "threePointerPercent": 66.7,
+      "offensiveRebounds": 2,
+      "defensiveRebounds": 2,
+      "rebounds": 4,
+      "assists": 4,
+      "fouls": 1,
+      "steals": 1,
+      "turnovers": 2,
+      "blocks": 1,
+      "plusMinus": -12,
+      "secondsPlayed": 1824,
+      "twoPointersMade": 3,
+      "twoPointersAttempted": 5,
+      "twoPointerPercent": 60,
+      "points+rebounds+assists": 24,
+      "points+rebounds": 20,
+      "points+assists": 20,
+      "rebounds+assists": 8,
+      "blocks+steals": 2,
+      "doubleDouble": 0,
+      "tripleDouble": 0,
+      "minutesPlayed": 30.4
+     },
+     "DENI_AVDIJA_1_NBA": {
+      "points": 0,
+      "blocks": 0,
+      "steals": 0,
+      "assists": 0,
+      "rebounds": 0,
+      "offensiveRebounds": 0,
+      "defensiveRebounds": 0,
+      "turnovers": 0,
+      "fouls": 0,
+      "fieldGoalsMade": 0,
+      "fieldGoalsAttempted": 0,
+      "fieldGoalPercent": 0,
+      "threePointersMade": 0,
+      "threePointersAttempted": 0,
+      "threePointerPercent": 0,
+      "twoPointersAttempted": 0,
+      "twoPointersMade": 0,
+      "freeThrowsMade": 0,
+      "freeThrowsAttempted": 0,
+      "freeThrowPercent": 0,
+      "points+rebounds+assists": 0,
+      "points+rebounds": 0,
+      "points+assists": 0,
+      "rebounds+assists": 0,
+      "blocks+steals": 0,
+      "doubleDouble": 0,
+      "tripleDouble": 0,
+      "secondsPlayed": 0,
+      "minutesPlayed": 0,
+      "plusMinus": 0
+     }
+    }
+   }
+  }
+ ],
+ "notice": "Response is missing 3551 bookmaker odds. Upgrade your API key to access all data from this query."
+}

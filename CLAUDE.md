@@ -7,6 +7,9 @@ Guidance for AI assistants and contributors working in this repository.
 An NFL game-prediction app built on an Elo model, with a Streamlit UI that compares model
 probabilities to Vegas implied odds. See README.md for the feature list and model description.
 
+`nba/` is a separate project (NBA betting model on SportsGameOdds, uv + DuckDB + LightGBM) with its own
+`nba/CLAUDE.md`, tests and dependencies; nothing in the NFL app imports it.
+
 ## Repository structure
 
 ```

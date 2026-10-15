@@ -5,3 +5,6 @@ __pycache__/
 # everything the app writes under data/ is local (cache, odds, bets, snapshots, API usage)
 data/*
 !data/.gitkeep
+
+# secrets
+.env
