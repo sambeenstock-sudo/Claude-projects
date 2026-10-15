@@ -115,7 +115,11 @@ def parse_team_box(df: pd.DataFrame, season: str) -> pd.DataFrame:
             "oreb": pd.to_numeric(df["offensive_rebounds"], errors="coerce"),
             "dreb": pd.to_numeric(df["defensive_rebounds"], errors="coerce"),
             "ast": pd.to_numeric(df["assists"], errors="coerce"),
-            "tov": pd.to_numeric(df["total_turnovers"], errors="coerce"),
+            # total_turnovers is missing for whole seasons (2017-18): fall back to players' + team turnovers
+            "tov": pd.to_numeric(df["total_turnovers"], errors="coerce").fillna(
+                pd.to_numeric(df["turnovers"], errors="coerce")
+                + pd.to_numeric(df["team_turnovers"], errors="coerce").fillna(0)
+            ),
         }
     )
     out["poss"] = out["fga"] - out["oreb"] + out["tov"] + 0.44 * out["fta"]

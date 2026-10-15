@@ -239,6 +239,94 @@ def map_espn_players(con, players):
     return players.assign(nba_player_id=pd.array([ids.get(x) for x in players["espn_player_id"]], dtype="Int64"))
 
 
+def _model_path(s):
+    return s.data_dir / "models" / "team.pkl"
+
+
+@app.command("train-team")
+def train_team(
+    valid_season: str = typer.Option(None, help="season for early stopping and error SDs (default: latest)"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """Fit the team model (margin and total) on box scores and save it to data/models/team.pkl."""
+    import numpy as np
+
+    from .models import team_pipeline as tp
+
+    s, con = _setup(verbose)
+    f = tp.features(con)
+    done = f[f["margin"].notna()]
+    vs = valid_season or sorted(done["season"].unique())[-1]
+    m = tp.fit(f, vs)
+    m.save(_model_path(s))
+    v = done[done["season"] == vs]
+    p = m.predict(v).merge(v[["game_key", "margin", "total"]], on="game_key")
+    y = (p["margin"] > 0).astype(float)
+    pp = p["p_home"].clip(1e-6, 1 - 1e-6)
+    out = {
+        "trained_through": m.trained_through,
+        "valid_season": vs,
+        "games": len(v),
+        "sigma_margin": round(m.sigma_margin, 2),
+        "sigma_total": round(m.sigma_total, 2),
+        "margin_rmse": round(float(np.sqrt(np.mean((p["margin"] - p["mu_margin"]) ** 2))), 2),
+        "total_rmse": round(float(np.sqrt(np.mean((p["total"] - p["mu_total"]) ** 2))), 2),
+        "win_logloss": round(float(-np.mean(y * np.log(pp) + (1 - y) * np.log(1 - pp))), 4),
+    }
+    typer.echo(json.dumps(out))
+
+
+@app.command()
+def games(verbose: bool = typer.Option(False, "-v")):
+    """Model vs market for every upcoming game with odds snapshots (run `collect` first)."""
+    import pandas as pd
+
+    from .models import team_pipeline as tp
+    from .models.team_model import TeamModel
+    from .models.team_pricing import latest_quotes, market_means
+
+    s, con = _setup(verbose)
+    m = TeamModel.load(_model_path(s))
+    f = tp.features(con)
+    up = f[f["margin"].isna()]
+    q = latest_quotes(con).merge(con.execute("SELECT event_id, game_key FROM events").df(), on="event_id")
+    rows = []
+    for r in m.predict(up).itertuples():
+        mk = market_means(q[q["game_key"] == r.game_key], m.sigma_margin, m.sigma_total)
+        rows.append(
+            {
+                "game": f"{r.away} @ {r.home}",
+                "tip": str(r.tip)[:16],
+                "model_spread": round(-r.mu_margin, 1),
+                "market_spread": round(-mk["mkt_margin"], 1),
+                "model_total": round(r.mu_total, 1),
+                "market_total": round(mk["mkt_total"], 1),
+                "model_p_home": round(r.p_home, 3),
+                "market_p_home": round(mk["mkt_p_home"], 3),
+            }
+        )
+    typer.echo(pd.DataFrame(rows).to_string(index=False) if rows else "no upcoming games with odds")
+
+
+@app.command()
+def reingest(verbose: bool = typer.Option(False, "-v")):
+    """Rebuild the derived tables (events, closing lines, results, box scores) from the cached raw API responses
+    after a parser change. Uses no API objects. Odds snapshots are the append-only record of what `collect` saw and
+    are left alone."""
+    s, con = _setup(verbose)
+    con.execute("DELETE FROM closing_lines")
+    con.execute("DELETE FROM results")
+    files = sorted((s.raw_dir / "events").glob("*.json"))
+    totals: dict = {}
+    for f in files:
+        raw = json.loads(f.read_text())
+        n = ingest_events(con, raw["response"].get("data") or [])
+        for k, v in n.items():
+            totals[k] = totals.get(k, 0) + v
+    totals["players_mapped"] = refresh_player_map(con, s)
+    typer.echo(json.dumps({"files": len(files), **totals}))
+
+
 @app.command()
 def usage():
     """Objects used this month (from the API, free) and by this project (from the usage log)."""

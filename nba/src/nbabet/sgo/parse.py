@@ -10,7 +10,8 @@ Verified against real responses (tests/fixtures):
 * **Leakage trap**: once a game has started, those price fields keep updating live and end at the final in-game
   price (e.g. a moneyline of -100000). Only snapshots taken before tip-off are kept (``snapshot_rows``).
 * ``open*``/``close*`` fields (event level, and per book with includeOpenCloseOdds=true) are true pre-tip values
-  only for games since CLOSE_RELIABLE_SINCE; earlier they repeat the last live price (``closing_rows`` skips those).
+  only when books report their own open/close (from mid-January 2026); otherwise they repeat the last live price
+  (``close_reliable`` checks both; ``closing_rows`` and result grading skip unreliable games).
 * ``results.game.<entity>`` holds the box score: team totals under home/away and, per player, minutesPlayed,
   secondsPlayed, points, rebounds (offensive/defensive), assists, FG/3P/FT made-attempted, turnovers, steals, blocks,
   fouls and plus-minus (with expandResults=true). ``odds.<oddID>.score`` is the settled value of that market.
@@ -239,7 +240,13 @@ def snapshot_rows(ev: dict, snapshot_ts: datetime) -> list[dict]:
 
 
 def close_reliable(ev: dict) -> bool:
-    return starts_at(ev) >= datetime.fromisoformat(CLOSE_RELIABLE_SINCE).replace(tzinfo=UTC)
+    """True when the event's open/close fields are real pre-tip prices: it is on or after CLOSE_RELIABLE_SINCE and
+    at least one book reports its own openOdds/closeOdds. (In the first half of January 2026 games came back with
+    consensus "close" fields but no per-book open/close, and those consensus values were the final in-game line.)"""
+    if starts_at(ev) < datetime.fromisoformat(CLOSE_RELIABLE_SINCE).replace(tzinfo=UTC):
+        return False
+    books = (b for o in (ev.get("odds") or {}).values() for b in (o.get("byBookmaker") or {}).values())
+    return any("closeOdds" in b or "openOdds" in b for b in books)
 
 
 def closing_rows(ev: dict) -> list[dict]:

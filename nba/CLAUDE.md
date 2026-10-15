@@ -21,8 +21,19 @@ src/nbabet/
   stats/nba.py           nba_api LeagueGameLog (one call per season); used first by `sync-stats --source auto`
   players.py             SGO/ESPN player -> nba_api ID: override > unique name > name+team > initial+team
   ingest.py              ingest_events (rows -> tables), refresh_player_map
+  pricing.py             American odds, devig, normal over/under/cover/win with pushes, EV, fractional Kelly
+  models/geo.py          arena lat/lon/time zone; travel miles, time-zone change
+  models/team_features.py  one chronological pass -> pre-game features (Elo w/ MOV, home court, back-to-back;
+                         opponent-adjusted off/def per 100, pace, rest, 3-in-4, travel); TeamConfig defaults chosen on
+                         2016-23; add_availability joins missing-player features; FEATURES = model inputs
+  models/availability.py team_missing: usual minutes/points of rotation players who don't play (ESPN drops long-term
+                         absentees from box scores, so absence is judged against the team's last 15 games)
+  models/team_model.py   TeamModel: margin and total = 0.5 LightGBM + 0.5 ridge; sigma_* = held-out RMSE
+  models/team_pipeline.py  features(con) for finished + upcoming SGO games; fit(f, valid_season)
+  models/team_pricing.py   price_game: every book price vs model and vs the market's fair chance at the same line
+                         (implied mean from SGO fair odds); latest_quotes = latest pre-tip snapshot per book
   db.py                  DuckDB schema (+ migrate() adds new columns to old files), upserts, usage rate, starters
-  cli.py                 Typer CLI: collect, close, backfill, sync-stats, usage, status
+  cli.py                 Typer CLI: collect, close, backfill, reingest, sync-stats, train-team, games, usage, status
 tests/                   pytest; fixtures/sgo_*.json are trimmed REAL API responses
 data/                    nbabet.duckdb, raw/ API + download cache, usage_log.jsonl (gitignored)
 reports/                 backtest reports (Phase 4)
@@ -38,8 +49,18 @@ uv run nbabet sync-stats 2023-24 2024-25 2025-26     # box scores (no SGO object
 uv run nbabet collect [--days 2] [--dry-run]          # pre-tip odds snapshot (1 object per game)
 uv run nbabet close [--days 3] [--dry-run]            # closing lines, results, box scores of finished games
 uv run nbabet backfill --start 2026-01-01 --end 2026-06-20 --dry-run   # estimate first; asks before large pulls
+uv run nbabet reingest                                # rebuild derived tables from data/raw (0 objects)
+uv run nbabet train-team                              # fit team model -> data/models/team.pkl
+uv run nbabet games                                   # model vs market for upcoming games (after collect)
 uv run nbabet usage | status
 ```
+
+## Model results so far (Phase 2)
+
+- Team model on 2025-26 (validation season): margin RMSE 14.3 (residual SD 14.3, higher than the textbook 12-13:
+  2025-26 was noisy, the closing spread's own error on Feb-Jun games was 14.3), total RMSE 18.9, win log loss 0.592.
+- Against real closing lines (710 games, Jan 16 - Jun 2026): model margin RMSE 14.8 vs market 14.3; totals 18.6 vs
+  18.1. Missing-player features cut the margin gap from 0.9 to ~0.45 points.
 
 ## What the SportsGameOdds API actually returns (verified Oct 2026, free "amateur" key)
 
@@ -51,8 +72,9 @@ uv run nbabet usage | status
   no position. `odds.<oddID>.score` is the settled value for grading.
 - **Leakage trap**: on started/finished events, `fairOdds`/`bookOdds`/lines and `byBookmaker.odds` are LIVE in-game
   values (ML -100000 at the buzzer). Only pre-tip snapshots are stored (parse.snapshot_rows enforces it, tested).
-- `open*`/`close*` (event level, and per book with includeOpenCloseOdds=true) are true pre-tip values only since
-  2026-01-01; before that they equal the last live value. closing_rows/result grading skip older games.
+- `open*`/`close*` (event level, and per book with includeOpenCloseOdds=true) are true pre-tip values only when
+  books report their own open/close (from ~2026-01-16); before that the consensus "close" is the final in-game line
+  (closing spread RMSE 2.8!). parse.close_reliable requires per-book open/close; closing_rows/grading skip others.
 - Market types seen for NBA: ml, sp, ou (game, team totals, player props incl. combos like points+rebounds+assists),
   yn (doubleDouble, firstBasket), ml3way. Player IDs look like `AJ_GREEN_1_NBA`.
 

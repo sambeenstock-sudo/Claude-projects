@@ -96,3 +96,16 @@ def test_player_stat_rows_have_minutes_and_box(final_2026, final_2025):
     assert aj["team"] == "MIL" and aj["opp"] == "ORL" and aj["home"] is False and aj["fga"] is not None
     dnp = {r["sgo_player_id"]: r for r in parse.player_stat_rows(final_2025)}["DENI_AVDIJA_1_NBA"]
     assert dnp["minutes"] == 0
+
+
+def test_consensus_close_without_book_closes_is_not_trusted(final_2026):
+    import copy
+
+    ev = copy.deepcopy(final_2026)
+    for o in ev["odds"].values():  # what early-January 2026 games look like: no per-book open/close
+        for b in o.get("byBookmaker", {}).values():
+            for k in [k for k in b if k.startswith(("open", "close"))]:
+                del b[k]
+    assert parse.close_reliable(final_2026) and not parse.close_reliable(ev)
+    assert parse.closing_rows(ev) == []
+    assert all(r["outcome_at_close"] is None for r in parse.result_rows(ev) if r["bet_type"] in ("sp", "ou"))
