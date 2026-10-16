@@ -6,6 +6,11 @@ Everything here runs from `nba/`.
 ## Layout
 
 ```
+app.py                   Streamlit entrypoint (st.navigation over views/*.py); run_app.bat / run_app.sh start it on
+                         port 8502 (.streamlit/config.toml); src/ is put on sys.path so no install is needed
+views/                   today (Update button, rules, who's out, picks + Log), props, games, bets, backtest, setup
+seed/                    trimmed tables (parquet, ~18 MB, from `nbabet seed-export`) + team_calibrator.pkl: a new
+                         machine runs `setup` (or the Setup page) instead of re-buying the 2026 history
 pyproject.toml           uv project (Python 3.11+); console script `nbabet` -> nbabet.cli:app; ruff + pytest config
 .env.example             SPORTSGAMEODDS_API_KEY (copy to .env; .env and data/ are gitignored)
 config/player_id_overrides.csv   manual SGO playerID -> nba_api ID fixes (committed)
@@ -49,9 +54,15 @@ src/nbabet/
                          write_report -> reports/backtest.md + CSVs; saves data/models/team_calibrator.pkl
   picks.py               daily picks (best book per selection, rules, stakes) and the bet log data/bets.csv:
                          log_bets, grade_log (result at the bet's own line, profit, CLV), summary
+  ops.py                 operations shared by CLI and web app, each returning a summary dict: collect, close, usage,
+                         sync_stats, train_team, train_props, run_backtest, grade, update (one-button daily run),
+                         export_seed / import_seed, pending_games (last 4 days, not cancelled)
+  web/common.py          app helpers: one cached DuckDB connection (cursor per run), prices()/games() cached on
+                         stamp() (odds, box scores, model files, expected-out list), default_day, formatting
   db.py                  DuckDB schema (+ migrate() adds new columns to old files), upserts, usage rate, starters
   cli.py                 Typer CLI: collect, close, backfill, reingest, sync-stats, train-team, games, train-props,
-                         props, backtest, picks, grade, usage, status
+                         props, backtest, picks, grade, update, setup, seed-export, usage,
+                         status (thin wrappers over ops.py)
 tests/                   pytest; fixtures/sgo_*.json are trimmed REAL API responses
 data/                    nbabet.duckdb, raw/ API + download cache, usage_log.jsonl (gitignored)
 reports/                 backtest reports (Phase 4)
@@ -140,4 +151,10 @@ The bet log is matched on odd_id + bookmaker + line, graded with parse.grade at 
 - game_key = `<Eastern date>_<away>_<home>` with NBA abbreviations; it joins SGO events, ESPN and nba_api rows.
 - Never spend large shares of the 2,500 monthly objects without asking: use `--dry-run` and `--max-objects`.
 - Props for players who didn't play are void (SGO scores them 0); graded_lines also drops pushes.
+- Box scores the models read are `source IN ('espn', 'sgo_box')`: db.fill_box_from_sgo builds player and team rows
+  from SportsGameOdds results for finished games ESPN doesn't have yet (the current season's ESPN file can lag or
+  404 early) and drops them once ESPN has the game.
+- CLI commands and web pages both call ops.py; put new behaviour there. The web app holds the DuckDB file while it
+  runs (one writer), so the CLI can't write at the same time. tests/test_app.py renders every page on an empty
+  install (no key, no network).
 - Lint/format: `uv run ruff check . && uv run ruff format .` (line length 120).

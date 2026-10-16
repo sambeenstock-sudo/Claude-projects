@@ -44,7 +44,7 @@ def logit(p):
 def player_games(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     return con.execute(
         "SELECT player_ref AS player_key, player_name, season, team, opp, home, game_key, tip, minutes, pts, reb, ast, "
-        "starter, position FROM player_game_stats WHERE source = 'espn'"
+        "starter, position FROM player_game_stats WHERE source IN ('espn', 'sgo_box')"
     ).df()
 
 
@@ -55,7 +55,8 @@ def sgo_player_keys(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
         "FROM players p LEFT JOIN teams t USING (team_id)"
     ).df()
     espn = con.execute(
-        "SELECT player_ref, any_value(player_name) AS player_name FROM player_game_stats WHERE source = 'espn' "
+        "SELECT player_ref, any_value(player_name) AS player_name FROM player_game_stats "
+        "WHERE source IN ('espn', 'sgo_box') "
         "GROUP BY 1"
     ).df()
     refs = set(espn["player_ref"])
@@ -83,7 +84,8 @@ def upcoming_rows(con, games: pd.DataFrame, out: pd.DataFrame | None = None) -> 
     q = q.dropna(subset=["player_key"])
     last = con.execute(
         "SELECT player_ref AS player_key, arg_max(team, tip) AS last_team, arg_max(position, tip) AS position, "
-        "arg_max(player_name, tip) AS player_name FROM player_game_stats WHERE source = 'espn' AND minutes > 0 "
+        "arg_max(player_name, tip) AS player_name FROM player_game_stats "
+        "WHERE source IN ('espn', 'sgo_box') AND minutes > 0 "
         "GROUP BY 1"
     ).df()
     q = q.merge(last, on="player_key")

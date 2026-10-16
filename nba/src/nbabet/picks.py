@@ -95,6 +95,11 @@ def select(prices: pd.DataFrame, rules: bt.BetRules) -> pd.DataFrame:
 
 
 def picks(con, s, date: str | None, rules: bt.BetRules, out: pd.DataFrame | None = None) -> pd.DataFrame:
+    return select(all_prices(con, s, date, out), rules)
+
+
+def all_prices(con, s, date: str | None, out: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Every priced book quote (team markets and props) for a date, before any betting rules."""
     models = s.data_dir / "models"
     frames = []
     if (models / "team.pkl").exists():
@@ -103,9 +108,7 @@ def picks(con, s, date: str | None, rules: bt.BetRules, out: pd.DataFrame | None
     if (models / "props.pkl").exists():
         frames.append(prop_prices(con, pp.PropsBundle.load(models / "props.pkl"), date, out))
     frames = [f for f in frames if len(f)]
-    if not frames:
-        return pd.DataFrame()
-    return select(pd.concat(frames, ignore_index=True), rules)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 def _load(path: Path):
@@ -216,3 +219,29 @@ def summary(log: pd.DataFrame) -> dict:
         "clv": round(float(g["clv"].mean()), 4) if g["clv"].notna().any() else None,
         "beat_close": round(float((g["clv"] > 0).mean()), 3) if g["clv"].notna().any() else None,
     }  # fmt: skip
+
+
+def game_board(con, s, date: str | None) -> pd.DataFrame:
+    """One row per upcoming game: model vs market spread (home, betting sign), total and home win chance."""
+    from .models.team_pricing import market_means
+
+    path = s.data_dir / "models" / "team.pkl"
+    if not path.exists():
+        return pd.DataFrame()
+    m = TeamModel.load(path)
+    f = tp.features(con)
+    up = f[f["margin"].isna()]
+    if date:
+        up = up[up["game_key"].str[:10] == date]
+    if up.empty:
+        return pd.DataFrame()
+    q = latest_quotes(con).merge(con.execute("SELECT event_id, game_key FROM events").df(), on="event_id")
+    rows = []
+    for r in m.predict(up).itertuples():
+        mk = market_means(q[q["game_key"] == r.game_key], m.sigma_margin, m.sigma_total)
+        rows.append({
+            "game_key": r.game_key, "tip": r.tip, "away": r.away, "home": r.home,
+            "model_spread": -r.mu_margin, "market_spread": -mk["mkt_margin"], "model_total": r.mu_total,
+            "market_total": mk["mkt_total"], "model_p_home": r.p_home, "market_p_home": mk["mkt_p_home"],
+        })  # fmt: skip
+    return pd.DataFrame(rows)

@@ -192,3 +192,47 @@ def counts(con: duckdb.DuckDBPyConnection) -> dict:
             "results",
         )
     }
+
+
+BOX_SOURCES = "('espn', 'sgo_box')"  # box-score rows the models read
+
+
+def fill_box_from_sgo(con: duckdb.DuckDBPyConnection) -> dict:
+    """Box scores for finished games ESPN doesn't have yet, built from SportsGameOdds results: player rows as source
+    'sgo_box' (position from the player's latest ESPN row, tip from the event) and team rows summed from them
+    (points from the final score). ESPN rows replace them once they appear (stale fills are deleted first)."""
+    con.execute(
+        "DELETE FROM player_game_stats WHERE source = 'sgo_box' AND game_key IN "
+        "(SELECT game_key FROM player_game_stats WHERE source = 'espn')"
+    )
+    missing = """SELECT DISTINCT s.game_key FROM player_game_stats s JOIN events e ON e.game_key = s.game_key
+        WHERE s.source = 'sgo' AND e.status = 'final'
+          AND s.game_key NOT IN (SELECT game_key FROM player_game_stats WHERE source IN ('espn', 'sgo_box'))"""
+    con.execute(
+        f"""INSERT OR REPLACE INTO player_game_stats BY NAME
+        SELECT 'sgo_box' AS source, s.game_key, s.event_id, s.season, s.game_date,
+               coalesce(CAST(s.nba_player_id AS VARCHAR), s.sgo_player_id) AS player_ref, s.nba_player_id,
+               s.sgo_player_id, s.player_name, pos.position, s.team, (s.minutes IS NULL OR s.minutes = 0) AS dnp,
+               e.starts_at AS tip, 'regular' AS season_type, s.opp, s.home, s.starter, s.minutes, s.pts, s.reb,
+               s.oreb, s.dreb, s.ast, s.fgm, s.fga, s.fg3m, s.fg3a, s.ftm, s.fta, s.tov, s.stl, s.blk, s.pf,
+               s.plus_minus, s.usage
+        FROM player_game_stats s JOIN events e ON e.event_id = s.event_id
+        LEFT JOIN (SELECT player_ref, arg_max(position, tip) AS position FROM player_game_stats
+                   WHERE source = 'espn' GROUP BY 1) pos
+          ON pos.player_ref = coalesce(CAST(s.nba_player_id AS VARCHAR), s.sgo_player_id)
+        WHERE s.source = 'sgo' AND s.game_key IN ({missing})"""
+    )
+    n_players = con.execute("SELECT count(*) FROM player_game_stats WHERE source = 'sgo_box'").fetchone()[0]
+    con.execute(
+        """INSERT OR IGNORE INTO team_game_stats BY NAME
+        SELECT b.game_key, b.season, 'regular' AS season_type, any_value(b.tip) AS tip, b.team,
+               any_value(b.opp) AS opp, any_value(b.home) AS home,
+               any_value(CASE WHEN b.home THEN e.home_score ELSE e.away_score END) AS pts,
+               any_value(CASE WHEN b.home THEN e.away_score ELSE e.home_score END) AS opp_pts,
+               sum(b.fga) AS fga, sum(b.fgm) AS fgm, sum(b.fg3a) AS fg3a, sum(b.fta) AS fta, sum(b.oreb) AS oreb,
+               sum(b.dreb) AS dreb, sum(b.ast) AS ast, sum(b.tov) AS tov,
+               sum(b.fga) - sum(b.oreb) + sum(b.tov) + 0.44 * sum(b.fta) AS poss
+        FROM player_game_stats b JOIN events e ON e.game_key = b.game_key
+        WHERE b.source = 'sgo_box' GROUP BY b.game_key, b.season, b.team"""
+    )
+    return {"sgo_box_players": n_players}

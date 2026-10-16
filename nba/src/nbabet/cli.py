@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import typer
 
-from . import db
+from . import db, ops
 from .config import CLOSE_RELIABLE_SINCE, LEAGUE, settings
 from .ingest import ingest_events, refresh_player_map
 from .sgo.client import Budget, SGOClient, log_usage, remaining_objects
@@ -80,10 +80,7 @@ def collect(
         est = max(1, round(days * GAMES_PER_DAY))
         typer.echo(f"would GET /events {params} (about {est} objects, 1 per game)")
         return _report("collect", s, budget, True, {"estimated_objects": est})
-    events = list(SGOClient(s).paginate("/events", params, budget=budget))
-    n = ingest_events(con, events, snapshot_ts=now)
-    n["players_mapped"] = refresh_player_map(con, s)
-    _report("collect", s, budget, False, n)
+    typer.echo(json.dumps(ops.collect(s, con, hours=days * 24, max_objects=max_objects), default=str))
 
 
 @app.command()
@@ -114,10 +111,7 @@ def _finished(s, con, start: datetime, end: datetime, dry_run: bool, max_objects
     if dry_run:
         typer.echo(f"would GET /events {params} (about {est} objects)")
         return _report(command, s, budget, True, {"estimated_objects": est})
-    events = list(SGOClient(s).paginate("/events", params, budget=budget, use_cache=True))
-    n = ingest_events(con, events)
-    n["players_mapped"] = refresh_player_map(con, s)
-    _report(command, s, budget, False, n)
+    typer.echo(json.dumps(ops.close(s, con, start, end, max_objects or est + 20, command), default=str))
 
 
 @app.command()
@@ -186,57 +180,11 @@ def sync_stats(
     (sportsdataverse releases on GitHub): one file per season, with starters, DNPs, positions and tip times, plus
     team box scores for the team model."""
     s, con = _setup(verbose)
-    out = {}
-    for season in seasons:
-        used = source
-        if source in ("auto", "nba_api"):
-            try:
-                from .stats.nba import season_gamelogs
-
-                df = season_gamelogs(season, s.raw_dir)
-                out[season] = {"source": "nba_api", "player_games": db.write_player_stats(con, df)}
-                continue
-            except Exception as e:  # stats.nba.com unreachable / rate-limited
-                if source == "nba_api":
-                    raise typer.Exit(_fail(f"nba_api {season}: {e}")) from e
-                typer.echo(f"{season}: nba_api unavailable ({type(e).__name__}); using ESPN box scores")
-                used = "espn"
-        if used == "espn":
-            from .stats.espn import season_box
-
-            players, teams = season_box(season, s.raw_dir, refresh)
-            players = map_espn_players(con, players)
-            out[season] = {
-                "source": "espn",
-                "player_games": db.write_player_stats(con, players),
-                "team_games": db.upsert(con, "team_game_stats", teams),
-                "unmapped_players": int(players.loc[players["nba_player_id"].isna(), "espn_player_id"].nunique()),
-            }
-    out["sgo_players_mapped"] = refresh_player_map(con, s)
+    try:
+        out = ops.sync_stats(s, con, seasons, source, refresh, note=typer.echo)
+    except Exception as e:
+        raise typer.Exit(_fail(f"nba_api: {e}")) from e
     typer.echo(json.dumps(out))
-
-
-def map_espn_players(con, players):
-    """Attach nba_api IDs to ESPN box-score rows (name + team, same matcher and overrides as SGO players)."""
-    import pandas as pd
-
-    from .players import load_overrides, map_players, nba_player_table
-
-    if con.execute("SELECT count(*) FROM nba_players").fetchone()[0] == 0:
-        db.upsert(con, "nba_players", nba_player_table())
-    nba = con.execute("SELECT * FROM nba_players").df()
-    u = (
-        players.sort_values("game_date")
-        .groupby("espn_player_id")
-        .tail(1)
-        .assign(sgo_player_id=lambda d: "espn:" + d["espn_player_id"].astype(str))[
-            ["sgo_player_id", "espn_player_id", "player_name", "team"]
-        ]
-        .rename(columns={"player_name": "name", "team": "team_id"})
-    )
-    m = map_players(u, nba, load_overrides(settings().overrides_path), sgo_team_abbr={t: t for t in u["team_id"]})
-    ids = dict(zip(m["espn_player_id"], m["nba_player_id"]))
-    return players.assign(nba_player_id=pd.array([ids.get(x) for x in players["espn_player_id"]], dtype="Int64"))
 
 
 def _model_path(s):
@@ -249,31 +197,8 @@ def train_team(
     verbose: bool = typer.Option(False, "-v"),
 ):
     """Fit the team model (margin and total) on box scores and save it to data/models/team.pkl."""
-    import numpy as np
-
-    from .models import team_pipeline as tp
-
     s, con = _setup(verbose)
-    f = tp.features(con)
-    done = f[f["margin"].notna()]
-    vs = valid_season or sorted(done["season"].unique())[-1]
-    m = tp.fit(f, vs)
-    m.save(_model_path(s))
-    v = done[done["season"] == vs]
-    p = m.predict(v).merge(v[["game_key", "margin", "total"]], on="game_key")
-    y = (p["margin"] > 0).astype(float)
-    pp = p["p_home"].clip(1e-6, 1 - 1e-6)
-    out = {
-        "trained_through": m.trained_through,
-        "valid_season": vs,
-        "games": len(v),
-        "sigma_margin": round(m.sigma_margin, 2),
-        "sigma_total": round(m.sigma_total, 2),
-        "margin_rmse": round(float(np.sqrt(np.mean((p["margin"] - p["mu_margin"]) ** 2))), 2),
-        "total_rmse": round(float(np.sqrt(np.mean((p["total"] - p["mu_total"]) ** 2))), 2),
-        "win_logloss": round(float(-np.mean(y * np.log(pp) + (1 - y) * np.log(1 - pp))), 4),
-    }
-    typer.echo(json.dumps(out))
+    typer.echo(json.dumps(ops.train_team(s, con, valid_season)))
 
 
 @app.command()
@@ -328,29 +253,8 @@ def train_props(
 ):
     """Fit the props model (minutes x rate) and its model+market calibration on graded prop lines from the seasons
     after the validation season. Saves data/models/props.pkl."""
-    import numpy as np
-
-    from .models import props_pipeline as pp
-
     s, con = _setup(verbose)
-    d = pp.frame(con)
-    seasons = sorted(d.loc[d["minutes"].notna(), "season"].unique())
-    vs = valid_season or seasons[-2]
-    m = pp.fit_model(d, vs)
-    e = pp.calibration_rows(m, d, pp.graded_lines(con), vs)
-    cal = pp.Calibrator().fit(e)
-    b = pp.PropsBundle(m, cal, vs, str(e["game_key"].max())[:10] if len(e) else None, {"calib_rows": len(e)})
-    b.save(s.data_dir / "models" / "props.pkl")
-
-    def ll(p, y):
-        p = np.clip(p, 1e-6, 1 - 1e-6)
-        return round(float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), 4)
-
-    per = {}
-    for st, g in e.groupby("stat"):  # in-sample for the calibrator; see `nbabet backtest` for out-of-sample
-        per[st] = {"n": len(g), "market_ll": ll(g["p_market"], g["y"]), "model_ll": ll(g["p_model"], g["y"]),
-                   "coefs": [round(x, 3) for x in cal.coefs.get(st, ())]}  # fmt: skip
-    typer.echo(json.dumps({"valid_season": vs, **m.info, "nb_k": {k: round(v, 1) for k, v in m.nb_k.items()}, **per}))
+    typer.echo(json.dumps(ops.train_props(s, con, valid_season)))
 
 
 @app.command("props")
@@ -390,19 +294,10 @@ def backtest(
     verbose: bool = typer.Option(False, "-v"),
 ):
     """Walk-forward backtest at opening prices (team markets and props); writes reports/backtest.md and CSVs."""
-    import pickle
-    from pathlib import Path
-
-    from . import backtest as bt
-
     s, con = _setup(verbose)
-    res = bt.run(con, start, end, props_valid, bt.BetRules(min_ev=min_ev, kelly_fraction=kelly, cap=cap), book)
-    files = bt.write_report(res, Path(__file__).resolve().parents[2] / "reports")
-    path = s.data_dir / "models" / "team_calibrator.pkl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(pickle.dumps(res["team_calibrator"]))
+    res = ops.run_backtest(s, con, start, end, props_valid, book, min_ev, kelly, cap)
     typer.echo(res["by_stat"].round(4).to_string(index=False))
-    typer.echo("wrote " + ", ".join(str(f.name) for f in files))
+    typer.echo("wrote reports/backtest.md and CSVs")
 
 
 @app.command("picks")
@@ -455,24 +350,36 @@ def picks_cmd(
 def grade(verbose: bool = typer.Option(False, "-v")):
     """Grade the bet log (data/bets.csv) against results (run `close` first): result at the bet's own line, profit,
     CLV vs the consensus close; prints running ROI and CLV."""
-    from . import picks as pk
-    from .models.team_model import TeamModel
-
     s, con = _setup(verbose)
-    path = s.data_dir / "bets.csv"
-    log = pk.read_log(path)
-    if log.empty:
-        typer.echo("bet log is empty (use `nbabet picks --log`)")
-        return
-    team = s.data_dir / "models" / "team.pkl"
-    sigma = (14.0, 18.0)
-    if team.exists():
-        m = TeamModel.load(team)
-        sigma = (m.sigma_margin, m.sigma_total)
-    before = int((log["status"] == "graded").sum())
-    log = pk.grade_log(con, log, sigma)
-    log.to_csv(path, index=False)
-    typer.echo(json.dumps({"newly_graded": int((log["status"] == "graded").sum()) - before, **pk.summary(log)}))
+    typer.echo(json.dumps(ops.grade(s, con)))
+
+
+@app.command()
+def update(
+    max_objects: int = typer.Option(60, help="hard cap on SportsGameOdds objects for the whole update"),
+    verbose: bool = typer.Option(False, "-v"),
+):
+    """One daily update: results of finished games, this season's box scores, grading, today's odds."""
+    s, con = _setup(verbose)
+    typer.echo(json.dumps(ops.update(s, con, max_objects, note=typer.echo), default=str))
+
+
+@app.command()
+def setup(verbose: bool = typer.Option(False, "-v")):
+    """First run on a new machine: load the committed seed data (seed/*.parquet, no API objects) and fit the
+    models."""
+    s, con = _setup(verbose)
+    typer.echo(json.dumps({"seed": ops.import_seed(con)}))
+    ops.import_seed_models(s)
+    typer.echo(json.dumps({"team": ops.train_team(s, con)}))
+    typer.echo(json.dumps({"props": ops.train_props(s, con)}, default=str))
+
+
+@app.command("seed-export")
+def seed_export(verbose: bool = typer.Option(False, "-v")):
+    """Write the trimmed seed tables (seed/*.parquet) that `setup` and the web app load on a new machine."""
+    s, con = _setup(verbose)
+    typer.echo(json.dumps(ops.export_seed(con)))
 
 
 @app.command()
@@ -497,20 +404,7 @@ def reingest(verbose: bool = typer.Option(False, "-v")):
 @app.command()
 def usage():
     """Objects used this month (from the API, free) and by this project (from the usage log)."""
-    s = settings()
-    u = SGOClient(s).usage()
-    m = u["rateLimits"]["per-month"]
-    typer.echo(
-        json.dumps(
-            {
-                "tier": u.get("tier"),
-                "month_used": m.get("current-entities"),
-                "month_cap": m.get("max-entities"),
-                "left": remaining_objects(u),
-                "per_minute_requests": u["rateLimits"]["per-minute"].get("max-requests"),
-            }
-        )
-    )
+    typer.echo(json.dumps(ops.usage(settings())))
 
 
 @app.command()

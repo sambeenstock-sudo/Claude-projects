@@ -1,0 +1,40 @@
+# App theme: model blue as the accent (buttons, sliders, progress bars) instead of Streamlit's default red.
+# Light and dark variants; pick either in the app's ⋮ → Settings menu.
+[theme]
+primaryColor = "#2a78d6"
+baseRadius = "0.6rem"
+buttonRadius = "0.5rem"
+headingFontWeights = [700, 650, 600]
+showSidebarBorder = true
+chartCategoricalColors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#8b5cf6", "#e34948"]
+redColor = "#d64545"
+greenColor = "#1a9e5c"
+blueColor = "#2a78d6"
+orangeColor = "#eb6834"
+
+[theme.light]
+primaryColor = "#2a78d6"
+backgroundColor = "#f6f8fb"
+secondaryBackgroundColor = "#e9eef5"
+textColor = "#1c2533"
+borderColor = "#d5dde8"
+dataframeHeaderBackgroundColor = "#eef2f8"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef2f8"
+
+[theme.dark]
+primaryColor = "#4a90e8"
+backgroundColor = "#0f1520"
+secondaryBackgroundColor = "#1a2231"
+textColor = "#e3e8f0"
+borderColor = "#2b3546"
+dataframeHeaderBackgroundColor = "#1a2231"
+
+[theme.dark.sidebar]
+backgroundColor = "#131a27"
+secondaryBackgroundColor = "#1d2636"
+
+[server]
+port = 8502

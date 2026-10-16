@@ -15,7 +15,7 @@ TRAIN_FROM = "2016-17"  # 2015-16 only warms up the ratings
 def player_games(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     return con.execute(
         "SELECT player_ref AS player_key, season, team, game_key, tip, minutes, pts, starter "
-        "FROM player_game_stats WHERE source = 'espn'"
+        "FROM player_game_stats WHERE source IN ('espn', 'sgo_box')"
     ).df()
 
 

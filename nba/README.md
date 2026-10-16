@@ -3,7 +3,40 @@
 Moneyline, spread, total and player-prop (points, rebounds, assists, PRA) probabilities for NBA games, compared with
 SportsGameOdds prices.
 
-## Setup
+## Web app (no commands needed)
+
+1. Install [uv](https://docs.astral.sh/uv/) once. On Windows, in PowerShell:
+   `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+2. Double-click **`nba/run_app.bat`** (Mac/Linux: `nba/run_app.sh`). The first start installs everything. Then the
+   app opens at <http://localhost:8502>. It runs on 8502, so the NFL app on 8501 can run at the same time.
+3. On **Setup & data**:
+   - paste your SportsGameOdds key;
+   - press **Set up**. This takes about 4 minutes and uses no API objects. It loads the history that ships in
+     `nba/seed/` (box scores since 2015-16 and the Jan–Jun 2026 odds) and trains both models.
+4. On game days, open **Today's picks** and press **Update everything**. It fetches last night's results, refreshes
+   box scores, grades your bets and pulls today's odds, using about 1 API object per game. Then:
+   - tick the bets you take and press **Log**;
+   - list injured players under **Who's out?**;
+   - change markets, minimum EV and stake size under **Bet rules**.
+
+| Page | What it shows |
+|---|---|
+| Today's picks | The Update button, ranked bets (best book per bet, calibrated chance, EV, stake), who's out, bet rules |
+| All props | Every priced points / rebounds / assists / combo prop at every book, with filters |
+| Games | Team model vs market spread, total and win chance per game |
+| My bets | Record, profit, ROI, closing-line value, cumulative profit chart; grade or remove bets |
+| Backtest | The walk-forward results by market, calibration chart, full report; re-run button |
+| Setup & data | API key, objects left, first-time setup, retrain models, refresh box scores |
+
+**On your phone:** while the app runs on your PC, open `http://<your-PC's-IP>:8502` on the same Wi-Fi. The terminal
+window prints this as the "Network URL". If Windows Firewall asks, allow Python on private networks.
+
+**Network:** the app needs `api.sportsgameodds.com` for odds and `github.com` for box scores. If a work network blocks
+the odds site, run it at home. The page then says it couldn't reach the API.
+
+While the app is open it holds the database, so close it before running `nbabet` commands in a terminal.
+
+## Command line setup
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or pip + venv).
 
@@ -37,6 +70,9 @@ SPORTSGAMEODDS_API_KEY=your-key
 | `nbabet backtest [--book draftkings] [--min-ev 0.02]` | Walk-forward backtest at a real book's opening prices; writes `reports/backtest.md` and CSVs, and the team-market calibrator used by `picks`. About 6 minutes. | 0 |
 | `nbabet picks --date today [--markets ast,reb,ra] [--min-ev 0.04] [--log]` | Ranked bets for a date from the latest collected odds: best book per selection, calibrated chance, EV, ¼-Kelly stake (capped at 3%). Writes `reports/picks_<date>.csv`; `--log` appends to the bet log `data/bets.csv`. `--markets all` includes team markets and every prop. | 0 |
 | `nbabet grade` | Grades the bet log after `close`: result at each bet's own line, profit, CLV against the consensus close; prints record, ROI, mean CLV and share of bets that beat the close. | 0 |
+| `nbabet update [--max-objects 60]` | The web app's **Update everything**: results of finished games, this season's box scores (ESPN; SportsGameOdds results fill in until ESPN has a game), grading, today's odds. | ~1 per game |
+| `nbabet setup` | First run on a new machine: load `seed/*.parquet` and train both models. | 0 |
+| `nbabet seed-export` | Rewrite `seed/` from the current database (trimmed to the markets the models use, ~18 MB). | 0 |
 | `nbabet usage` | Objects used this month and left (free call). | 0 |
 | `nbabet status` | Row counts. | 0 |
 

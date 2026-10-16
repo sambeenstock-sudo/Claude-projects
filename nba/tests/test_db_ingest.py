@@ -73,3 +73,20 @@ def test_migrate_adds_new_columns(tmp_path):
         ).fetchall()
     }
     assert {"espn_player_id", "position", "dnp", "usage"} <= cols
+
+
+def test_box_scores_fall_back_to_sgo_until_espn_has_the_game(con, final_2026):
+    ingest_events(con, [final_2026])
+    assert db.fill_box_from_sgo(con)["sgo_box_players"] > 0
+    gk = con.execute("SELECT game_key, home_score, away_score, starts_at FROM events").fetchone()
+    t = con.execute("SELECT home, pts, opp_pts, poss, tip FROM team_game_stats WHERE game_key = ?", [gk[0]]).df()
+    assert len(t) >= 1 and (t["poss"] > 0).all() and (t["tip"] == gk[3]).all()  # fixture is trimmed to a few players
+    for r in t.itertuples():  # points come from the final score, from the team's side
+        assert (r.pts, r.opp_pts) == ((gk[1], gk[2]) if r.home else (gk[2], gk[1]))
+    box = con.execute("SELECT * FROM player_game_stats WHERE source = 'sgo_box'").df()
+    assert box["tip"].notna().all() and (box["game_key"] == gk[0]).all()
+    # once ESPN has the game, the fill is dropped
+    row = box.iloc[0].to_dict() | {"source": "espn", "player_ref": "espn:1"}
+    db.write_player_stats(con, pd.DataFrame([row]))
+    db.fill_box_from_sgo(con)
+    assert con.execute("SELECT count(*) FROM player_game_stats WHERE source = 'sgo_box'").fetchone()[0] == 0
