@@ -1,0 +1,210 @@
+:root {
+  --night: #161a2e;
+  --night-raised: #1f2440;
+  --night-line: #343b62;
+  --starlight: #e8e3d4;
+  --dim: #a3a8c3;
+  --brass: #d4ad55;
+  --brass-ink: #1c1606;
+  --danger: #f08a7e;
+
+  --sci-fi: #6fb3dc;
+  --fantasy: #8cc28f;
+  --superhero: #e8786b;
+  --game: #b99ae3;
+  --custom: var(--brass);
+
+  --serif: "Literata", Georgia, serif;
+  --ui: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--starlight);
+  font: 400 1.0625rem/1.65 var(--serif);
+}
+
+a { color: var(--brass); }
+
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.muted { color: var(--dim); }
+
+h1, h2, h3 { font-family: var(--ui); font-weight: 600; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
+h2 { font-size: 1.375rem; }
+h3 { font-size: 1.0625rem; color: var(--dim); font-weight: 500; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+input, select, textarea {
+  background: var(--night-raised);
+  border: 1px solid var(--night-line);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  font-family: var(--ui);
+}
+
+.primary {
+  background: var(--brass);
+  color: var(--brass-ink);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.6rem 1.2rem;
+  font-family: var(--ui);
+  font-weight: 600;
+}
+
+.app { max-width: 72rem; margin: 0 auto; padding: 0 1rem 4rem; }
+
+.masthead { padding: 1.25rem 0; }
+.wordmark {
+  font-family: var(--ui);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+/* Library: universes as book spines on genre shelves */
+.library-intro {
+  display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between;
+  gap: 1rem; margin: 1rem 0 2.5rem;
+}
+.search input { width: min(18rem, 100%); }
+
+.shelf { margin-bottom: 2.75rem; }
+.shelf h2 { margin-bottom: 0.15rem; }
+.shelf[data-genre="sci-fi"] { --tint: var(--sci-fi); }
+.shelf[data-genre="fantasy"] { --tint: var(--fantasy); }
+.shelf[data-genre="superhero"] { --tint: var(--superhero); }
+.shelf[data-genre="game"] { --tint: var(--game); }
+.shelf[data-genre="custom"] { --tint: var(--custom); }
+
+.spines {
+  list-style: none; margin: 0; padding: 0.75rem 0 0.9rem;
+  display: flex; gap: 0.5rem; align-items: end;
+  overflow-x: auto;
+  border-bottom: 6px solid var(--night-line); /* the shelf plank */
+}
+.spines li:nth-child(3n + 2) .spine { height: 13.5rem; }
+.spines li:nth-child(4n + 3) .spine { height: 11.5rem; width: 3.6rem; }
+
+.spine {
+  position: relative;
+  width: 4.25rem; height: 12.5rem;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0.75rem 0;
+  background: color-mix(in srgb, var(--tint) 22%, var(--night-raised));
+  border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent);
+  border-top: 5px solid var(--tint);
+  border-radius: 3px 3px 1px 1px;
+  transition: transform 160ms ease;
+}
+.spine-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  max-height: 100%;
+  overflow: hidden;
+}
+.spine-blurb { display: none; }
+.spine:hover, .spine:focus-visible { transform: translateY(-0.6rem); }
+
+.custom-form {
+  margin-top: 1rem; padding: 1.25rem;
+  border: 1px dashed var(--night-line); border-radius: 8px;
+  font-family: var(--ui);
+}
+.custom-form label { display: block; margin-bottom: 0.6rem; }
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.row input { flex: 1 1 16rem; }
+
+.error-note {
+  display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+  margin: 1rem 0; padding: 0.75rem 1rem;
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--night));
+  font-family: var(--ui);
+}
+.error-note button { background: none; border: 1px solid var(--danger); border-radius: 6px; padding: 0.3rem 0.8rem; }
+
+.loading-world { margin: 4rem 0; font-family: var(--ui); }
+.loading-world p:first-child { font-size: 1.5rem; }
+
+.back { display: inline-block; margin-bottom: 1.5rem; font-family: var(--ui); }
+
+/* Universe dossier */
+.dossier { display: grid; gap: 3rem; }
+@media (min-width: 60rem) {
+  .dossier { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; }
+  .dossier .back { grid-column: 1 / -1; margin-bottom: -2rem; }
+  .start-form { position: sticky; top: 1.5rem; }
+}
+.profile { max-width: 46rem; }
+.tone { font-size: 1.25rem; font-style: italic; margin: 0.75rem 0 1.5rem; }
+.caution { color: var(--brass); font-family: var(--ui); }
+.power { margin-bottom: 2rem; }
+.power h3 { color: var(--brass); font-size: 1.25rem; }
+.profile-columns { display: grid; gap: 2rem; }
+.named-list { margin: 0.5rem 0 0; }
+.named-list div { margin-bottom: 0.75rem; }
+.named-list dt { font-family: var(--ui); font-weight: 600; }
+.named-list dd { margin: 0; color: var(--dim); }
+
+.start-form {
+  display: grid; gap: 0.9rem;
+  padding: 1.5rem;
+  background: var(--night-raised);
+  border-top: 4px solid var(--brass);
+  border-radius: 6px;
+  font-family: var(--ui);
+}
+.start-form label { display: grid; gap: 0.35rem; }
+.start-form p { margin: 0; }
+
+/* Play */
+.game { max-width: 42rem; margin: 0 auto; }
+.game-header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; font-family: var(--ui); color: var(--dim); }
+.game-header .back { margin: 0; }
+.game-header p { margin: 0; }
+
+.log { list-style: none; margin: 1.5rem 0; padding: 0; }
+.log > li { margin-bottom: 2rem; }
+.narration { margin: 0 0 1rem; font-size: 1.125rem; line-height: 1.75; }
+.player-action {
+  margin: 0 0 1rem;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--brass);
+  font-family: var(--ui);
+  color: var(--brass);
+}
+.pending { font-style: italic; }
+.log-end { margin: 0; }
+
+.action-input {
+  position: sticky; bottom: 0;
+  display: flex; gap: 0.5rem; align-items: end;
+  padding: 1rem 0;
+  background: var(--night);
+}
+.action-input textarea { flex: 1; resize: vertical; min-height: 3.2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spine { transition: none; }
+  .spine:hover, .spine:focus-visible { transform: none; }
+}
