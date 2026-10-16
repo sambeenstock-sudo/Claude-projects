@@ -1,0 +1,78 @@
+locations:
+  - id: coruscant
+    name: Coruscant
+    region: Core Worlds
+    description: >-
+      A planet buried under city. Air traffic streams between towers that
+      vanish into the clouds, and the lower levels never see the sun.
+    danger: 1
+    connections: [nar-shaddaa, kashyyyk, yavin-4]
+    encounters: [b1-battle-droid, stormtrooper, sith-acolyte]
+    shop: [bacta-patch, stim-shot, blaster-pistol, padded-jacket, kyber-focus]
+  - id: mos-eisley
+    name: Mos Eisley
+    region: Tatooine
+    description: >-
+      A sun-bleached spaceport of domed hangars and crowded cantinas, where
+      every deal is negotiable and every stranger is watching your cargo.
+    danger: 2
+    connections: [dune-sea, nar-shaddaa]
+    encounters: [stormtrooper, gamorrean-thug, womp-rat]
+    shop: [bacta-patch, blaster-pistol, blaster-rifle, vibroblade, thermal-detonator]
+  - id: dune-sea
+    name: The Dune Sea
+    region: Tatooine
+    description: >-
+      Endless gold dunes under two suns. Bleached bones of something enormous
+      jut from a ridge, and sand people watch from the rocks.
+    danger: 4
+    connections: [mos-eisley]
+    encounters: [tusken-raider, womp-rat, krayt-dragon]
+  - id: nar-shaddaa
+    name: Nar Shaddaa
+    region: Hutt Space
+    description: >-
+      The Smugglers' Moon: neon, rain and stacked vertical slums. Everything is
+      for sale here, including you, if you look valuable enough.
+    danger: 3
+    connections: [mos-eisley, coruscant, hoth]
+    encounters: [gamorrean-thug, stormtrooper, b1-battle-droid]
+    shop: [stim-shot, blaster-rifle, beskar-plate, thermal-detonator, bacta-patch]
+  - id: yavin-4
+    name: Yavin 4
+    region: Outer Rim
+    description: >-
+      A jungle moon whose stone temples are older than anyone can say. Vines
+      crawl over the ziggurats, and the hum of insects never stops.
+    danger: 2
+    connections: [coruscant, dagobah]
+    encounters: [sith-acolyte, stormtrooper]
+    shop: [bacta-patch, flight-suit]
+  - id: hoth
+    name: Hoth
+    region: Outer Rim
+    description: >-
+      A white world of blizzards and ice caves. Nights drop cold enough to kill
+      the unprepared within the hour.
+    danger: 4
+    connections: [nar-shaddaa]
+    encounters: [wampa, stormtrooper]
+  - id: dagobah
+    name: Dagobah
+    region: Outer Rim
+    description: >-
+      A swamp planet thick with fog, gnarled roots and creatures you hear long
+      before you see. The Force feels close and strange here.
+    danger: 3
+    connections: [yavin-4, kashyyyk]
+    encounters: [sith-acolyte, womp-rat]
+  - id: kashyyyk
+    name: Kashyyyk
+    region: Mid Rim
+    description: >-
+      Forests of colossal wroshyr trees, with villages lashed to trunks wider
+      than a starship. The ground far below is best left unexplored.
+    danger: 3
+    connections: [coruscant, dagobah]
+    encounters: [b1-battle-droid, stormtrooper, gamorrean-thug]
+    shop: [bacta-patch, vibroblade, padded-jacket]

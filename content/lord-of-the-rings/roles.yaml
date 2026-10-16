@@ -1,0 +1,65 @@
+roles:
+  - id: hobbit-wanderer
+    name: Hobbit Wanderer
+    description: >-
+      You have never been further than the next village, but there is a map
+      in your pocket and an itch in your feet you cannot explain.
+    faction: shire-folk
+    nameList: hobbit
+    stats: { might: 3, agility: 7, wits: 6, presence: 5, resolve: 8 }
+    health: 22
+    usesPower: false
+    startingLocation: hobbiton
+    startingItems: [hunting-knife, lembas]
+    startingCurrency: 30
+  - id: ranger
+    name: Ranger of the North
+    description: >-
+      Mud-spattered and quiet, you know every ford and hidden path in the
+      wild lands, and you are not welcome in many inns.
+    faction: dunedain
+    nameList: dunedain
+    stats: { might: 6, agility: 7, wits: 6, presence: 4, resolve: 7 }
+    health: 32
+    usesPower: false
+    startingLocation: bree
+    startingItems: [longsword, leather-jerkin, athelas]
+    startingCurrency: 15
+  - id: dwarf-warrior
+    name: Dwarf Warrior
+    description: >-
+      Your clan lost its halls long ago. You keep the axe sharp, the grudge
+      sharper, and the beard braided.
+    nameList: dwarf
+    stats: { might: 8, agility: 4, wits: 5, presence: 4, resolve: 8 }
+    health: 36
+    usesPower: false
+    startingLocation: bree
+    startingItems: [dwarven-axe, dwarf-mail]
+    startingCurrency: 60
+  - id: elven-archer
+    name: Elven Archer
+    description: >-
+      You have seen centuries of seasons in the great forest, and you can
+      split an arrow at a hundred paces. Mortals still puzzle you.
+    faction: woodland-realm
+    nameList: elf
+    stats: { might: 4, agility: 9, wits: 6, presence: 6, resolve: 5 }
+    health: 28
+    usesPower: false
+    startingLocation: mirkwood
+    startingItems: [yew-bow, hunting-knife]
+    startingCurrency: 20
+  - id: rider-of-rohan
+    name: Rider of Rohan
+    description: >-
+      Raised in the saddle, you ride with a spear, a round shield and a
+      kinsman's loyalty to your lord.
+    faction: rohirrim
+    nameList: rohirrim
+    stats: { might: 7, agility: 6, wits: 4, presence: 6, resolve: 6 }
+    health: 34
+    usesPower: false
+    startingLocation: edoras
+    startingItems: [riders-spear, leather-jerkin]
+    startingCurrency: 35

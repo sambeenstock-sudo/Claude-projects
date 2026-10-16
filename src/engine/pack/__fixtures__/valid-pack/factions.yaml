@@ -1,0 +1,10 @@
+factions:
+  - id: guard
+    name: The Guard
+    description: Keepers of the peace.
+    stance: heroic
+  - id: bandits
+    name: Bandits
+    description: Ruffians of the road.
+    stance: villainous
+    eras: [late]

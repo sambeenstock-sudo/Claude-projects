@@ -1,0 +1,98 @@
+enemies:
+  - id: womp-rat
+    name: Womp Rat
+    description: A mangy, dog-sized rodent with too many teeth and no fear.
+    tier: 1
+    health: 8
+    attack: 3
+    defense: 0
+    loot:
+      - { item: womp-rat-hide, chance: 0.6 }
+  - id: tusken-raider
+    name: Tusken Raider
+    description: >-
+      A wrapped desert warrior with a gaderffii stick, ululating as it charges.
+    tier: 2
+    health: 18
+    attack: 6
+    defense: 2
+    loot:
+      - { item: bacta-patch, chance: 0.2 }
+    currency: [0, 10]
+  - id: gamorrean-thug
+    name: Gamorrean Thug
+    description: A tusked brute on a cartel payroll, swinging an axe with enthusiasm.
+    faction: hutt-cartels
+    nameList: cartel
+    tier: 2
+    health: 24
+    attack: 6
+    defense: 3
+    loot:
+      - { item: vibroblade, chance: 0.15 }
+    currency: [5, 25]
+  - id: b1-battle-droid
+    name: B1 Battle Droid
+    description: >-
+      A spindly droid infantry unit. It is a terrible shot, but there are
+      always many more behind it.
+    faction: separatists
+    eras: [clone-wars]
+    tier: 1
+    health: 12
+    attack: 4
+    defense: 2
+    loot:
+      - { item: stim-shot, chance: 0.1 }
+    currency: [2, 12]
+  - id: stormtrooper
+    name: Stormtrooper
+    description: >-
+      White armour, a blaster rifle and orders it will not question.
+    faction: galactic-empire
+    eras: [galactic-civil-war]
+    nameList: trooper
+    tier: 2
+    health: 20
+    attack: 6
+    defense: 4
+    loot:
+      - { item: blaster-rifle, chance: 0.1 }
+      - { item: bacta-patch, chance: 0.25 }
+    currency: [5, 20]
+  - id: sith-acolyte
+    name: Sith Acolyte
+    description: >-
+      A hooded student of the dark side, eager to prove itself with a red blade.
+    faction: sith
+    nameList: galactic
+    tier: 3
+    health: 30
+    attack: 9
+    defense: 4
+    loot:
+      - { item: kyber-focus, chance: 0.3 }
+      - { item: sith-holocron, chance: 0.05 }
+    currency: [10, 40]
+  - id: wampa
+    name: Wampa
+    description: >-
+      A towering white predator that drags its prey back to an ice cave to eat
+      later.
+    tier: 3
+    health: 40
+    attack: 10
+    defense: 3
+    loot:
+      - { item: wampa-claw, chance: 0.5 }
+  - id: krayt-dragon
+    name: Krayt Dragon
+    description: >-
+      A vast desert reptile whose roar carries for kilometres. Most travellers
+      who see one do not live to describe it.
+    tier: 5
+    health: 120
+    attack: 18
+    defense: 8
+    loot:
+      - { item: krayt-pearl, chance: 0.8 }

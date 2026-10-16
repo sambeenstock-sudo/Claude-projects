@@ -1,0 +1,87 @@
+enemies:
+  - id: ruffian
+    name: Ruffian
+    description: A squint-eyed southerner who asks too many questions about hobbits.
+    nameList: ruffian
+    tier: 1
+    health: 14
+    attack: 4
+    defense: 1
+    loot:
+      - { item: pipe-weed, chance: 0.3 }
+    currency: [2, 12]
+  - id: goblin
+    name: Goblin
+    description: A wiry, sharp-toothed cave raider with a notched scimitar.
+    faction: goblins
+    nameList: orc
+    tier: 1
+    health: 12
+    attack: 4
+    defense: 1
+    loot:
+      - { item: orc-trinket, chance: 0.4 }
+    currency: [0, 6]
+  - id: warg
+    name: Warg
+    description: A wolf the size of a pony, with a cruel, almost human intelligence.
+    tier: 2
+    health: 22
+    attack: 7
+    defense: 2
+  - id: orc-raider
+    name: Orc Raider
+    description: A scarred orc in mismatched armour, sent out to burn farmsteads.
+    faction: mordor
+    nameList: orc
+    tier: 2
+    health: 20
+    attack: 6
+    defense: 3
+    loot:
+      - { item: orc-trinket, chance: 0.5 }
+      - { item: athelas, chance: 0.1 }
+    currency: [1, 10]
+  - id: giant-spider
+    name: Giant Spider
+    description: A bloated, hairy horror that clicks and whispers in the treetops.
+    tier: 3
+    health: 30
+    attack: 8
+    defense: 3
+    loot:
+      - { item: spider-silk, chance: 0.6 }
+  - id: uruk-hai
+    name: Uruk-hai
+    description: >-
+      A tall, broad orc that marches by daylight without flinching, bearing
+      the white hand of its master.
+    faction: isengard
+    eras: [war-of-the-ring]
+    nameList: orc
+    tier: 3
+    health: 38
+    attack: 10
+    defense: 5
+    loot:
+      - { item: orc-trinket, chance: 0.5 }
+    currency: [5, 20]
+  - id: cave-troll
+    name: Cave Troll
+    description: A grey-skinned giant with a hide like stone and the wits of one too.
+    tier: 4
+    health: 70
+    attack: 14
+    defense: 6
+    currency: [10, 40]
+  - id: black-rider
+    name: Black Rider
+    description: >-
+      A cloaked figure on a black horse. The air turns cold when it passes,
+      and its shriek stops hearts.
+    faction: mordor
+    eras: [war-of-the-ring]
+    tier: 5
+    health: 90
+    attack: 16
+    defense: 9

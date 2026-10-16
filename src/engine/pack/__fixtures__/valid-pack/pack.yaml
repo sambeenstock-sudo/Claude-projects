@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: fixture-realm
+name: Fixture Realm
+tagline: A tiny generic world used only by the test suite.
+description: Plain placeholder content that exercises every part of the schema.
+genres: [high-fantasy]
+tags: [test]
+theme:
+  accent: '#336699'
+eras:
+  - id: early
+    name: Early Age
+    description: The first era.
+  - id: late
+    name: Late Age
+    description: The second era.
+currency:
+  name: coin
+  plural: coins
+  symbol: c
+powerResource:
+  name: Spark
+  short: SP
+  description: A generic magical reserve.

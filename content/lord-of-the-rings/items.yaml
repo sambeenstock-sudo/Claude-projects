@@ -1,0 +1,98 @@
+items:
+  - id: hunting-knife
+    name: Hunting Knife
+    description: A short, well-kept knife, better for bread than battle.
+    type: weapon
+    value: 8
+    attack: 2
+  - id: longsword
+    name: Longsword
+    description: A plain, straight blade forged by the Men of the North.
+    type: weapon
+    value: 60
+    attack: 6
+  - id: elven-blade
+    name: Elven Blade
+    description: A slim, leaf-shaped sword that seems to glimmer in the dark.
+    type: weapon
+    value: 180
+    attack: 7
+  - id: dwarven-axe
+    name: Dwarven Axe
+    description: A broad-bladed axe whose haft is carved with runes of your clan.
+    type: weapon
+    value: 90
+    attack: 7
+  - id: yew-bow
+    name: Yew Bow
+    description: A tall, supple bow of pale wood, strung with elven hair.
+    type: weapon
+    value: 120
+    attack: 6
+  - id: riders-spear
+    name: Rider's Spear
+    description: An ash-shafted spear with a horse-hair tassel below the blade.
+    type: weapon
+    value: 50
+    attack: 5
+  - id: leather-jerkin
+    name: Leather Jerkin
+    description: Thick, oiled leather that turns a glancing blow.
+    type: armor
+    value: 25
+    defense: 2
+  - id: elven-cloak
+    name: Elven Cloak
+    description: >-
+      A grey-green cloak that takes on the colours of leaf and stone around
+      it. Enemies seem to look straight past you.
+    type: armor
+    value: 200
+    defense: 3
+  - id: dwarf-mail
+    name: Dwarf-mail
+    description: Fine steel rings, heavy but nearly impossible to pierce.
+    type: armor
+    value: 160
+    defense: 4
+  - id: lembas
+    name: Lembas
+    description: >-
+      Elven waybread wrapped in a leaf. One bite is enough to march on for a
+      day.
+    type: consumable
+    value: 15
+    effect: { kind: heal, amount: 12 }
+  - id: athelas
+    name: Athelas
+    description: A plain-looking herb whose crushed leaves smell of clean air and spring.
+    type: consumable
+    value: 20
+    effect: { kind: heal, amount: 18 }
+  - id: miruvor
+    name: Miruvor
+    description: A clear cordial of the elves that warms the blood and stiffens the will.
+    type: consumable
+    value: 40
+    effect: { kind: buff, amount: 2, stat: resolve, turns: 4 }
+  - id: ent-draught
+    name: Ent-draught
+    description: Cool water from a forest spring that makes you feel a little taller.
+    type: consumable
+    value: 70
+    effect: { kind: buff, amount: 2, stat: might, turns: 4 }
+  - id: pipe-weed
+    name: Pipe-weed
+    description: A pouch of fragrant leaf from the Southfarthing.
+    type: trinket
+    value: 6
+  - id: orc-trinket
+    name: Orc Trinket
+    description: A crude iron badge. Somebody in town might want proof of the deed.
+    type: trinket
+    value: 4
+  - id: spider-silk
+    name: Spider Silk
+    description: A coil of grey thread, stronger than any rope.
+    type: trinket
+    value: 30

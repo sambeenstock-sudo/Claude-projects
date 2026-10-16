@@ -1,0 +1,226 @@
+# Universe pack schema (v1)
+
+A **universe pack** is one folder in `/content` that describes a fictional universe as data only.
+The engine supplies the mechanics. The pack supplies names, places, foes, gear and prose.
+
+- Source of truth: [`src/engine/pack/schema.ts`](../src/engine/pack/schema.ts) (Zod). This page
+  documents it; if they disagree, the code wins, and this page needs a fix.
+- Validate packs with `npm run validate:packs` (or `npm run validate:packs -- <pack-id>`).
+  `npm test` also validates every pack.
+- A complete minimal example is the test fixture in
+  [`src/engine/pack/__fixtures__/valid-pack`](../src/engine/pack/__fixtures__/valid-pack). Fuller
+  examples are `content/star-wars` and `content/lord-of-the-rings`.
+
+## Folder layout
+
+```
+content/<pack-id>/
+  pack.yaml        manifest: identity, genres, eras, currency, power resource
+  factions.yaml    factions:   [...]
+  roles.yaml       roles:      [...]   playable character types
+  locations.yaml   locations:  [...]   the travel graph
+  enemies.yaml     enemies:    [...]
+  items.yaml       items:      [...]
+  names.yaml       names:      {...}   name lists for generating characters
+  templates.yaml   templates:  {...}   text variants for engine events
+```
+
+All eight files are required, and no other files are allowed. Each content file holds exactly one
+top-level key, named after the file. The folder name must equal the pack `id`.
+
+## Conventions
+
+- **Ids** are lowercase kebab-case (`river-guard`, `old-mill`) and unique within their collection.
+  Other entries refer to things by id.
+- **Unknown fields are errors.** This catches typos such as `atack:`.
+- **`eras`** (optional on factions, roles, locations, enemies and items) lists the era ids where the
+  entry exists. Leave it out to mean "every era".
+- **Text limits:** names ≤ 60 characters, `tagline` ≤ 160, descriptions ≤ 1200, template
+  variants ≤ 400.
+- **Original writing only.** All prose must be newly written for the pack. Proper nouns and setting
+  facts are fine; quotes, dialogue and paraphrased passages from the source material are not.
+
+## `pack.yaml` — manifest
+
+| Field           | Type                                   | Notes                                                                                                                                   |
+| --------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | `1`                                    | Bumped when the schema changes incompatibly.                                                                                            |
+| `id`            | id                                     | Must match the folder name.                                                                                                             |
+| `name`          | text                                   | Display name: "The Lord of the Rings".                                                                                                  |
+| `tagline`       | text ≤ 160                             | One line, shown when a spine is hovered or focused, and in the detail view.                                                             |
+| `description`   | text                                   | A paragraph pitching the universe as a place to play.                                                                                   |
+| `genres`        | genre[] (1–4)                          | The first one is the primary genre (shown on the spine). See the list below.                                                            |
+| `tags`          | string[] (≤ 12)                        | Optional extra search terms.                                                                                                            |
+| `theme.accent`  | `"#rrggbb"`                            | Optional spine and header colour. Text colour is picked automatically for contrast.                                                     |
+| `eras`          | `{id, name, description}[]`            | At least 1, in chronological order. The player picks one at game start.                                                                 |
+| `currency`      | `{name, plural, symbol?}`              | `{name: credit, plural: credits, symbol: cr}`. `symbol` is up to 4 characters.                                                          |
+| `powerResource` | `{name, short, description}` or `null` | The pool spent on powers: the Force, mana, chakra. `short` is up to 4 characters (`FP`, `MP`). Use `null` for universes without powers. |
+
+### Genres
+
+`space-opera`, `science-fiction`, `high-fantasy`, `dark-fantasy`, `urban-fantasy`, `superhero`,
+`horror`, `post-apocalyptic`, `cyberpunk`, `steampunk`, `mystery`, `historical`, `western`,
+`military`.
+
+The list is closed so that the library filters stay consistent. To add a genre, change `GENRES`
+and `GENRE_LABELS` in the schema, then update this list.
+
+## `factions.yaml`
+
+```yaml
+factions:
+  - id: river-guard
+    name: The River Guard
+    description: ...
+    stance: heroic # heroic | neutral | villainous
+    eras: [late-age] # optional
+```
+
+## `roles.yaml` — playable roles
+
+| Field                       | Type      | Notes                                                                                    |
+| --------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `id`, `name`, `description` |           |                                                                                          |
+| `faction`                   | id?       | A faction id.                                                                            |
+| `eras`                      | id[]?     | Eras where this role is playable.                                                        |
+| `nameList`                  | id        | A key in `names.yaml`, used to suggest character names.                                  |
+| `stats`                     | object    | `might`, `agility`, `wits`, `presence`, `resolve`: integers from 1 to 10.                |
+| `health`                    | int 1–500 | Starting maximum health.                                                                 |
+| `usesPower`                 | bool      | Whether the role can use the pack's `powerResource`.                                     |
+| `power`                     | int 1–500 | Starting maximum power. Required when `usesPower` is true; not allowed when it is false. |
+| `startingLocation`          | id        | Must exist in every era where the role is playable.                                      |
+| `startingItems`             | id[]      | Item ids. Defaults to `[]`.                                                              |
+| `startingCurrency`          | int ≥ 0   |                                                                                          |
+
+The stats are engine-defined and identical in every universe, so the rules work the same
+everywhere. Packs give them flavour through role descriptions, not new stats.
+
+## `locations.yaml` — the travel graph
+
+| Field                       | Type  | Notes                                                                         |
+| --------------------------- | ----- | ----------------------------------------------------------------------------- |
+| `id`, `name`, `description` |       |                                                                               |
+| `region`                    | text? | A grouping label: "Tatooine", "The Shire".                                    |
+| `eras`                      | id[]? |                                                                               |
+| `danger`                    | 0–5   | 0 means safe (no random encounters).                                          |
+| `connections`               | id[]  | **Two-way**: list each link on either side. A location cannot link to itself. |
+| `encounters`                | id[]  | Enemy ids that can appear here.                                               |
+| `shop`                      | id[]  | Item ids for sale here. Any shop makes the `shop.greeting` template required. |
+
+Every location must be reachable from the first role's starting location.
+
+## `enemies.yaml`
+
+| Field                       | Type               | Notes                                                       |
+| --------------------------- | ------------------ | ----------------------------------------------------------- |
+| `id`, `name`, `description` |                    |                                                             |
+| `faction`                   | id?                |                                                             |
+| `eras`                      | id[]?              |                                                             |
+| `tier`                      | 1–5                | Rough difficulty: 1 is a nuisance, 5 is a legendary threat. |
+| `health`                    | int 1–2000         |                                                             |
+| `attack`                    | int 0–100          |                                                             |
+| `defense`                   | int 0–100          |                                                             |
+| `nameList`                  | id?                | Gives individual enemies personal names.                    |
+| `loot`                      | `{item, chance}[]` | `chance` is greater than 0 and at most 1.                   |
+| `currency`                  | `[min, max]`?      | Money dropped on defeat. `min` must not exceed `max`.       |
+
+## `items.yaml`
+
+| Field                       | Type    | Notes                                               |
+| --------------------------- | ------- | --------------------------------------------------- |
+| `id`, `name`, `description` |         |                                                     |
+| `type`                      | enum    | `weapon`, `armor`, `consumable`, `quest`, `trinket` |
+| `value`                     | int ≥ 0 | Base price in the pack's currency.                  |
+| `eras`                      | id[]?   |                                                     |
+| `attack`                    | 1–100   | Required for weapons; not allowed on other types.   |
+| `defense`                   | 1–100   | Required for armor; not allowed on other types.     |
+| `effect`                    | object  | Required for consumables (see below).               |
+
+`effect`: `{ kind, amount, stat?, turns? }`
+
+- `heal`: restores `amount` health.
+- `restorePower`: restores `amount` power. Only valid if the pack has a `powerResource`.
+- `damage`: deals `amount` damage to the current enemy.
+- `buff`: adds `amount` to `stat` for `turns` turns. `stat` and `turns` are required for buffs
+  and not allowed on other effect kinds.
+
+## `names.yaml`
+
+```yaml
+names:
+  common: # list id, referenced by roles[].nameList / enemies[].nameList
+    given: [Alda, Bren, Cora] # at least 3
+    family: [Mill, Stone] # optional
+    epithets: [the Bold] # optional ("Alda the Bold")
+```
+
+## `templates.yaml` — text templates
+
+Templates are the pack's voice for engine events. Each key maps to a list of variants, and the
+engine picks one with the seeded RNG.
+
+```yaml
+templates:
+  combat.playerHit:
+    - "{player}'s {weapon} finds its mark. {enemy} takes {damage} damage."
+    - 'A clean hit with the {weapon}. {enemy} reels from {damage} damage.'
+```
+
+Placeholders are written `{name}`. Write `{{` or `}}` for a literal brace. Each key only gets the
+placeholders listed below; any other placeholder is an error.
+
+| Key                  | Required           | Placeholders                       |
+| -------------------- | ------------------ | ---------------------------------- |
+| `intro`              | yes                | `player` `role` `location` `era`   |
+| `travel.depart`      | yes                | `player` `from` `to`               |
+| `travel.arrive`      | yes                | `player` `location`                |
+| `combat.start`       | yes                | `player` `enemy` `location`        |
+| `combat.playerHit`   | yes                | `player` `enemy` `damage` `weapon` |
+| `combat.playerMiss`  | yes                | `player` `enemy` `weapon`          |
+| `combat.enemyHit`    | yes                | `player` `enemy` `damage`          |
+| `combat.enemyMiss`   | yes                | `player` `enemy`                   |
+| `combat.victory`     | yes                | `player` `enemy`                   |
+| `combat.defeat`      | yes                | `player` `enemy`                   |
+| `combat.flee`        | yes                | `player` `enemy`                   |
+| `power.use`          | if `powerResource` | `player` `power` `amount` `target` |
+| `power.insufficient` | if `powerResource` | `player` `power`                   |
+| `loot.item`          | yes                | `player` `item`                    |
+| `loot.currency`      | yes                | `player` `amount` `currency`       |
+| `rest`               | yes                | `player` `location`                |
+| `level.up`           | yes                | `player` `level`                   |
+| `shop.greeting`      | if any shop        | `player` `location` `currency`     |
+
+`power.*` templates are not allowed in packs without a `powerResource`. Aim for 2–4 variants per key
+so that repeated events don't read the same every time.
+
+## Validator errors
+
+Every error names the file, a path inside the assembled pack, and a message:
+
+```
+✘ star-wars  — 2 error(s)
+    roles.yaml › roles[2].startingLocation: unknown location "yavin-iv"
+    templates.yaml › templates["combat.victory"][0]: unknown placeholder "{foe}"; allowed: {player} {enemy}
+```
+
+What gets checked:
+
+1. **Files**: all eight are present, there are no extra files, the YAML parses, and each file
+   holds only its own key.
+2. **Shape**: required fields, types, ranges, id format and unknown fields (Zod).
+3. **Semantics**:
+   - ids are unique in each collection, and every reference resolves (eras, factions, locations,
+     enemies, items, name lists)
+   - every location is reachable
+   - starting locations exist in the role's eras
+   - power fields agree with `powerResource`
+   - item type rules and effect rules hold
+   - required template keys are present, with no unknown keys, unknown placeholders or bad braces
+   - the folder name equals the pack `id`
+
+## Adding a new universe
+
+1. Copy the fixture or a sample pack folder to `content/<new-id>/` and set `id: <new-id>`.
+2. Write original content.
+3. Run `npm run validate:packs -- <new-id>` until it passes.
+4. Run `npm run dev`. The pack appears on the library shelf automatically, with no code changes.

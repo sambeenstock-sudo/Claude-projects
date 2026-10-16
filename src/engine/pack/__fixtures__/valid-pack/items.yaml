@@ -1,0 +1,30 @@
+items:
+  - id: sword
+    name: Sword
+    description: A plain blade.
+    type: weapon
+    value: 20
+    attack: 4
+  - id: shield
+    name: Shield
+    description: A round shield.
+    type: armor
+    value: 15
+    defense: 2
+  - id: potion
+    name: Potion
+    description: Restores health.
+    type: consumable
+    value: 5
+    effect: { kind: heal, amount: 10 }
+  - id: tonic
+    name: Tonic
+    description: Sharpens the mind.
+    type: consumable
+    value: 8
+    effect: { kind: buff, amount: 2, stat: wits, turns: 3 }
+  - id: pelt
+    name: Pelt
+    description: A wolf pelt.
+    type: trinket
+    value: 3

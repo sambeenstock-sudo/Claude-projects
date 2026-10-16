@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: lord-of-the-rings
+name: The Lord of the Rings
+tagline: Long roads, old songs and a shadow rising in the East.
+description: >-
+  Walk the lands of Middle-earth on foot: from green hills and smoky inns
+  to elf-haunted valleys, mountain passes and the plains of the horse-lords.
+  There is no spellbook here. Courage, friendship and a good meal are the
+  only magic you can count on.
+genres: [high-fantasy]
+tags: [middle-earth, quests, elves, dwarves, hobbits]
+theme:
+  accent: '#2f5d3a'
+eras:
+  - id: quest-of-erebor
+    name: The Quest of Erebor
+    description: >-
+      The Third Age is quiet, or seems so. A dragon sleeps on a stolen hoard in
+      the north, and goblins grow bold beneath the mountains.
+  - id: war-of-the-ring
+    name: The War of the Ring
+    description: >-
+      Sixty years on, the Dark Lord has returned. Black riders search the
+      roads, Isengard breeds a new kind of orc, and every free people must
+      choose a side.
+currency:
+  name: silver penny
+  plural: silver pennies
+powerResource: null

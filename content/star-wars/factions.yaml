@@ -1,0 +1,41 @@
+factions:
+  - id: jedi-order
+    name: Jedi Order
+    description: >-
+      Guardians who train the Force-sensitive in discipline and restraint, and
+      who answer the Republic's calls for help, sometimes too readily.
+    stance: heroic
+    eras: [old-republic, clone-wars]
+  - id: sith
+    name: The Sith
+    description: >-
+      Followers of the dark side who prize passion and power above all, and
+      who rarely trust even each other.
+    stance: villainous
+  - id: separatists
+    name: Confederacy of Independent Systems
+    description: >-
+      A coalition of worlds and trade guilds that broke from the Republic and
+      fields vast, expendable droid armies.
+    stance: villainous
+    eras: [clone-wars]
+  - id: galactic-empire
+    name: Galactic Empire
+    description: >-
+      The iron-fisted successor to the Republic, enforcing order with
+      stormtroopers, star destroyers and silence.
+    stance: villainous
+    eras: [galactic-civil-war]
+  - id: rebel-alliance
+    name: Rebel Alliance
+    description: >-
+      An underfunded, outgunned network of fighters and sympathisers who
+      believe the Empire can still be toppled.
+    stance: heroic
+    eras: [galactic-civil-war]
+  - id: hutt-cartels
+    name: Hutt Cartels
+    description: >-
+      Crime families who run spice, debts and gambling across the Outer Rim and
+      care only about who pays.
+    stance: neutral

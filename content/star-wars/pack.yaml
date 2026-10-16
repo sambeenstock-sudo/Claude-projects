@@ -1,0 +1,39 @@
+schemaVersion: 1
+id: star-wars
+name: Star Wars
+tagline: Blasters, starships and an ancient energy binding a galaxy at war.
+description: >-
+  Cross a galaxy of desert backwaters, gleaming city-worlds and frozen outposts.
+  Fly with a ragtag rebellion, haggle in smugglers' dens, or learn to feel the
+  Force flowing through every living thing. Three eras, from the age of the
+  Jedi to the long struggle against the Empire.
+genres: [space-opera, science-fiction]
+tags: [the-force, starships, rebellion, bounty-hunters]
+theme:
+  accent: '#f5c518'
+eras:
+  - id: old-republic
+    name: The Old Republic
+    description: >-
+      Long before the Empire, the Republic sprawls across a thousand worlds and
+      the Jedi are many. Their ancient rivals, the Sith, wait in the dark.
+  - id: clone-wars
+    name: The Clone Wars
+    description: >-
+      Droid armies of the Separatists clash with clone troopers across the
+      galaxy. The Jedi lead the fight, and the strain is starting to show.
+  - id: galactic-civil-war
+    name: The Galactic Civil War
+    description: >-
+      The Empire rules through fear and armour-clad legions. Scattered cells of
+      rebels steal ships, plans and hope wherever they can find them.
+currency:
+  name: credit
+  plural: credits
+  symbol: cr
+powerResource:
+  name: the Force
+  short: FP
+  description: >-
+    A measure of how deeply you can draw on the Force before your focus
+    frays. Spend it on feats of will; rest and meditation restore it.

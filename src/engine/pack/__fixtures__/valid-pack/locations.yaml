@@ -1,0 +1,18 @@
+locations:
+  - id: town
+    name: Town
+    description: A quiet town.
+    danger: 0
+    connections: [road]
+    shop: [potion, sword]
+  - id: road
+    name: Road
+    description: A dusty road.
+    danger: 2
+    connections: [tower]
+    encounters: [wolf, bandit]
+  - id: tower
+    name: Tower
+    description: A crooked tower.
+    eras: [late]
+    danger: 1

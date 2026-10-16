@@ -1,0 +1,44 @@
+factions:
+  - id: shire-folk
+    name: Shire-folk
+    description: >-
+      Hobbits who love gardens, gossip and six meals a day, and who are much
+      tougher than anyone expects.
+    stance: heroic
+  - id: dunedain
+    name: Rangers of the North
+    description: >-
+      Grim, weather-beaten wanderers who guard the borders of lands that never
+      thank them.
+    stance: heroic
+  - id: woodland-realm
+    name: The Woodland Realm
+    description: >-
+      Elves of the great forest, merry under the stars and wary of everyone
+      else, dwarves most of all.
+    stance: neutral
+  - id: rohirrim
+    name: The Rohirrim
+    description: >-
+      Riders of the grasslands, fierce in battle and devoted to their horses
+      above all treasure.
+    stance: heroic
+  - id: goblins
+    name: Goblins of the Misty Mountains
+    description: >-
+      Cave-dwelling tribes who hate sunlight, love machines of cruelty and
+      raid any traveller foolish enough to camp in the passes.
+    stance: villainous
+  - id: mordor
+    name: Mordor
+    description: >-
+      The Dark Lord's realm of ash and fire, and the orc legions it sends out
+      to hunt and burn.
+    stance: villainous
+  - id: isengard
+    name: Isengard
+    description: >-
+      A tower ringed by smoke, where a fallen wizard forges armies of his
+      own.
+    stance: villainous
+    eras: [war-of-the-ring]

@@ -1,0 +1,56 @@
+templates:
+  intro:
+    - >-
+      In the days of {era}, {player}, a {role}, sets out from {location} with
+      a full pack and a nagging sense that the world is larger than it looks.
+    - >-
+      It is the time of {era}. {player} the {role} stands in {location},
+      watching the road and wondering where it goes.
+  travel.depart:
+    - '{player} shoulders the pack and leaves {from}, setting off toward {to}.'
+    - 'The road from {from} to {to} is long. {player} begins it with a song.'
+  travel.arrive:
+    - 'Footsore and dusty, {player} comes at last to {location}.'
+    - '{player} crests a rise, and {location} spreads out below.'
+    - '{location}. {player} sets down the pack and looks around.'
+  combat.start:
+    - '{enemy} lurches out of the gloom of {location}!'
+    - 'A rustle, a growl, and {enemy} is upon {player}.'
+    - '{player} hears {enemy} before seeing it. There is no time to hide.'
+  combat.playerHit:
+    - "{player}'s {weapon} bites deep. {enemy} takes {damage} damage."
+    - 'With a cry, {player} drives the {weapon} home for {damage}.'
+    - '{player} strikes true with the {weapon}, dealing {damage}.'
+  combat.playerMiss:
+    - 'The {weapon} whistles past {enemy}, missing by a hair.'
+    - "{enemy} ducks the swing of {player}'s {weapon}."
+  combat.enemyHit:
+    - '{enemy} lands a heavy blow on {player}: {damage} damage.'
+    - '{player} staggers as {enemy} strikes for {damage}.'
+  combat.enemyMiss:
+    - '{player} slips aside and {enemy} strikes only stone.'
+    - '{enemy} lunges, but {player} is already gone.'
+  combat.victory:
+    - '{enemy} falls, and the silence afterwards is very loud. {player} has won.'
+    - '{player} stands over {enemy}, breathing hard, and lowers the weapon.'
+  combat.defeat:
+    - '{player} falls beneath the onslaught of {enemy}, and the light fades.'
+    - "{enemy} is too strong. {player}'s road ends here."
+  combat.flee:
+    - '{player} turns and runs, and {enemy} howls after them in vain.'
+    - '{player} slips into the undergrowth, leaving {enemy} to search the dark.'
+  loot.item:
+    - '{player} finds {item} and tucks it away.'
+    - 'Half-hidden in the dirt lies {item}. {player} takes it.'
+  loot.currency:
+    - '{player} counts out {amount} {currency}.'
+    - 'A small purse holds {amount} {currency}. {player} pockets it.'
+  rest:
+    - '{player} rests in {location}, and dreams of home.'
+    - 'A fire, a pipe, a few hours of sleep: {player} rises refreshed in {location}.'
+  level.up:
+    - 'The road has hardened {player}. Level {level}.'
+    - '{player} feels older and wiser, and better with a blade. Level {level}.'
+  shop.greeting:
+    - '"Good day to you, {player}! Welcome to {location}. We deal in {currency}, honest weight."'
+    - 'A trader in {location} looks {player} up and down. "Coin first, {currency} only."'

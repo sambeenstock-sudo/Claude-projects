@@ -1,0 +1,65 @@
+templates:
+  intro:
+    - >-
+      {player}, {role}. The {era} has been unkind to the galaxy, and today it
+      finds you in {location}, with the feeling that something is about to begin.
+    - >-
+      In the days of the {era}, {player} the {role} steps into {location}
+      without a plan, without enough credits, and without a doubt.
+  travel.depart:
+    - '{player} punches in coordinates and leaves {from} behind. Stars stretch into lines on the way to {to}.'
+    - 'Engines whine as {player} lifts off from {from}, bound for {to}.'
+    - '{player} pays a docking fee they cannot afford and departs {from} for {to}.'
+  travel.arrive:
+    - '{player} drops out of hyperspace above {location}.'
+    - 'The landing ramp hisses down. {player} has arrived at {location}.'
+    - "{location}. {player} breathes the air and immediately misses the ship's filters."
+  combat.start:
+    - '{enemy} steps out of the shadows of {location}. There is no talking your way out of this.'
+    - 'A shout echoes across {location}: {enemy} has spotted you.'
+    - '{enemy} blocks the path. {player} reaches for a weapon.'
+  combat.playerHit:
+    - "{player}'s {weapon} finds its mark. {enemy} takes {damage} damage."
+    - '{player} lunges with the {weapon}, striking {enemy} for {damage}.'
+    - 'A clean hit with the {weapon}. {enemy} reels from {damage} damage.'
+  combat.playerMiss:
+    - "{player}'s {weapon} scorches the wall beside {enemy}."
+    - '{enemy} twists away from the {weapon} at the last instant.'
+    - '{player} swings the {weapon} too wide. {enemy} grins.'
+  combat.enemyHit:
+    - '{enemy} catches {player} hard. {damage} damage.'
+    - 'A burning hit from {enemy} costs {player} {damage} health.'
+    - '{player} is too slow. {enemy} deals {damage} damage.'
+  combat.enemyMiss:
+    - "{enemy}'s attack goes wide of {player}."
+    - '{player} rolls aside and {enemy} hits nothing but air.'
+  combat.victory:
+    - '{enemy} goes down and stays down. {player} lets out a long breath.'
+    - 'It is over. {enemy} is beaten, and {player} is still standing.'
+  combat.defeat:
+    - 'The world tilts. {enemy} is the last thing {player} sees before the dark.'
+    - '{player} falls. Somewhere, {enemy} is already walking away.'
+  combat.flee:
+    - '{player} breaks and runs, and {enemy} loses them in the crowd.'
+    - 'A smoke pellet, a sprint, a hard turn: {player} leaves {enemy} behind.'
+  power.use:
+    - '{player} reaches into the Force, spending {amount} {power} on {target}.'
+    - 'The air goes still. {player} draws {amount} {power} and turns it on {target}.'
+  power.insufficient:
+    - '{player} reaches for {power} but finds only static and doubt.'
+    - '{player} is too drained to call on {power} right now.'
+  loot.item:
+    - '{player} finds {item} and pockets it.'
+    - 'Among the wreckage, {player} spots {item}.'
+  loot.currency:
+    - '{player} scoops up {amount} {currency}.'
+    - 'A credit chip worth {amount} {currency}. {player} does not ask whose it was.'
+  rest:
+    - '{player} finds a quiet corner of {location} and sleeps with one hand on a weapon.'
+    - '{player} meditates in {location} until the noise of the galaxy fades.'
+  level.up:
+    - 'Every scar is a lesson. {player} has reached level {level}.'
+    - '{player} feels steadier, sharper, readier. Level {level}.'
+  shop.greeting:
+    - '"Welcome to {location}, friend. Prices in {currency}, and no haggling." {player} begins haggling at once.'
+    - 'A merchant droid swivels toward {player}. "Goods for sale. All transactions in {currency}."'

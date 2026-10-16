@@ -1,54 +1,93 @@
 # CLAUDE.md
 
-This file gives AI assistants (and future contributors) guidance for working in this repository.
-
-## Status: empty repository
-
-This repository currently has no commits, source files, or configuration beyond this file. There is
-no existing codebase structure, build system, or convention set to document yet. This file is a
-starter template — replace each placeholder section below as real content is added, rather than
-leaving it as-is once the project has code.
+Guidance for AI assistants and contributors working in this repository.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
-- **Status:** newly initialized, pre-first-commit.
+**Many Worlds** is a browser-based text RPG. The player picks a fictional universe (Star Wars, Lord
+of the Rings, Mass Effect, …) from a library and plays a generated adventure inside it.
+
+- TypeScript, React + Vite. No backend, and **no AI at runtime**: all text comes from pack content
+  and engine templates.
+- Each universe is a data-only **universe pack**: one folder of YAML files in `/content`.
+- Current status: the pack schema, validator and library screen are built. Gameplay (character
+  creation, travel, combat) is next.
+
+## The rules
+
+These are non-negotiable. Check every change against them.
+
+1. **Engine and content stay separate.** `src/engine` holds generic rules and data handling;
+   `/content` holds universes. Content is YAML only: no code in packs.
+2. **The engine never contains universe-specific code.** No pack ids, names, places or special
+   cases in `src/engine`. If a universe needs new behaviour, add a generic, data-driven mechanic to
+   the schema. `src/engine/guard.test.ts` enforces this for pack ids and names, and ESLint stops
+   the engine from importing React, UI or content modules.
+3. **All randomness uses the seedable RNG** (`src/engine/rng.ts`: `createRng(seed)`). Never call
+   `Math.random()`; ESLint bans it. Pass an `Rng` into anything that needs randomness, so a run can
+   be reproduced from its seed. The only place allowed to read the clock for a seed is the UI edge
+   (for example, the library's "Surprise me" seeds its RNG with `Date.now()` once).
+4. **Game logic has tests.** Every engine module, and every pure function in UI code (such as
+   `filterPacks`), gets Vitest tests next to it (`*.test.ts`). Use fixed seeds in tests.
+5. **Pack text is original writing, never copied from source material.** Proper nouns and setting
+   facts (planet names, factions, species) are fine. Quotes, dialogue, and paraphrased or closely
+   imitated passages from books, films, games or wikis are not. Write every description and
+   template line from scratch.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
 /
-├── src/          # ...
-├── tests/        # ...
-└── ...
+├── content/                 # universe packs, one folder each (YAML only)
+│   ├── star-wars/
+│   └── lord-of-the-rings/
+├── docs/pack-schema.md      # human docs for the pack format, kept in sync with schema.ts
+├── scripts/validate-packs.ts# CLI validator (npm run validate:packs)
+└── src/
+    ├── engine/              # universe-agnostic, framework-free, pure TS
+    │   ├── rng.ts           # seedable RNG (mulberry32)
+    │   ├── text/template.ts # {placeholder} templates
+    │   └── pack/
+    │       ├── schema.ts    # Zod schema + engine vocabulary: the single source of truth
+    │       ├── assemble.ts  # YAML files → one raw object (no I/O)
+    │       ├── validate.ts  # shape + semantic validation, readable errors
+    │       └── __fixtures__/valid-pack/  # neutral test pack
+    ├── content/             # app-side pack loading
+    │   ├── loadPacks.ts     # Vite import.meta.glob loader (manifests eager, rest lazy)
+    │   └── node/readPacks.ts# fs reader for the CLI and tests
+    └── ui/                  # React components
+        └── library/         # library screen (shelf, filters, search, surprise, detail drawer)
 ```
-
-## Development setup
-
-TODO — document how to get a working environment, e.g.:
-- Language/runtime and version
-- Install command (`npm install`, `pip install -r requirements.txt`, etc.)
-- How to run the project locally
 
 ## Common commands
 
-TODO — fill in once tooling exists:
-- Build: `TODO`
-- Test: `TODO`
-- Lint / format: `TODO`
+- Install: `npm install` (Node 22+)
+- Dev server: `npm run dev`
+- Build: `npm run build`
+- Test: `npm test` (this also validates every pack in `/content`)
+- Lint / format: `npm run lint`, `npm run format`
+- Typecheck: `npm run typecheck`
+- Validate packs: `npm run validate:packs` or `npm run validate:packs -- <pack-id>`
+- Everything before committing: `npm run check`
+
+## Working with universe packs
+
+- The schema is in `src/engine/pack/schema.ts`; the docs are in `docs/pack-schema.md`. **Change
+  both together.**
+- To add a universe, create `content/<id>/` with all eight files, then run
+  `npm run validate:packs -- <id>`. No code changes are needed; the library picks it up
+  automatically.
+- When a schema change affects existing packs, update every pack in the same change and keep
+  `npm run validate:packs` green.
+- The engine defines the mechanics vocabulary (genres, stats, item types, effect kinds, template
+  keys with their placeholders). Packs only supply flavour within that vocabulary.
 
 ## Conventions
 
-TODO — capture project-specific conventions as they're established:
-- Code style / formatting rules
-- Naming conventions
-- Directory/module organization patterns
-- Commit message or branching conventions
-
-## Notes for AI assistants
-
-- This repo has no established patterns yet — don't assume a framework, language, or structure;
-  confirm with the user or infer from newly added files.
-- Update this file as the codebase takes shape so it stays an accurate, comprehensive reference.
+- TypeScript strict mode with `noUncheckedIndexedAccess`. Prettier: single quotes, 100 columns.
+- Ids are lowercase kebab-case.
+- The engine stays pure: no DOM, no React, no file or network I/O. Callers pass in data and an
+  `Rng`.
+- Tests sit next to the code as `*.test.ts`. Validator tests mutate a clone of the fixture pack.
+- UI: plain CSS in `src/ui/styles.css` with custom properties. Fonts are bundled via `@fontsource`
+  (no external requests at runtime).

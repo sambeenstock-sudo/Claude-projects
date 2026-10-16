@@ -1,0 +1,94 @@
+locations:
+  - id: hobbiton
+    name: Hobbiton
+    region: The Shire
+    description: >-
+      Round doors in green hillsides, a mill turning by the water and a
+      market where everyone knows your business before you do.
+    danger: 0
+    connections: [bree]
+    shop: [lembas, hunting-knife, pipe-weed]
+  - id: bree
+    name: Bree
+    region: Bree-land
+    description: >-
+      A crossroads village of stone houses and a crowded inn, where big folk
+      and little folk drink together and strangers bring rumours.
+    danger: 1
+    connections: [hobbiton, weathertop]
+    encounters: [ruffian, black-rider]
+    shop: [lembas, athelas, longsword, leather-jerkin, pipe-weed]
+  - id: weathertop
+    name: Weathertop
+    region: The Lone-lands
+    description: >-
+      A bald hill crowned by the broken ring of an ancient watchtower. Wind
+      moans through the stones at night.
+    danger: 3
+    connections: [bree, rivendell]
+    encounters: [warg, black-rider]
+  - id: rivendell
+    name: Rivendell
+    region: Eriador
+    description: >-
+      A hidden valley of waterfalls and pale halls, where the elves sing late
+      into the night and weary travellers forget their troubles.
+    danger: 0
+    connections: [weathertop, high-pass, moria]
+    shop: [miruvor, athelas, elven-blade, lembas]
+  - id: high-pass
+    name: The High Pass
+    region: Misty Mountains
+    description: >-
+      A narrow track over the mountains where storms roll in without warning
+      and cave mouths yawn beside the path.
+    danger: 4
+    connections: [rivendell, mirkwood]
+    encounters: [goblin, warg, cave-troll]
+  - id: mirkwood
+    name: Mirkwood
+    region: Rhovanion
+    description: >-
+      A forest so dense the daylight turns green and dim. Leave the path and
+      you may wander until you starve, or until something finds you.
+    danger: 4
+    connections: [high-pass]
+    encounters: [giant-spider, goblin]
+    shop: [yew-bow, lembas, miruvor]
+  - id: moria
+    name: The Gates of Moria
+    region: Misty Mountains
+    description: >-
+      Vast doors carved into a cliff above a still black lake. Beyond them lie
+      the empty, echoing halls of a fallen dwarf-kingdom.
+    danger: 5
+    connections: [rivendell, lothlorien]
+    encounters: [goblin, cave-troll, uruk-hai]
+  - id: lothlorien
+    name: Lothlórien
+    region: Wilderland
+    description: >-
+      A golden wood where the trees bear silver bark and the elves live high
+      among the branches. Time seems to move differently here.
+    danger: 1
+    connections: [moria, edoras]
+    shop: [lembas, elven-blade, elven-cloak, miruvor]
+  - id: edoras
+    name: Edoras
+    region: Rohan
+    description: >-
+      A hilltop town of thatched halls behind a wooden palisade, crowned by a
+      golden-roofed hall that glints across the plains.
+    danger: 2
+    connections: [lothlorien, fangorn]
+    encounters: [orc-raider, uruk-hai]
+    shop: [riders-spear, leather-jerkin, dwarf-mail, ent-draught]
+  - id: fangorn
+    name: Fangorn Forest
+    region: Rohan
+    description: >-
+      An ancient, stifling forest where the trees seem to lean closer when you
+      are not looking. Something old is awake here.
+    danger: 3
+    connections: [edoras]
+    encounters: [orc-raider, uruk-hai]

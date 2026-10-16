@@ -1,0 +1,21 @@
+enemies:
+  - id: wolf
+    name: Wolf
+    description: A hungry wolf.
+    tier: 1
+    health: 10
+    attack: 3
+    defense: 1
+    loot:
+      - { item: pelt, chance: 0.5 }
+  - id: bandit
+    name: Bandit
+    description: A desperate robber.
+    faction: bandits
+    eras: [late]
+    tier: 2
+    health: 18
+    attack: 5
+    defense: 2
+    nameList: common
+    currency: [2, 8]

@@ -1,0 +1,97 @@
+items:
+  - id: blaster-pistol
+    name: Blaster Pistol
+    description: Compact, reliable and easy to hide in a boot.
+    type: weapon
+    value: 120
+    attack: 5
+  - id: blaster-rifle
+    name: Blaster Rifle
+    description: A heavy rifle with a long barrel and a kick like a bantha.
+    type: weapon
+    value: 300
+    attack: 7
+  - id: vibroblade
+    name: Vibroblade
+    description: A short blade that hums as it shakes itself through armour.
+    type: weapon
+    value: 90
+    attack: 4
+  - id: lightsaber
+    name: Lightsaber
+    description: >-
+      A blade of focused energy built around a kyber crystal you chose
+      yourself. It feels lighter than it should.
+    type: weapon
+    value: 2000
+    eras: [old-republic, clone-wars]
+    attack: 10
+  - id: padded-jacket
+    name: Padded Spacer's Jacket
+    description: Worn leather lined with blast-dampening mesh.
+    type: armor
+    value: 80
+    defense: 2
+  - id: flight-suit
+    name: Flight Suit
+    description: An orange flight suit with a sealed vest and a scuffed helmet.
+    type: armor
+    value: 100
+    eras: [galactic-civil-war]
+    defense: 2
+  - id: beskar-plate
+    name: Beskar Plate
+    description: >-
+      Mandalorian iron, nearly impossible to forge and nearly impossible to
+      dent.
+    type: armor
+    value: 1500
+    defense: 6
+  - id: bacta-patch
+    name: Bacta Patch
+    description: A gel pad that knits flesh in minutes. It smells faintly of algae.
+    type: consumable
+    value: 40
+    effect: { kind: heal, amount: 15 }
+  - id: stim-shot
+    name: Stim Shot
+    description: An injector of military stimulants. Your hands stop shaking. Mostly.
+    type: consumable
+    value: 60
+    effect: { kind: buff, amount: 2, stat: agility, turns: 3 }
+  - id: kyber-focus
+    name: Kyber Focus Shard
+    description: >-
+      A fragment of kyber that sings faintly when held. Meditating on it
+      steadies your connection to the Force.
+    type: consumable
+    value: 150
+    effect: { kind: restorePower, amount: 10 }
+  - id: thermal-detonator
+    name: Thermal Detonator
+    description: A fist-sized sphere that turns arguments into craters.
+    type: consumable
+    value: 200
+    effect: { kind: damage, amount: 25 }
+  - id: womp-rat-hide
+    name: Womp Rat Hide
+    description: Smelly, patchy, and worth a few credits to a tanner.
+    type: trinket
+    value: 5
+  - id: wampa-claw
+    name: Wampa Claw
+    description: A curved claw as long as your hand. Collectors pay well.
+    type: trinket
+    value: 120
+  - id: krayt-pearl
+    name: Krayt Dragon Pearl
+    description: A gleaming gizzard stone, priceless to the right buyer.
+    type: trinket
+    value: 2500
+  - id: sith-holocron
+    name: Sith Holocron
+    description: >-
+      A pyramid of black crystal that whispers when you are alone. It should
+      probably be handed to someone wiser.
+    type: quest
+    value: 0

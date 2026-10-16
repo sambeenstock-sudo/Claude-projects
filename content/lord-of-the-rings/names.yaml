@@ -1,0 +1,19 @@
+names:
+  hobbit:
+    given: [Bramwell, Hettie, Pollo, Rosamund, Odwin, Wilibald, Daisy, Tansy, Peony, Holman]
+    family: [Burrowdale, Thistlewick, Underhay, Greenbarrow, Puddifoot, Mugwort]
+  dunedain:
+    given: [Arandor, Belegorn, Hiriel, Calmaron, Dírhael, Tharion]
+    epithets: [the Grey, Strider-kin, of the Angle, the Watchful]
+  dwarf:
+    given: [Thrar, Gloi, Kalin, Drúr, Hrafn, Thoriv, Bári, Nórin]
+    epithets: [Stonefist, Ironbeard, son of Grár, of the Blue Mountains]
+  elf:
+    given: [Lindorë, Faelion, Thalanor, Mírien, Aerendil, Calanwë]
+  rohirrim:
+    given: [Eadric, Wulfhild, Aldwyn, Hereward, Godwyn, Sæthryth, Léofa, Brand]
+    family: [of the Westfold, of the Eastfold, of Aldburg]
+  orc:
+    given: [Ugbash, Skarnag, Lugdrak, Gorzh, Muzgar, Grishkor, Rukh]
+  ruffian:
+    given: [Ferny, Squint, Badger, Slagg, Pike]

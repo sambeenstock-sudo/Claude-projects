@@ -1,0 +1,69 @@
+roles:
+  - id: jedi-knight
+    name: Jedi Knight
+    description: >-
+      Newly raised from Padawan, you carry a lightsaber you built yourself and
+      a head full of your master's warnings.
+    faction: jedi-order
+    eras: [old-republic, clone-wars]
+    nameList: galactic
+    stats: { might: 5, agility: 7, wits: 6, presence: 5, resolve: 7 }
+    health: 32
+    usesPower: true
+    power: 20
+    startingLocation: coruscant
+    startingItems: [lightsaber, bacta-patch]
+    startingCurrency: 40
+  - id: smuggler
+    name: Smuggler
+    description: >-
+      You own a battered freighter, a fast mouth and debts to people who do
+      not forget them.
+    nameList: galactic
+    stats: { might: 4, agility: 7, wits: 6, presence: 7, resolve: 4 }
+    health: 28
+    usesPower: false
+    startingLocation: mos-eisley
+    startingItems: [blaster-pistol, padded-jacket]
+    startingCurrency: 150
+  - id: rebel-pilot
+    name: Rebel Pilot
+    description: >-
+      A farm kid turned starfighter jockey who signed up the day the Empire
+      came to your homeworld.
+    faction: rebel-alliance
+    eras: [galactic-civil-war]
+    nameList: galactic
+    stats: { might: 4, agility: 8, wits: 6, presence: 5, resolve: 6 }
+    health: 28
+    usesPower: false
+    startingLocation: yavin-4
+    startingItems: [blaster-pistol, flight-suit, bacta-patch]
+    startingCurrency: 60
+  - id: bounty-hunter
+    name: Bounty Hunter
+    description: >-
+      You take contracts no one else will, and you always collect. Your armour
+      is patched, but it still turns blaster bolts.
+    faction: hutt-cartels
+    nameList: galactic
+    stats: { might: 7, agility: 6, wits: 5, presence: 4, resolve: 6 }
+    health: 34
+    usesPower: false
+    startingLocation: nar-shaddaa
+    startingItems: [blaster-rifle, beskar-plate, thermal-detonator]
+    startingCurrency: 90
+  - id: force-drifter
+    name: Force-Sensitive Drifter
+    description: >-
+      You never trained with the Jedi, but things move when you are angry and
+      you know who is lying. Someone is bound to notice.
+    eras: [galactic-civil-war]
+    nameList: galactic
+    stats: { might: 4, agility: 6, wits: 6, presence: 6, resolve: 7 }
+    health: 26
+    usesPower: true
+    power: 10
+    startingLocation: mos-eisley
+    startingItems: [vibroblade]
+    startingCurrency: 25
