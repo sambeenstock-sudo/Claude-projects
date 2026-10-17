@@ -24,6 +24,7 @@ abilities:
     description: A swift, economical blow learned in a hundred skirmishes on the borders.
     cost: 0
     uses: 2
+    cooldown: 1
     effect: { kind: damage, amount: 8 }
   - id: healing-hands
     name: Healing Hands
@@ -56,6 +57,7 @@ abilities:
     description: Two arrows nocked and loosed in a single breath.
     cost: 0
     uses: 2
+    cooldown: 1
     effect: { kind: damage, amount: 7 }
   - id: elven-sight
     name: Elven Sight

@@ -5,6 +5,7 @@ abilities:
       Gather the Force into a single hard shove that sends a foe tumbling
       across the floor.
     cost: 4
+    cooldown: 1
     effect: { kind: damage, amount: 8 }
   - id: mind-trick
     name: Mind Trick
@@ -18,6 +19,7 @@ abilities:
     description: >-
       Let the Force guide your blade into the path of incoming bolts.
     cost: 2
+    cooldown: 2
     effect: { kind: buff, amount: 2, stat: agility, turns: 2 }
   - id: quick-draw
     name: Quick Draw

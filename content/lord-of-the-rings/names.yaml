@@ -17,3 +17,6 @@ names:
     given: [Ugbash, Skarnag, Lugdrak, Gorzh, Muzgar, Grishkor, Rukh]
   ruffian:
     given: [Ferny, Squint, Badger, Slagg, Pike]
+  folk:
+    given: [Aldo, Cobb, Edda, Hild, Lark, Nell, Osric, Wenna, Tam, Jory]
+    family: [Brookhollow, Hayward, Thornbury, Millbank, Rushlight]

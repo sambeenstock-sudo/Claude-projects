@@ -7,8 +7,15 @@ locations:
       vanish into the clouds, and the lower levels never see the sun.
     danger: 1
     connections: [nar-shaddaa, kashyyyk, yavin-4]
-    encounters: [b1-battle-droid, stormtrooper, sith-acolyte]
+    encounters:
+      - { enemy: b1-battle-droid, weight: 5 }
+      - { enemy: stormtrooper, weight: 4 }
+      - { enemy: sith-acolyte, weight: 3 }
     shop: [bacta-patch, stim-shot, blaster-pistol, padded-jacket, kyber-focus]
+    loot:
+      - { item: bacta-patch, weight: 3 }
+      - { item: stim-shot, weight: 1 }
+      - { currency: [20, 60], weight: 3 }
   - id: mos-eisley
     name: Mos Eisley
     region: Tatooine
@@ -17,8 +24,15 @@ locations:
       every deal is negotiable and every stranger is watching your cargo.
     danger: 2
     connections: [dune-sea, nar-shaddaa]
-    encounters: [stormtrooper, gamorrean-thug, womp-rat]
+    encounters:
+      - { enemy: stormtrooper, weight: 4 }
+      - { enemy: gamorrean-thug, weight: 4 }
+      - { enemy: womp-rat, weight: 5 }
     shop: [bacta-patch, blaster-pistol, blaster-rifle, vibroblade, thermal-detonator]
+    loot:
+      - { item: bacta-patch, weight: 2 }
+      - { item: thermal-detonator, weight: 1 }
+      - { currency: [10, 40], weight: 3 }
   - id: dune-sea
     name: The Dune Sea
     region: Tatooine
@@ -27,7 +41,14 @@ locations:
       jut from a ridge, and sand people watch from the rocks.
     danger: 4
     connections: [mos-eisley]
-    encounters: [tusken-raider, womp-rat, krayt-dragon]
+    encounters:
+      - { enemy: tusken-raider, weight: 4 }
+      - { enemy: womp-rat, weight: 5 }
+      - { enemy: krayt-dragon, weight: 2 }
+    loot:
+      - { item: womp-rat-hide, weight: 2 }
+      - { item: krayt-pearl, weight: 1 }
+      - { currency: [5, 25], weight: 2 }
   - id: nar-shaddaa
     name: Nar Shaddaa
     region: Hutt Space
@@ -36,8 +57,15 @@ locations:
       for sale here, including you, if you look valuable enough.
     danger: 3
     connections: [mos-eisley, coruscant, hoth]
-    encounters: [gamorrean-thug, stormtrooper, b1-battle-droid]
+    encounters:
+      - { enemy: gamorrean-thug, weight: 4 }
+      - { enemy: stormtrooper, weight: 4 }
+      - { enemy: b1-battle-droid, weight: 5 }
     shop: [stim-shot, blaster-rifle, beskar-plate, thermal-detonator, bacta-patch]
+    loot:
+      - { item: stim-shot, weight: 2 }
+      - { item: vibroblade, weight: 1 }
+      - { currency: [30, 80], weight: 3 }
   - id: yavin-4
     name: Yavin 4
     region: Outer Rim
@@ -46,8 +74,13 @@ locations:
       crawl over the ziggurats, and the hum of insects never stops.
     danger: 2
     connections: [coruscant, dagobah]
-    encounters: [sith-acolyte, stormtrooper]
+    encounters:
+      - { enemy: sith-acolyte, weight: 3 }
+      - { enemy: stormtrooper, weight: 4 }
     shop: [bacta-patch, flight-suit]
+    loot:
+      - { item: bacta-patch, weight: 3 }
+      - { item: kyber-focus, weight: 1 }
   - id: hoth
     name: Hoth
     region: Outer Rim
@@ -56,7 +89,12 @@ locations:
       the unprepared within the hour.
     danger: 4
     connections: [nar-shaddaa]
-    encounters: [wampa, stormtrooper]
+    encounters:
+      - { enemy: wampa, weight: 3 }
+      - { enemy: stormtrooper, weight: 4 }
+    loot:
+      - { item: wampa-claw, weight: 2 }
+      - { item: bacta-patch, weight: 2 }
   - id: dagobah
     name: Dagobah
     region: Outer Rim
@@ -65,7 +103,12 @@ locations:
       before you see. The Force feels close and strange here.
     danger: 3
     connections: [yavin-4, kashyyyk]
-    encounters: [sith-acolyte, womp-rat]
+    encounters:
+      - { enemy: sith-acolyte, weight: 3 }
+      - { enemy: womp-rat, weight: 5 }
+    loot:
+      - { item: kyber-focus, weight: 2 }
+      - { item: bacta-patch, weight: 1 }
   - id: kashyyyk
     name: Kashyyyk
     region: Mid Rim
@@ -74,5 +117,12 @@ locations:
       than a starship. The ground far below is best left unexplored.
     danger: 3
     connections: [coruscant, dagobah]
-    encounters: [b1-battle-droid, stormtrooper, gamorrean-thug]
+    encounters:
+      - { enemy: b1-battle-droid, weight: 5 }
+      - { enemy: stormtrooper, weight: 4 }
+      - { enemy: gamorrean-thug, weight: 4 }
     shop: [bacta-patch, vibroblade, padded-jacket]
+    loot:
+      - { item: bacta-patch, weight: 2 }
+      - { item: padded-jacket, weight: 1 }
+      - { currency: [10, 30], weight: 2 }

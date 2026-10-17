@@ -1,0 +1,45 @@
+quests:
+  givers:
+    - id: hob-thistledown
+      name: Hob Thistledown
+      description: an innkeeper with too many worries and not enough guests
+      location: bree
+    - id: captain-belegorn
+      name: Belegorn
+      description: a grey-cloaked captain of the Rangers
+      location: bree
+      faction: dunedain
+    - id: mayor-greenbarrow
+      name: Mayor Greenbarrow
+      description: a flustered hobbit official in his best waistcoat
+      location: hobbiton
+      faction: shire-folk
+    - id: lady-mirien
+      name: Lady Mírien
+      description: a watchful elf of the woodland halls
+      location: mirkwood
+      faction: woodland-realm
+    - id: marshal-eadric
+      name: Marshal Eadric
+      description: a grim-faced marshal of the Mark
+      location: edoras
+      faction: rohirrim
+    - id: lord-aerendil
+      name: Lord Aerendil
+      description: a grave elf-lord of Rivendell
+      location: rivendell
+  people:
+    nameList: folk
+    descriptions:
+      - a pedlar from the south
+      - a hobbit lad who wandered off
+      - a young horse-herd
+      - a dwarf-smith's apprentice
+      - a herb-woman from the Bree-hills
+  mysteries:
+    - lights flickering in the old barrows
+    - a well whose water has turned black
+    - travellers who vanish on the East Road
+    - wolves that hunt in silence
+    - a song in the hills at night that nobody admits to singing
+  bosses: [giant-spider, uruk-hai, cave-troll, goblin-chieftain, black-rider, cold-drake]

@@ -27,6 +27,7 @@ describe('sheetModel', () => {
     expect(m.money).toBe('10 coins');
     expect(m.faction).toBe('The Guard');
     expect(m.era).toBe('Late Age');
+    expect(m.level).toBe('Level 1');
   });
 
   it('shows a power pool only for power users, named in the pack terms', () => {

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { Character } from '../engine/character/character';
 import type { Pack } from '../engine/pack/schema';
+import { generateCampaign } from '../engine/quest/generate';
 import { startGame } from '../engine/scene/runner';
 import type { GameState } from '../engine/scene/state';
 import { loadLibrary } from '../content/loadPacks';
-import { CharacterCreation } from './create/CharacterCreation';
+import { CharacterCreation, type PlayMode } from './create/CharacterCreation';
 import { GameScreen } from './game/GameScreen';
 import { LibraryScreen } from './library/LibraryScreen';
 
@@ -24,9 +25,13 @@ export function App() {
 
   if (screen.name === 'create') {
     const { pack } = screen;
-    const begin = (character: Character) =>
-      // The clock only seeds the run; everything after is reproducible from the seed.
-      setScreen({ name: 'play', pack, state: startGame(pack, character, Date.now() >>> 0) });
+    const begin = (character: Character, mode: PlayMode) => {
+      // The clock only picks the seed; everything after is reproducible from it. A campaign
+      // is proven winnable on exactly this seed, so the same seed starts the game.
+      const seed = Date.now() >>> 0;
+      const campaign = mode === 'campaign' ? generateCampaign(pack, character, seed) : undefined;
+      setScreen({ name: 'play', pack, state: startGame(pack, character, seed, campaign) });
+    };
     return <CharacterCreation pack={pack} onCancel={toLibrary} onCreate={begin} />;
   }
 

@@ -3,20 +3,12 @@
  */
 import type { z } from 'zod';
 import { placeholdersIn, templateSyntaxErrors } from '../text/template';
-import type { Character } from '../character/character';
-import { evaluate, walkCondition } from '../scene/conditions';
+import { probeCharacter } from '../character/character';
+import { evaluate } from '../scene/conditions';
+import { sceneProblems } from '../scene/verify';
 import { assemblePack, type PackError, type PackFiles } from './assemble';
 import { availableIn, factionOptions, roleOptions } from './query';
-import {
-  END_SCENE,
-  fileForKey,
-  Manifest,
-  Pack,
-  SCENE_PLACEHOLDERS,
-  TEMPLATE_KEYS,
-  type Condition,
-  type TemplateKey,
-} from './schema';
+import { fileForKey, Manifest, Pack, TEMPLATE_KEYS, type TemplateKey } from './schema';
 
 export type { PackError, PackFiles } from './assemble';
 
@@ -99,7 +91,6 @@ function semanticErrors(pack: Pack): PackError[] {
   checkUnique(pack.enemies, 'enemies', errors);
   checkUnique(pack.items, 'items', errors);
   checkUnique(pack.abilities, 'abilities', errors);
-  checkUnique(pack.scenes, 'scenes', errors);
 
   const eraIds = new Set(pack.eras.map((e) => e.id));
   const factionIds = new Set(pack.factions.map((f) => f.id));
@@ -107,9 +98,7 @@ function semanticErrors(pack: Pack): PackError[] {
   const enemyIds = new Set(pack.enemies.map((e) => e.id));
   const itemIds = new Set(pack.items.map((i) => i.id));
   const nameListIds = new Set(Object.keys(pack.names));
-  const roleIds = new Set(pack.roles.map((r) => r.id));
   const abilityIds = new Set(pack.abilities.map((a) => a.id));
-  const sceneIds = new Set(pack.scenes.map((s) => s.id));
   const locationsById = new Map(pack.locations.map((l) => [l.id, l]));
   const factionsById = new Map(pack.factions.map((f) => [f.id, f]));
   const abilitiesById = new Map(pack.abilities.map((a) => [a.id, a]));
@@ -192,7 +181,15 @@ function semanticErrors(pack: Pack): PackError[] {
   pack.locations.forEach((loc, i) => {
     const p = `locations[${i}]`;
     refs(`${p}.connections`, loc.connections, locationIds, 'location');
-    refs(`${p}.encounters`, loc.encounters, enemyIds, 'enemy');
+    loc.encounters.forEach((e, j) =>
+      ref(`${p}.encounters[${j}].enemy`, e.enemy, enemyIds, 'enemy'),
+    );
+    loc.loot.forEach((entry, j) => {
+      if ('item' in entry) ref(`${p}.loot[${j}].item`, entry.item, itemIds, 'item');
+      else if (entry.currency[0] > entry.currency[1]) {
+        err(`${p}.loot[${j}].currency`, 'minimum must not exceed maximum');
+      }
+    });
     refs(`${p}.shop`, loc.shop, itemIds, 'item');
     if (loc.connections.includes(loc.id))
       err(`${p}.connections`, 'a location cannot connect to itself');
@@ -239,8 +236,11 @@ function semanticErrors(pack: Pack): PackError[] {
   });
 
   // --- scenes --------------------------------------------------------------
-  checkScenes(pack, err, { itemIds, roleIds, factionIds, eraIds, sceneIds, locationIds, hasPower });
+  for (const problem of sceneProblems(pack, pack.scenes)) err(problem.path, problem.message);
   checkCoverage(pack, err);
+
+  // --- quests --------------------------------------------------------------
+  checkQuests(pack, err);
 
   // --- templates -----------------------------------------------------------
   const hasShop = pack.locations.some((l) => l.shop.length > 0);
@@ -295,135 +295,6 @@ function semanticErrors(pack: Pack): PackError[] {
 
 type ErrFn = (path: string, message: string) => void;
 
-interface KnownIds {
-  itemIds: Set<string>;
-  roleIds: Set<string>;
-  factionIds: Set<string>;
-  eraIds: Set<string>;
-  sceneIds: Set<string>;
-  locationIds: Set<string>;
-  hasPower: boolean;
-}
-
-function checkScenes(pack: Pack, err: ErrFn, known: KnownIds) {
-  const setFlags = new Set<string>();
-  for (const scene of pack.scenes) {
-    for (const choice of scene.choices) {
-      for (const fx of choice.effects) if (fx.setFlag) setFlags.add(fx.setFlag);
-    }
-  }
-
-  const checkCondition = (cond: Condition, path: string) => {
-    for (const { key, value, path: sub } of walkCondition(cond)) {
-      const at = `${path}${sub}`;
-      const ids =
-        typeof value === 'string' ? [value] : Array.isArray(value) ? (value as string[]) : [];
-      const lookup: Partial<Record<keyof Condition, [Set<string>, string]>> = {
-        item: [known.itemIds, 'item'],
-        role: [known.roleIds, 'role'],
-        faction: [known.factionIds, 'faction'],
-        era: [known.eraIds, 'era'],
-      };
-      const entry = lookup[key];
-      if (entry) {
-        for (const id of ids) if (!entry[0].has(id)) err(at, `unknown ${entry[1]} "${id}"`);
-      }
-      if (key === 'flag' && typeof value === 'string' && !setFlags.has(value)) {
-        err(at, `flag "${value}" is checked but no choice ever sets it`);
-      }
-      if (key === 'power' && !known.hasPower) err(at, 'the pack has no powerResource');
-    }
-  };
-
-  const checkText = (text: string, path: string, hasLocation: boolean) => {
-    for (const problem of templateSyntaxErrors(text)) err(path, problem);
-    for (const name of placeholdersIn(text)) {
-      if (!(SCENE_PLACEHOLDERS as readonly string[]).includes(name)) {
-        err(
-          path,
-          `unknown placeholder "{${name}}"; allowed: ${SCENE_PLACEHOLDERS.map((a) => `{${a}}`).join(' ')}`,
-        );
-      } else if (name === 'location' && !hasLocation) {
-        err(path, '{location} needs the scene to have a location');
-      } else if (name === 'power' && !known.hasPower) {
-        err(path, '{power} needs the pack to define a powerResource');
-      }
-    }
-  };
-
-  if (!pack.scenes.some((s) => s.opening)) err('scenes', 'at least one scene needs opening: true');
-  if (known.sceneIds.has(END_SCENE))
-    err('scenes', `"${END_SCENE}" is reserved and cannot be a scene id`);
-
-  pack.scenes.forEach((scene, i) => {
-    const p = `scenes[${i}]`;
-    const hasLocation = scene.location !== undefined;
-    if (scene.location !== undefined && !known.locationIds.has(scene.location)) {
-      err(`${p}.location`, `unknown location "${scene.location}"`);
-    }
-    if (scene.when) {
-      if (!scene.opening) err(`${p}.when`, 'only opening scenes can have "when"');
-      checkCondition(scene.when, `${p}.when`);
-      for (const { key, path: sub } of walkCondition(scene.when)) {
-        if (!['era', 'role', 'faction'].includes(key)) {
-          err(`${p}.when${sub}`, 'opening conditions may only use era, role and faction');
-        }
-      }
-    }
-    scene.text.forEach((para, j) => {
-      if (typeof para === 'string') checkText(para, `${p}.text[${j}]`, hasLocation);
-      else {
-        checkText(para.text, `${p}.text[${j}].text`, hasLocation);
-        checkCondition(para.when, `${p}.text[${j}].when`);
-      }
-    });
-    if (scene.choices.every((c) => c.when !== undefined)) {
-      err(
-        `${p}.choices`,
-        'needs at least one choice without "when", so players can never get stuck',
-      );
-    }
-    scene.choices.forEach((choice, j) => {
-      const c = `${p}.choices[${j}]`;
-      checkText(choice.text, `${c}.text`, hasLocation);
-      if (choice.result) checkText(choice.result, `${c}.result`, hasLocation);
-      if (choice.when) checkCondition(choice.when, `${c}.when`);
-      if (choice.next !== END_SCENE && !known.sceneIds.has(choice.next)) {
-        err(`${c}.next`, `unknown scene "${choice.next}" (use "${END_SCENE}" to finish)`);
-      }
-      choice.effects.forEach((fx, k) => {
-        const id = fx.addItem ?? fx.removeItem;
-        if (id !== undefined && !known.itemIds.has(id))
-          err(`${c}.effects[${k}]`, `unknown item "${id}"`);
-        if (fx.clearFlag !== undefined && !setFlags.has(fx.clearFlag)) {
-          err(`${c}.effects[${k}]`, `flag "${fx.clearFlag}" is cleared but no choice ever sets it`);
-        }
-        if (fx.power !== undefined && !known.hasPower) {
-          err(`${c}.effects[${k}]`, 'the pack has no powerResource');
-        }
-      });
-    });
-  });
-
-  // Reachability from the opening scenes.
-  const byId = new Map(pack.scenes.map((s) => [s.id, s]));
-  const reached = new Set(pack.scenes.filter((s) => s.opening).map((s) => s.id));
-  const queue = [...reached];
-  while (queue.length > 0) {
-    const scene = byId.get(queue.shift() as string);
-    for (const choice of scene?.choices ?? []) {
-      if (byId.has(choice.next) && !reached.has(choice.next)) {
-        reached.add(choice.next);
-        queue.push(choice.next);
-      }
-    }
-  }
-  pack.scenes.forEach((scene, i) => {
-    if (!reached.has(scene.id))
-      err(`scenes[${i}]`, `"${scene.id}" cannot be reached from any opening scene`);
-  });
-}
-
 /** Every era must be playable, and every era/faction/role combination needs an opening scene. */
 function checkCoverage(pack: Pack, err: ErrFn) {
   for (const era of pack.eras) {
@@ -435,20 +306,7 @@ function checkCoverage(pack: Pack, err: ErrFn) {
     for (const faction of factions) {
       const factionId = faction?.id ?? null;
       for (const role of roleOptions(pack, era.id, factionId)) {
-        const probe: Character = {
-          name: '',
-          era: era.id,
-          faction: factionId,
-          role: role.id,
-          stats: { might: 0, agility: 0, wits: 0, presence: 0 },
-          maxHealth: 1,
-          health: 1,
-          maxPower: 0,
-          power: 0,
-          currency: 0,
-          inventory: {},
-          abilities: [],
-        };
+        const probe = probeCharacter(era.id, factionId, role.id);
         const ctx = { character: probe, flags: new Set<string>() };
         const covered = pack.scenes.some(
           (s) => s.opening && (s.when === undefined || evaluate(s.when, ctx)),
@@ -461,6 +319,51 @@ function checkCoverage(pack: Pack, err: ErrFn) {
         }
       }
     }
+  }
+}
+
+/**
+ * quests.yaml: references resolve, and every era has what the quest generator needs
+ * (a quest giver, a boss, and a location other than the giver's).
+ */
+function checkQuests(pack: Pack, err: ErrFn) {
+  const q = pack.quests;
+  const locationIds = new Set(pack.locations.map((l) => l.id));
+  const factionIds = new Set(pack.factions.map((f) => f.id));
+  const eraIds = new Set(pack.eras.map((e) => e.id));
+  const enemiesById = new Map(pack.enemies.map((e) => [e.id, e]));
+
+  const seen = new Map<string, number>();
+  q.givers.forEach((g, i) => {
+    const p = `quests.givers[${i}]`;
+    const first = seen.get(g.id);
+    if (first !== undefined)
+      err(`${p}.id`, `duplicate id "${g.id}" (first used at quests.givers[${first}])`);
+    else seen.set(g.id, i);
+    if (!locationIds.has(g.location)) err(`${p}.location`, `unknown location "${g.location}"`);
+    if (g.faction !== undefined && !factionIds.has(g.faction))
+      err(`${p}.faction`, `unknown faction "${g.faction}"`);
+    g.eras?.forEach((e, j) => {
+      if (!eraIds.has(e)) err(`${p}.eras[${j}]`, `unknown era "${e}"`);
+    });
+  });
+  if (!(q.people.nameList in pack.names)) {
+    err('quests.people.nameList', `unknown name list "${q.people.nameList}"`);
+  }
+  q.bosses.forEach((id, i) => {
+    if (!enemiesById.has(id)) err(`quests.bosses[${i}]`, `unknown enemy "${id}"`);
+  });
+
+  for (const era of pack.eras) {
+    if (!q.givers.some((g) => availableIn(g.eras, era.id))) {
+      err('quests.givers', `no quest giver is available in era "${era.id}"`);
+    }
+    if (!q.bosses.some((id) => availableIn(enemiesById.get(id)?.eras, era.id))) {
+      err('quests.bosses', `no boss is available in era "${era.id}"`);
+    }
+    const places = pack.locations.filter((l) => availableIn(l.eras, era.id));
+    if (places.length < 2)
+      err('locations', `era "${era.id}" needs at least two locations for quests`);
   }
 }
 

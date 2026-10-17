@@ -107,7 +107,7 @@ describe('semantic errors', () => {
     raw.roles[0].factions = ['ghosts'];
     raw.roles[0].startingItems = ['sword', 'laser'];
     raw.roles[0].nameList = 'missing';
-    raw.locations[1].encounters = ['dragon'];
+    raw.locations[1].encounters = [{ enemy: 'dragon', weight: 1 }];
     raw.locations[0].shop = ['unicorn'];
     raw.enemies[0].loot[0].item = 'gold-bar';
     raw.factions[1].eras = ['future'];
@@ -115,7 +115,7 @@ describe('semantic errors', () => {
     expectError(raw, { path: 'roles[0].factions[0]', message: 'unknown faction' });
     expectError(raw, { path: 'roles[0].startingItems[1]', message: 'unknown item "laser"' });
     expectError(raw, { path: 'roles[0].nameList', message: 'unknown name list' });
-    expectError(raw, { path: 'locations[1].encounters[0]', message: 'unknown enemy' });
+    expectError(raw, { path: 'locations[1].encounters[0].enemy', message: 'unknown enemy' });
     expectError(raw, { path: 'locations[0].shop[0]', message: 'unknown item' });
     expectError(raw, { path: 'enemies[0].loot[0].item', message: 'unknown item' });
     expectError(raw, {
@@ -288,6 +288,7 @@ describe('scenes', () => {
 
   it('needs an unconditional choice in every scene', () => {
     const raw = fixture();
+    raw.scenes[0].choices[2].when = { flag: 'paid-toll' };
     raw.scenes[0].choices[3].when = { flag: 'paid-toll' };
     expectError(raw, { path: 'scenes[0].choices', message: 'never get stuck' });
   });
@@ -329,6 +330,106 @@ describe('scenes', () => {
     const nonOpening = fixture();
     nonOpening.scenes[1].when = { era: 'late' };
     expectError(nonOpening, { path: 'scenes[1].when', message: 'only opening scenes' });
+  });
+});
+
+describe('checks, fights, encounters, loot and quests', () => {
+  it('requires exactly one of next, check or fight on a choice', () => {
+    const both = fixture();
+    both.scenes[0].choices[3].check = {
+      stat: 'wits',
+      difficulty: 10,
+      success: { next: 'end' },
+      failure: { next: 'end' },
+    };
+    expectError(both, {
+      path: 'scenes[0].choices[3]',
+      message: 'exactly one of "next", "check" or "fight"',
+    });
+    const neither = fixture();
+    delete neither.scenes[0].choices[3].next;
+    expectError(neither, { path: 'scenes[0].choices[3]', message: 'exactly one of' });
+  });
+
+  it('checks fight and check outcomes', () => {
+    const raw = fixture();
+    raw.scenes[1].choices[4].fight.enemy = 'dragon';
+    delete raw.scenes[1].choices[4].fight.flee;
+    expectError(raw, {
+      path: 'scenes[1].choices[4].fight.enemy',
+      message: 'unknown enemy "dragon"',
+    });
+    expectError(raw, { path: 'scenes[1].choices[4].fight', message: '"flee"' });
+
+    const badStat = fixture();
+    badStat.scenes[0].choices[2].check.stat = 'luck';
+    expectError(badStat, { path: 'scenes[0].choices[2].check.stat' });
+
+    const badNext = fixture();
+    badNext.scenes[0].choices[2].check.failure.next = 'nowhere';
+    expectError(badNext, {
+      path: 'scenes[0].choices[2].check.failure.next',
+      message: 'unknown scene "nowhere"',
+    });
+
+    const noEscape = fixture();
+    noEscape.scenes[1].choices[4].fight.canFlee = false;
+    expectError(noEscape, { path: 'scenes[1].choices[4].fight.flee', message: 'canFlee is false' });
+  });
+
+  it('checks weighted encounter and loot tables', () => {
+    const raw = fixture();
+    raw.locations[1].encounters[0].weight = 0;
+    raw.locations[0].loot = [
+      { item: 'crown', weight: 1 },
+      { currency: [9, 2], weight: 1 },
+    ];
+    expectError(raw, { path: 'locations[1].encounters[0].weight' });
+
+    const refs = fixture();
+    refs.locations[0].loot = [
+      { item: 'crown', weight: 1 },
+      { currency: [9, 2], weight: 1 },
+    ];
+    expectError(refs, { path: 'locations[0].loot[0].item', message: 'unknown item "crown"' });
+    expectError(refs, { path: 'locations[0].loot[1].currency', message: 'minimum' });
+  });
+
+  it('checks quests.yaml references and coverage', () => {
+    const raw = fixture();
+    raw.quests.givers[0].location = 'moon';
+    raw.quests.bosses.push('dragon');
+    raw.quests.people.nameList = 'nobody';
+    expectError(raw, {
+      file: 'quests.yaml',
+      path: 'quests.givers[0].location',
+      message: 'unknown location',
+    });
+    expectError(raw, { path: 'quests.bosses[2]', message: 'unknown enemy "dragon"' });
+    expectError(raw, { path: 'quests.people.nameList', message: 'unknown name list' });
+
+    const lonely = fixture();
+    lonely.quests.givers = [lonely.quests.givers[1]]; // the sage only exists in the late era
+    lonely.quests.bosses = ['bandit']; // late era only too
+    expectError(lonely, {
+      path: 'quests.givers',
+      message: 'no quest giver is available in era "early"',
+    });
+    expectError(lonely, { path: 'quests.bosses', message: 'no boss is available in era "early"' });
+  });
+
+  it('requires the new templates', () => {
+    const raw = fixture();
+    delete raw.templates['check.success'];
+    delete raw.templates['quest.goal.rescue'];
+    expectError(raw, { message: 'missing required template "check.success"' });
+    expectError(raw, { message: 'missing required template "quest.goal.rescue"' });
+  });
+
+  it('accepts cooldowns on abilities, within limits', () => {
+    const raw = fixture();
+    raw.abilities[0].cooldown = 9;
+    expectError(raw, { path: 'abilities[0].cooldown' });
   });
 });
 

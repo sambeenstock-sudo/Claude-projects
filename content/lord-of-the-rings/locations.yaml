@@ -8,6 +8,10 @@ locations:
     danger: 0
     connections: [bree]
     shop: [lembas, hunting-knife, pipe-weed]
+    loot:
+      - { item: lembas, weight: 2 }
+      - { item: pipe-weed, weight: 3 }
+      - { currency: [2, 8], weight: 2 }
   - id: bree
     name: Bree
     region: Bree-land
@@ -16,8 +20,14 @@ locations:
       and little folk drink together and strangers bring rumours.
     danger: 1
     connections: [hobbiton, weathertop]
-    encounters: [ruffian, black-rider]
+    encounters:
+      - { enemy: ruffian, weight: 5 }
+      - { enemy: black-rider, weight: 1 }
     shop: [lembas, athelas, longsword, leather-jerkin, pipe-weed]
+    loot:
+      - { item: athelas, weight: 2 }
+      - { item: pipe-weed, weight: 2 }
+      - { currency: [5, 15], weight: 3 }
   - id: weathertop
     name: Weathertop
     region: The Lone-lands
@@ -26,7 +36,12 @@ locations:
       moans through the stones at night.
     danger: 3
     connections: [bree, rivendell]
-    encounters: [warg, black-rider]
+    encounters:
+      - { enemy: warg, weight: 4 }
+      - { enemy: black-rider, weight: 1 }
+    loot:
+      - { item: athelas, weight: 3 }
+      - { item: orc-trinket, weight: 1 }
   - id: rivendell
     name: Rivendell
     region: Eriador
@@ -36,6 +51,9 @@ locations:
     danger: 0
     connections: [weathertop, high-pass, moria]
     shop: [miruvor, athelas, elven-blade, lembas]
+    loot:
+      - { item: miruvor, weight: 2 }
+      - { item: lembas, weight: 2 }
   - id: high-pass
     name: The High Pass
     region: Misty Mountains
@@ -44,7 +62,14 @@ locations:
       and cave mouths yawn beside the path.
     danger: 4
     connections: [rivendell, mirkwood]
-    encounters: [goblin, warg, cave-troll]
+    encounters:
+      - { enemy: goblin, weight: 5 }
+      - { enemy: warg, weight: 4 }
+      - { enemy: cave-troll, weight: 2 }
+    loot:
+      - { item: orc-trinket, weight: 2 }
+      - { item: dwarf-mail, weight: 1 }
+      - { currency: [5, 20], weight: 2 }
   - id: mirkwood
     name: Mirkwood
     region: Rhovanion
@@ -53,8 +78,13 @@ locations:
       you may wander until you starve, or until something finds you.
     danger: 4
     connections: [high-pass]
-    encounters: [giant-spider, goblin]
+    encounters:
+      - { enemy: giant-spider, weight: 3 }
+      - { enemy: goblin, weight: 5 }
     shop: [yew-bow, lembas, miruvor]
+    loot:
+      - { item: spider-silk, weight: 3 }
+      - { item: lembas, weight: 1 }
   - id: moria
     name: The Gates of Moria
     region: Misty Mountains
@@ -63,7 +93,14 @@ locations:
       the empty, echoing halls of a fallen dwarf-kingdom.
     danger: 5
     connections: [rivendell, lothlorien]
-    encounters: [goblin, cave-troll, uruk-hai]
+    encounters:
+      - { enemy: goblin, weight: 5 }
+      - { enemy: cave-troll, weight: 2 }
+      - { enemy: uruk-hai, weight: 3 }
+    loot:
+      - { item: dwarf-mail, weight: 1 }
+      - { item: orc-trinket, weight: 2 }
+      - { currency: [20, 60], weight: 2 }
   - id: lothlorien
     name: Lothlórien
     region: Wilderland
@@ -73,6 +110,9 @@ locations:
     danger: 1
     connections: [moria, edoras]
     shop: [lembas, elven-blade, elven-cloak, miruvor]
+    loot:
+      - { item: lembas, weight: 3 }
+      - { item: elven-cloak, weight: 1 }
   - id: edoras
     name: Edoras
     region: Rohan
@@ -81,8 +121,14 @@ locations:
       golden-roofed hall that glints across the plains.
     danger: 2
     connections: [lothlorien, fangorn]
-    encounters: [orc-raider, uruk-hai]
+    encounters:
+      - { enemy: orc-raider, weight: 4 }
+      - { enemy: uruk-hai, weight: 3 }
     shop: [riders-spear, leather-jerkin, dwarf-mail, ent-draught]
+    loot:
+      - { item: ent-draught, weight: 1 }
+      - { item: athelas, weight: 2 }
+      - { currency: [5, 20], weight: 2 }
   - id: fangorn
     name: Fangorn Forest
     region: Rohan
@@ -91,4 +137,9 @@ locations:
       are not looking. Something old is awake here.
     danger: 3
     connections: [edoras]
-    encounters: [orc-raider, uruk-hai]
+    encounters:
+      - { enemy: orc-raider, weight: 4 }
+      - { enemy: uruk-hai, weight: 3 }
+    loot:
+      - { item: ent-draught, weight: 2 }
+      - { item: orc-trinket, weight: 2 }

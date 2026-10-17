@@ -30,6 +30,7 @@ export function makeState(character: Character = makeCharacter(), flags: string[
     flags,
     sceneId: 'gate',
     status: 'playing',
-    log: [{ sceneId: 'gate', title: 'The Town Gate', paragraphs: [] }],
+    log: [{ sceneId: 'gate', title: 'The Town Gate', paragraphs: [], lines: [] }],
+    combat: null,
   };
 }

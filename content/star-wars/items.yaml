@@ -102,3 +102,15 @@ items:
       locks. Several people want it badly.
     type: quest
     value: 0
+  - id: nav-computer-core
+    name: Nav-Computer Core
+    description: >-
+      The memory core of a starship's navigation computer, holding every jump
+      its last pilot ever made.
+    type: quest
+    value: 0
+  - id: kyber-cache
+    name: Kyber Crystal Cache
+    description: A small locked box that hums against your palm.
+    type: quest
+    value: 0

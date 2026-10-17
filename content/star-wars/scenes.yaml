@@ -116,8 +116,20 @@ scenes:
           else.
         next: informant
       - text: Slip out while it scans another ship
-        when: { stat: { agility: 6 } }
-        next: informant
+        check:
+          stat: agility
+          difficulty: 12
+          success:
+            result: You are three streets away before the droid looks up.
+            next: informant
+          failure:
+            effects:
+              - health: -2
+              - setFlag: delayed
+            result: >-
+              The droid's stun prod catches you on the way past, and the
+              argument that follows takes an hour.
+            next: informant
       - text: Argue until it gives up
         effects:
           - setFlag: delayed
@@ -156,13 +168,19 @@ scenes:
           - setFlag: has-coordinates
         next: dune-sea-trek
       - text: Lean on him until he talks
-        when: { stat: { presence: 6 } }
-        effects:
-          - setFlag: has-coordinates
-        result: >-
-          {player} leans in very close. Trell suddenly remembers the coordinates
-          to three decimal places.
-        next: dune-sea-trek
+        check:
+          stat: presence
+          difficulty: 13
+          success:
+            effects:
+              - setFlag: has-coordinates
+            result: >-
+              {player} leans in very close. Trell suddenly remembers the
+              coordinates to three decimal places.
+            next: dune-sea-trek
+          failure:
+            result: Trell clams up and scurries off. You will have to search the hard way.
+            next: dune-sea-trek
       - text: Rent a speeder and search the basin yourself
         next: dune-sea-trek
 
@@ -227,12 +245,17 @@ scenes:
         when: { stat: { agility: 6 } }
         next: wreck-inside
       - text: Charge in and fight
-        effects:
-          - health: -10
-        result: >-
-          The fight is short and ugly. You win it, but a gaffi stick leaves its
-          mark.
-        next: wreck-inside
+        fight:
+          enemy: tusken-raider
+          name: Tusken war leader
+          win:
+            result: The rest of the band melts back into the dunes.
+            next: wreck-inside
+          flee:
+            effects:
+              - health: -4
+            result: You dive through the torn hull with a gaffi stick whistling past your ear.
+            next: wreck-inside
 
   - id: wreck-inside
     title: Among the Debris

@@ -968,6 +968,237 @@ legend {
   margin-top: 20px;
 }
 
+.game-seed {
+  margin-left: auto;
+  margin-right: 24px;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.choices button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.choice-tag {
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.begin-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.create-summary .begin-group .begin {
+  width: 100%;
+  margin-top: 0;
+}
+
+/* Skill checks: the die, the sum, then the pack's narration. */
+.log-check {
+  margin: 4px 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--line);
+  background: var(--wall-deep);
+}
+
+.log-check.success {
+  border-left-color: #7fb88a;
+}
+
+.log-check.failure {
+  border-left-color: #d06b6b;
+}
+
+.scene .log-check p {
+  margin: 0;
+}
+
+.scene .log-check .result {
+  margin-top: 6px;
+}
+
+.dice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-roll {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  transform: rotate(-6deg);
+}
+
+.log-check.success .dice-roll {
+  border-color: #7fb88a;
+}
+
+.log-check.failure .dice-roll {
+  border-color: #d06b6b;
+}
+
+.scene .log-combat {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.scene .log-combat.by-enemy {
+  padding-left: 14px;
+}
+
+.scene.current .log-combat.by-enemy {
+  color: #e7c0c0;
+}
+
+.delta {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta.enemy {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: var(--ink);
+}
+
+.delta.hurt {
+  background: #7a2e2e;
+  color: #f7e3e3;
+}
+
+.delta.heal {
+  background: #2e5a3a;
+  color: #e3f7e8;
+}
+
+.combat {
+  margin-top: 24px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-top: 6px solid #d06b6b;
+  background: var(--panel);
+  scroll-margin-bottom: 24px;
+}
+
+.combat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.combat-head .muted {
+  font-family: var(--body);
+  font-size: 0.9rem;
+}
+
+.enemy-track {
+  height: 10px;
+  margin: 8px 0 16px;
+}
+
+.enemy-track .meter-fill {
+  background: #d06b6b;
+}
+
+.combat-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.combat-actions button {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--wall-deep);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.combat-actions li:first-child button {
+  border-color: var(--spine);
+  box-shadow: inset 4px 0 0 var(--spine);
+}
+
+.combat-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Campaign journal: the quests really are a sequence, so they are numbered. */
+.journal {
+  margin-bottom: 20px;
+  padding: 18px 22px 20px;
+  background: var(--panel);
+}
+
+.journal h2 {
+  margin: 0 0 10px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.3rem;
+}
+
+.journal ol {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.journal li {
+  padding: 4px 0 8px;
+}
+
+.journal li[data-status='done'] strong {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.journal li[data-status='current']::marker {
+  color: var(--spine);
+  font-weight: 800;
+}
+
+.journal li[data-status='ahead'] {
+  opacity: 0.6;
+}
+
 /* --------------------------------------------------------- character sheet */
 
 .sheet-wrap {

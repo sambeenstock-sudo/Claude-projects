@@ -1,0 +1,47 @@
+quests:
+  givers:
+    - id: trell
+      name: Trell
+      description: a nervous Bothan information broker
+      location: mos-eisley
+    - id: master-voss
+      name: Master Aldren Voss
+      description: a soft-spoken Jedi Master with tired eyes
+      location: coruscant
+      faction: jedi-order
+      eras: [old-republic, clone-wars]
+    - id: senator-dastro
+      name: Senator Corvin Dastro
+      description: a Republic senator who smiles a little too easily
+      location: coruscant
+      eras: [old-republic, clone-wars]
+    - id: commander-marek
+      name: Commander Ysa Marek
+      description: a weary Rebel intelligence officer
+      location: yavin-4
+      faction: rebel-alliance
+      eras: [galactic-civil-war]
+    - id: grakko
+      name: Grakko the Hutt
+      description: a Hutt with a vast appetite for profit
+      location: nar-shaddaa
+      faction: hutt-cartels
+    - id: elder-rrowkaa
+      name: Elder Rrowkaa
+      description: a grey-furred Wookiee elder of the tree-cities
+      location: kashyyyk
+  people:
+    nameList: galactic
+    descriptions:
+      - a stranded freighter pilot
+      - a droid mechanic with a price on her head
+      - a young Force-sensitive child
+      - a smuggler who knows too much
+      - a village healer from the Outer Rim
+  mysteries:
+    - a distress beacon repeating a dead captain's voice
+    - ships vanishing in the same stretch of space
+    - lights moving in the old ruins at night
+    - a droid that keeps walking into the wilderness
+    - messages on the comm channels that nobody sent
+  bosses: [sith-acolyte, wampa, krayt-dragon, sith-lord, inquisitor]

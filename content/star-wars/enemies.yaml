@@ -90,9 +90,37 @@ enemies:
     description: >-
       A vast desert reptile whose roar carries for kilometres. Most travellers
       who see one do not live to describe it.
-    tier: 5
+    tier: 4
     health: 120
     attack: 18
     defense: 8
     loot:
       - { item: krayt-pearl, chance: 0.8 }
+  - id: sith-lord
+    name: Sith Lord
+    description: >-
+      A master of the dark side who has waited a long time for the Jedi to
+      grow complacent. Their patience is about to run out.
+    faction: sith
+    eras: [old-republic, clone-wars]
+    nameList: sith
+    tier: 5
+    health: 110
+    attack: 16
+    defense: 7
+    loot:
+      - { item: sith-holocron, chance: 0.5 }
+    currency: [100, 300]
+  - id: inquisitor
+    name: Inquisitor
+    description: >-
+      One of the Empire's hunters of the Force-sensitive: a spinning red blade,
+      a cold voice and a list of names that is never finished.
+    faction: galactic-empire
+    eras: [galactic-civil-war]
+    nameList: sith
+    tier: 5
+    health: 100
+    attack: 15
+    defense: 7
+    currency: [100, 250]

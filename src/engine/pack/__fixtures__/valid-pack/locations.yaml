@@ -5,14 +5,26 @@ locations:
     danger: 0
     connections: [road]
     shop: [potion, sword]
+    loot:
+      - { item: potion, weight: 2 }
+      - { currency: [2, 6], weight: 1 }
   - id: road
     name: Road
     description: A dusty road.
     danger: 2
     connections: [tower]
-    encounters: [wolf, bandit]
+    encounters:
+      - { enemy: wolf, weight: 3 }
+      - { enemy: bandit, weight: 1 }
+    loot:
+      - { item: pelt, weight: 1 }
+      - { item: potion, weight: 1 }
   - id: tower
     name: Tower
     description: A crooked tower.
     eras: [late]
     danger: 1
+    encounters:
+      - { enemy: wolf, weight: 1 }
+    loot:
+      - { item: tonic, weight: 1 }

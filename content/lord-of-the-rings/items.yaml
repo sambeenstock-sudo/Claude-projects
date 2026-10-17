@@ -103,3 +103,13 @@ items:
       hand to the master of Rivendell.
     type: quest
     value: 0
+  - id: dwarven-heirloom
+    name: Dwarven Heirloom
+    description: A heavy gold arm-ring stamped with the runes of a fallen house.
+    type: quest
+    value: 0
+  - id: elven-star-glass
+    name: Elven Star-glass
+    description: A small crystal phial that holds a faint, steady light.
+    type: quest
+    value: 0

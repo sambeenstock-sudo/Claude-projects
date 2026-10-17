@@ -22,10 +22,11 @@ scenes:
         hideWhenLocked: true
         next: square
       - text: Climb the wall
-        when: { stat: { agility: 5 } }
-        effects:
-          - health: -2
-        next: square
+        check:
+          stat: agility
+          difficulty: 12
+          success: { next: square, result: You drop down inside. }
+          failure: { effects: [{ health: -2 }], next: square }
       - text: Walk away
         next: end
   - id: square
@@ -58,6 +59,11 @@ scenes:
           - clearFlag: paid-toll
         next: square
       - text: Pick a fight
+        fight:
+          enemy: wolf
+          win: { next: square }
+          flee: { next: square }
+      - text: Throw yourself off the tower
         effects:
           - health: -999
         next: square

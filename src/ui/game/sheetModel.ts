@@ -13,6 +13,7 @@ export interface SheetModel {
   role: string;
   faction: string;
   era: string;
+  level: string;
   health: { label: string; value: number; max: number };
   /** null for characters without a power pool. */
   power: { label: string; short: string; value: number; max: number } | null;
@@ -37,6 +38,7 @@ export function sheetModel(pack: Pack, c: Character): SheetModel {
     role: findById(pack.roles, c.role)?.name ?? c.role,
     faction: faction?.name ?? 'No faction',
     era: findById(pack.eras, c.era)?.name ?? c.era,
+    level: `${terms.level} ${c.level}`,
     health: { label: terms.health, value: c.health, max: c.maxHealth },
     power:
       terms.power && c.maxPower > 0

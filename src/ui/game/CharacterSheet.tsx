@@ -42,7 +42,7 @@ export function CharacterSheet({ pack, character }: { pack: Pack; character: Cha
     <section className="sheet" aria-label="Character sheet">
       <h2>{m.name}</h2>
       <p className="muted sheet-sub">
-        {m.role}. {m.faction}. {m.era}.
+        {m.role}, {m.level}. {m.faction}. {m.era}.
       </p>
 
       <Meter label={m.health.label} value={m.health.value} max={m.health.max} />

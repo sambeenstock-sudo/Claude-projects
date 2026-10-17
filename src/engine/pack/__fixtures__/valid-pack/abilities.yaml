@@ -15,6 +15,7 @@ abilities:
     name: Spark Bolt
     description: Hurl a crackle of Spark.
     cost: 4
+    cooldown: 1
     effect: { kind: damage, amount: 9 }
   - id: focus
     name: Focus

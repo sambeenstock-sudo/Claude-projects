@@ -85,3 +85,28 @@ enemies:
     health: 90
     attack: 16
     defense: 9
+  - id: goblin-chieftain
+    name: Goblin Chieftain
+    description: >-
+      A broad, scarred goblin in a crown of bent iron, who rules his tunnels by
+      being crueller than anyone below him.
+    faction: goblins
+    nameList: orc
+    tier: 4
+    health: 60
+    attack: 12
+    defense: 5
+    loot:
+      - { item: dwarf-mail, chance: 0.3 }
+    currency: [20, 60]
+  - id: cold-drake
+    name: Cold-drake
+    description: >-
+      A wingless dragon of the northern wastes, pale as old ice, whose breath
+      is not fire but a killing cold. It has slept long and woken hungry.
+    eras: [quest-of-erebor]
+    tier: 5
+    health: 150
+    attack: 18
+    defense: 8
+    currency: [100, 300]

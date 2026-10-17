@@ -22,12 +22,13 @@ content/<pack-id>/
   enemies.yaml     enemies:    [...]
   items.yaml       items:      [...]
   abilities.yaml   abilities:  [...]   what roles can do, using the pack's power
-  scenes.yaml      scenes:     [...]   the adventure: text, choices, conditions, effects
+  scenes.yaml      scenes:     [...]   the hand-written adventure: text, choices, checks, fights
+  quests.yaml      quests:     {...}   building blocks for generated quests and campaigns
   names.yaml       names:      {...}   name lists for generating characters
   templates.yaml   templates:  {...}   text variants for engine events
 ```
 
-All ten files are required, and no other files are allowed. Each content file holds exactly one
+All eleven files are required, and no other files are allowed. Each content file holds exactly one
 top-level key, named after the file. The folder name must equal the pack `id`.
 
 ## Conventions
@@ -39,6 +40,8 @@ top-level key, named after the file. The folder name must equal the pack `id`.
   entry exists. Leave it out to mean "every era".
 - **Text limits:** names ≤ 60 characters, `tagline` ≤ 160, descriptions ≤ 1200, template
   variants ≤ 400.
+- How the rules use this data (checks, combat, encounters, the quest generator) is explained in
+  [`game-systems.md`](game-systems.md).
 - **Original writing only.** All prose must be newly written for the pack. Proper nouns and setting
   facts are fine; quotes, dialogue and paraphrased passages from the source material are not.
 
@@ -141,32 +144,45 @@ Derived values:
 
 ## `locations.yaml` — the travel graph
 
-| Field                       | Type  | Notes                                                                         |
-| --------------------------- | ----- | ----------------------------------------------------------------------------- |
-| `id`, `name`, `description` |       |                                                                               |
-| `region`                    | text? | A grouping label: "Tatooine", "The Shire".                                    |
-| `eras`                      | id[]? |                                                                               |
-| `danger`                    | 0–5   | 0 means safe (no random encounters).                                          |
-| `connections`               | id[]  | **Two-way**: list each link on either side. A location cannot link to itself. |
-| `encounters`                | id[]  | Enemy ids that can appear here.                                               |
-| `shop`                      | id[]  | Item ids for sale here. Any shop makes the `shop.greeting` template required. |
+| Field                       | Type                                                   | Notes                                                                              |
+| --------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `id`, `name`, `description` |                                                        |                                                                                    |
+| `region`                    | text?                                                  | A grouping label: "Tatooine", "The Shire".                                         |
+| `eras`                      | id[]?                                                  |                                                                                    |
+| `danger`                    | 0–5                                                    | Chance of a random encounter when travelling through: 12% per level. 0 is safe.    |
+| `connections`               | id[]                                                   | **Two-way**: list each link on either side. A location cannot link to itself.      |
+| `encounters`                | `{enemy, weight}[]`                                    | Enemies that can appear here, picked by weight (only those that exist in the era). |
+| `loot`                      | `({item, weight} \| {currency: [min, max], weight})[]` | What can be found here, picked by weight. Used for quest rewards and lucky finds.  |
+| `shop`                      | id[]                                                   | Item ids for sale here. Any shop makes the `shop.greeting` template required.      |
 
 Every location must be reachable from the first role's starting location.
 
+```yaml
+- id: dune-sea
+  danger: 4
+  encounters:
+    - { enemy: womp-rat, weight: 5 } # common
+    - { enemy: tusken-raider, weight: 4 }
+    - { enemy: krayt-dragon, weight: 1 } # rare
+  loot:
+    - { item: krayt-pearl, weight: 1 }
+    - { currency: [5, 25], weight: 2 }
+```
+
 ## `enemies.yaml`
 
-| Field                       | Type               | Notes                                                       |
-| --------------------------- | ------------------ | ----------------------------------------------------------- |
-| `id`, `name`, `description` |                    |                                                             |
-| `faction`                   | id?                |                                                             |
-| `eras`                      | id[]?              |                                                             |
-| `tier`                      | 1–5                | Rough difficulty: 1 is a nuisance, 5 is a legendary threat. |
-| `health`                    | int 1–2000         |                                                             |
-| `attack`                    | int 0–100          |                                                             |
-| `defense`                   | int 0–100          |                                                             |
-| `nameList`                  | id?                | Gives individual enemies personal names.                    |
-| `loot`                      | `{item, chance}[]` | `chance` is greater than 0 and at most 1.                   |
-| `currency`                  | `[min, max]`?      | Money dropped on defeat. `min` must not exceed `max`.       |
+| Field                       | Type               | Notes                                                                                                                                                 |
+| --------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`, `description` |                    |                                                                                                                                                       |
+| `faction`                   | id?                |                                                                                                                                                       |
+| `eras`                      | id[]?              |                                                                                                                                                       |
+| `tier`                      | 1–5                | Rough difficulty: 1 is a nuisance, 5 is a legendary threat. Also the enemy's to-hit bonus in hand-written fights, and how the generator ranks bosses. |
+| `health`                    | int 1–2000         |                                                                                                                                                       |
+| `attack`                    | int 0–100          |                                                                                                                                                       |
+| `defense`                   | int 0–100          |                                                                                                                                                       |
+| `nameList`                  | id?                | Gives individual enemies personal names.                                                                                                              |
+| `loot`                      | `{item, chance}[]` | `chance` is greater than 0 and at most 1.                                                                                                             |
+| `currency`                  | `[min, max]`?      | Money dropped on defeat. `min` must not exceed `max`.                                                                                                 |
 
 ## `items.yaml`
 
@@ -202,6 +218,7 @@ abilities:
     description: ...
     cost: 0
     uses: 2 # times per rest; required when cost is 0
+    cooldown: 1 # optional: rounds to wait before using it again (0–5)
     effect: { kind: damage, amount: 6 }
 ```
 
@@ -212,7 +229,8 @@ user. An ability can only cost power if the pack has a `powerResource`, and a ro
 ## `scenes.yaml` — the adventure
 
 A scene is a block of text plus the choices the player can make. Choices can require
-**conditions** and cause **effects**, and they lead to another scene or to the end.
+**conditions** and cause **effects**. Each choice then does exactly one of three things: go to
+the `next` scene, make a skill `check`, or start a `fight`.
 
 ```yaml
 scenes:
@@ -238,9 +256,31 @@ scenes:
           - power: -3
         result: '"There is no fee," the droid agrees.' # shown after choosing
         next: cantina
+      - text: Slip past while it scans another ship
+        check: # d20 + Agility modifier against 12
+          stat: agility
+          difficulty: 12
+          success: { result: You are three streets away before it looks up., next: cantina }
+          failure: { effects: [{ health: -2 }], next: cantina }
+      - text: Kick it over
+        fight:
+          enemy: tusken-raider # stats default to the enemy's own
+          name: Tusken war leader # optional display name
+          canFlee: true # default true; then "flee" is required
+          win: { result: The rest scatter., next: cantina }
+          flee: { effects: [{ health: -4 }], next: cantina }
       - text: Walk away
         next: end # finishes the adventure
 ```
+
+An **outcome** (`success`, `failure`, `win`, `flee`) is `{ effects?, result?, next }`.
+
+- **Checks** roll d20 + (stat − 3) against `difficulty` (2–30). A natural 20 always succeeds and a
+  natural 1 always fails. The log shows the numbers and the pack's `check.success` /
+  `check.failure` text. As a guide: 8 easy, 12 moderate, 15 hard, 18 heroic.
+- **Fights** are turn-based (see [`game-systems.md`](game-systems.md)). `health`, `attack`,
+  `defense` and `hitBonus` can override the enemy's numbers. Losing a fight ends the adventure;
+  winning collects the enemy's loot and follows `win`.
 
 ### Conditions
 
@@ -278,6 +318,8 @@ An effect is an object with **exactly one** key. Effects run in order.
 | `removeItem: <id>` | removes one of the item (if carried)           |
 | `setFlag: <id>`    | sets a flag                                    |
 | `clearFlag: <id>`  | clears a flag                                  |
+| `rest: true`       | restores health, power and ability uses        |
+| `levelUp: true`    | +1 level, +5 max health, +3 max power if any   |
 
 Health reaching 0 ends the adventure in defeat. `next: end` ends it normally.
 
@@ -293,8 +335,38 @@ unaligned), `{era}`, `{currency}` (plural), `{power}` (only if the pack has a `p
   must match at least one opening; when several match, one is picked with the seeded RNG.
 - Opening `when` conditions may only use `era`, `role` and `faction` (with `all`/`any`/`not`).
 - Every scene needs at least one choice without `when`, so the player can never get stuck.
-- Every scene is reachable from an opening, and every `next` is a scene id or `end`.
+- Every scene is reachable from an opening, and every `next` (including in outcomes) is a scene id
+  or `end`.
+- A fight with `canFlee: true` needs a `flee` outcome; one with `canFlee: false` must not have one.
 - Every flag that is checked or cleared is set by some choice (this catches typos).
+
+## `quests.yaml` — pieces for generated quests
+
+The quest generator assembles quests from these pieces plus the rest of the pack (locations,
+encounters, loot tables, quest items and templates). See [`game-systems.md`](game-systems.md).
+
+```yaml
+quests:
+  givers: # who hands out quests
+    - id: trell
+      name: Trell
+      description: a nervous Bothan information broker # used as "{giver}, {description}, ..."
+      location: mos-eisley
+      faction: hutt-cartels # optional; givers of the player's faction are favoured
+      eras: [galactic-civil-war] # optional
+  people: # rescue and escort targets: "Mira Valen, a stranded freighter pilot"
+    nameList: galactic
+    descriptions: [a stranded freighter pilot, a village healer] # at least 2
+  mysteries: # things to investigate, as noun phrases
+    - lights moving in the old ruins at night # at least 2
+  bosses: [sith-acolyte, wampa, sith-lord] # enemies that can lead a quest
+```
+
+- The **final boss** of a campaign is the highest-tier boss that exists in the player's era, so
+  give each era a strong one (tier 4–5).
+- **Retrieve** quests need at least one `quest`-type item in `items.yaml` for the era.
+- Every era needs at least one giver, one boss and two locations. Givers from villainous factions
+  are only used for players of that faction.
 
 ## `names.yaml`
 
@@ -321,26 +393,53 @@ templates:
 Placeholders are written `{name}`. Write `{{` or `}}` for a literal brace. Each key only gets the
 placeholders listed below; any other placeholder is an error.
 
-| Key                  | Required           | Placeholders                       |
-| -------------------- | ------------------ | ---------------------------------- |
-| `intro`              | yes                | `player` `role` `location` `era`   |
-| `travel.depart`      | yes                | `player` `from` `to`               |
-| `travel.arrive`      | yes                | `player` `location`                |
-| `combat.start`       | yes                | `player` `enemy` `location`        |
-| `combat.playerHit`   | yes                | `player` `enemy` `damage` `weapon` |
-| `combat.playerMiss`  | yes                | `player` `enemy` `weapon`          |
-| `combat.enemyHit`    | yes                | `player` `enemy` `damage`          |
-| `combat.enemyMiss`   | yes                | `player` `enemy`                   |
-| `combat.victory`     | yes                | `player` `enemy`                   |
-| `combat.defeat`      | yes                | `player` `enemy`                   |
-| `combat.flee`        | yes                | `player` `enemy`                   |
-| `power.use`          | if `powerResource` | `player` `power` `amount` `target` |
-| `power.insufficient` | if `powerResource` | `player` `power`                   |
-| `loot.item`          | yes                | `player` `item`                    |
-| `loot.currency`      | yes                | `player` `amount` `currency`       |
-| `rest`               | yes                | `player` `location`                |
-| `level.up`           | yes                | `player` `level`                   |
-| `shop.greeting`      | if any shop        | `player` `location` `currency`     |
+| Key                                                       | Required           | Placeholders                                           |
+| --------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
+| `intro`                                                   | yes                | `player` `role` `location` `era`                       |
+| `travel.depart`                                           | yes                | `player` `from` `to`                                   |
+| `travel.arrive`                                           | yes                | `player` `location`                                    |
+| `combat.start`                                            | yes                | `player` `enemy` `location`                            |
+| `combat.playerHit`                                        | yes                | `player` `enemy` `damage` `weapon`                     |
+| `combat.playerMiss`                                       | yes                | `player` `enemy` `weapon`                              |
+| `combat.enemyHit`                                         | yes                | `player` `enemy` `damage`                              |
+| `combat.enemyMiss`                                        | yes                | `player` `enemy`                                       |
+| `combat.victory`                                          | yes                | `player` `enemy`                                       |
+| `combat.defeat`                                           | yes                | `player` `enemy`                                       |
+| `combat.flee`                                             | yes                | `player` `enemy`                                       |
+| `power.use`                                               | if `powerResource` | `player` `power` `amount` `target`                     |
+| `power.insufficient`                                      | if `powerResource` | `player` `power`                                       |
+| `loot.item`                                               | yes                | `player` `item`                                        |
+| `loot.currency`                                           | yes                | `player` `amount` `currency`                           |
+| `rest`                                                    | yes                | `player` `location`                                    |
+| `level.up`                                                | yes                | `player` `level`                                       |
+| `shop.greeting`                                           | if any shop        | `player` `location` `currency`                         |
+| `check.success`                                           | yes                | `player` `stat` `roll` `modifier` `total` `difficulty` |
+| `check.failure`                                           | yes                | `player` `stat` `roll` `modifier` `total` `difficulty` |
+| `combat.fleeFail`                                         | yes                | `player` `enemy`                                       |
+| `ability.use`                                             | yes                | `player` `ability` `target`                            |
+| `item.use`                                                | yes                | `player` `item`                                        |
+| `quest.offer`                                             | yes                | `player` `giver` `description` `location`              |
+| `quest.goal.rescue`                                       | yes                | `player` `giver` `target` `location`                   |
+| `quest.goal.retrieve`                                     | yes                | `player` `giver` `item` `location`                     |
+| `quest.goal.escort`                                       | yes                | `player` `giver` `target` `location`                   |
+| `quest.goal.investigate`                                  | yes                | `player` `giver` `mystery` `location`                  |
+| `quest.goal.defeat`                                       | yes                | `player` `giver` `enemy` `location`                    |
+| `complication.might` / `.agility` / `.wits` / `.presence` | yes                | `player` `location`                                    |
+| `complication.ambush`                                     | yes                | `player` `enemy` `location`                            |
+| `quest.boss`                                              | yes                | `player` `enemy` `location`                            |
+| `quest.done.rescue`                                       | yes                | `player` `giver` `target`                              |
+| `quest.done.retrieve`                                     | yes                | `player` `giver` `item`                                |
+| `quest.done.escort`                                       | yes                | `player` `giver` `target` `location`                   |
+| `quest.done.investigate`                                  | yes                | `player` `giver` `mystery`                             |
+| `quest.done.defeat`                                       | yes                | `player` `giver` `enemy`                               |
+| `campaign.intro`                                          | yes                | `player` `role` `era` `enemy`                          |
+| `campaign.finale`                                         | yes                | `player` `enemy` `location`                            |
+| `campaign.victory`                                        | yes                | `player` `enemy`                                       |
+
+Generated quests are written entirely from these templates (plus location descriptions), which is
+what makes them sound like the universe; the engine adds only short button labels such as
+"Accept" or "Rely on your Lore". The UI shows a check's numbers itself, so `check.*` templates
+read best as narration ("{player} pulls it off."), though the numbers are available.
 
 `power.*` templates are not allowed in packs without a `powerResource`. Aim for 2–4 variants per key
 so that repeated events don't read the same every time.
@@ -357,14 +456,16 @@ Every error names the file, a path inside the assembled pack, and a message:
 
 What gets checked:
 
-1. **Files**: all ten are present, there are no extra files, the YAML parses, and each file
+1. **Files**: all eleven are present, there are no extra files, the YAML parses, and each file
    holds only its own key.
 2. **Shape**: required fields, types, ranges, id format and unknown fields (Zod).
 3. **Semantics**:
    - ids are unique in each collection, and every reference resolves (eras, factions, locations,
      enemies, items, abilities, scenes, name lists), including inside conditions and effects
    - role factions are playable and exist in the role's eras; abilities fit the role's power use
-   - the scene rules above, including opening coverage for every playable character
+   - the scene rules above (including checks, fights and outcomes) and opening coverage for every
+     playable character
+   - encounter and loot tables, and `quests.yaml` references and per-era coverage
    - every location is reachable
    - starting locations exist in the role's eras
    - power fields agree with `powerResource`
@@ -378,5 +479,5 @@ What gets checked:
 2. Write original content.
 3. Run `npm run validate:packs -- <new-id>` until it passes.
 4. Run `npm test`. Among other things, it plays every era/faction/role combination through the
-   scenes to an ending with seeded random choices.
+   pack's own scenes, and generates, verifies and wins campaigns for each of them.
 5. Run `npm run dev`. The pack appears on the library shelf automatically, with no code changes.

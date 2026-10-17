@@ -28,3 +28,8 @@ items:
     description: A wolf pelt.
     type: trinket
     value: 3
+  - id: map
+    name: Old Map
+    description: A map to something.
+    type: quest
+    value: 0

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyEffect, applyEffects } from './effects';
-import { mage, makeState } from './testHelpers';
+import type { SceneEffect } from '../pack/schema';
+import * as fx from './effects';
+import type { GameState } from './state';
+import { mage, makeState, pack } from './testHelpers';
+
+const applyEffect = (s: GameState, e: SceneEffect) => fx.applyEffect(s, e, pack);
+const applyEffects = (s: GameState, e: SceneEffect[]) => fx.applyEffects(s, e, pack);
 
 describe('applyEffect', () => {
   it('changes health and clamps it to [0, max]', () => {
@@ -66,6 +71,24 @@ describe('applyEffect', () => {
     ]);
     expect(out.character.currency).toBe(3);
     expect(out.character.inventory.tonic).toBe(1);
+  });
+
+  it('rests fully: health, power and ability uses', () => {
+    const tired = applyEffects(makeState(mage()), [{ health: -10 }, { power: -10 }]);
+    const used = { ...tired, character: { ...tired.character, abilityUses: { 'second-wind': 0 } } };
+    const rested = applyEffect(used, { rest: true }).character;
+    expect(rested.health).toBe(rested.maxHealth);
+    expect(rested.power).toBe(rested.maxPower);
+    expect(rested.abilityUses).toEqual({ 'second-wind': 1 });
+  });
+
+  it('levels up: +5 max health, +3 max power for power users only', () => {
+    const m = applyEffect(makeState(mage()), { levelUp: true }).character;
+    expect(m.level).toBe(2);
+    expect(m.maxHealth).toBe(mage().maxHealth + fx.LEVEL_UP.health);
+    expect(m.maxPower).toBe(mage().maxPower + fx.LEVEL_UP.power);
+    const s = applyEffect(makeState(), { levelUp: true }).character;
+    expect(s.maxPower).toBe(0);
   });
 
   it('throws on an empty effect', () => {

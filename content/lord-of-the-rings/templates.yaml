@@ -54,3 +54,80 @@ templates:
   shop.greeting:
     - '"Good day to you, {player}! Welcome to {location}. We deal in {currency}, honest weight."'
     - 'A trader in {location} looks {player} up and down. "Coin first, {currency} only."'
+  check.success:
+    - '{player} manages it, though it is a near thing.'
+    - 'Fortune favours {player}, this once.'
+    - 'With steady hands and a steadier heart, {player} sees it through.'
+  check.failure:
+    - 'It is not enough, and {player} pays a price for trying.'
+    - 'Luck is elsewhere today. {player} grits their teeth and goes on.'
+    - '{player} stumbles, and the road takes its toll.'
+  combat.fleeFail:
+    - '{player} turns to run, but {enemy} is quicker.'
+    - 'There is no slipping away from {enemy} this time.'
+  ability.use:
+    - '{player} calls on {ability}, and {target} feels it.'
+    - 'With {ability}, {player} turns the fight, if only for a moment.'
+  item.use:
+    - '{player} takes out the {item} and makes good use of it.'
+    - "A moment's pause for the {item}, and {player} is ready again."
+  quest.offer:
+    - 'In {location}, {giver}, {description}, comes looking for {player}.'
+    - '{giver}, {description}, beckons {player} to a quiet corner of {location}.'
+  quest.goal.rescue:
+    - '"{target} has been taken," {giver} says. "Somewhere in {location}. Will you go?"'
+    - '{giver} begs {player} to find {target}, last seen near {location}.'
+  quest.goal.retrieve:
+    - '{giver} speaks of the {item}, lost in {location}, and how much it would mean to have it back.'
+    - '"The {item} lies in {location}," says {giver}. "It must not stay there."'
+  quest.goal.escort:
+    - '{giver} asks that {target} be brought safely to {location}. The roads are not what they were.'
+    - '"Walk with {target} as far as {location}," says {giver}. "And keep your blade close."'
+  quest.goal.investigate:
+    - '{giver} is troubled by {mystery}, near {location}. Someone ought to learn the truth.'
+    - '"There is talk of {mystery}," says {giver}. "Go to {location}, and see."'
+  quest.goal.defeat:
+    - '{giver} speaks quietly of {enemy}, and of what it has done near {location}. It must be ended.'
+    - '"{enemy} has made {location} its lair," says {giver}. "No one is safe while it lives."'
+  complication.might:
+    - 'A great stone has fallen across the path through {location}.'
+    - 'A swollen stream cuts across {location}, too deep and too fast for wading.'
+  complication.agility:
+    - 'The only way on through {location} is a crumbling ledge over a long fall.'
+    - 'Brambles and loose scree choke the path through {location}.'
+  complication.wits:
+    - 'The trail through {location} vanishes among old stones and older tracks.'
+    - 'Mist rolls over {location}, and every direction looks the same.'
+  complication.presence:
+    - 'A band of wary folk in {location} will not let {player} pass without good reason.'
+    - "A sullen gatekeeper in {location} wants to know what {player}'s business is."
+  complication.ambush:
+    - '{enemy} bursts from cover in {location} with a howl.'
+    - 'The silence in {location} breaks all at once: {enemy} is upon {player}.'
+  quest.boss:
+    - 'In the heart of {location}, {enemy} waits, and it has been waiting for {player}.'
+    - '{enemy} rises from the shadows of {location}. There will be no going around this.'
+  quest.done.rescue:
+    - '{target} is home, thin and tired but alive. {giver} cannot thank {player} enough.'
+    - "{giver} weeps to see {target} walk through the door, and presses {player}'s hand."
+  quest.done.retrieve:
+    - '{player} lays the {item} before {giver}, who handles it as if it were made of glass.'
+    - '{giver} takes the {item} from {player} with shaking hands. "I never thought to see it again."'
+  quest.done.escort:
+    - '{target} reaches {location} safely. {giver} sends word of thanks, and something more besides.'
+    - '{target} is safe in {location}, and {giver} will not forget it.'
+  quest.done.investigate:
+    - '{player} tells {giver} the truth of {mystery}. It is stranger than either of them hoped.'
+    - '{giver} listens long while {player} explains {mystery}, and then sits very still.'
+  quest.done.defeat:
+    - 'News that {enemy} is no more travels fast, and {giver} meets {player} with open arms.'
+    - '{enemy} is ended. {giver} calls for a feast, and {player} is seated in the place of honour.'
+  campaign.intro:
+    - 'It is the time of {era}. {player}, {role}, has heard the name {enemy} spoken in whispers on every road. Sooner or later, someone will have to answer it.'
+    - 'In the days of {era}, {player} the {role} sets out with no grand purpose, but {enemy} is stirring, and roads have a way of leading where they must.'
+  campaign.finale:
+    - 'The long road ends in {location}. {enemy} is here, and there is nowhere left to turn aside.'
+    - 'At last, in {location}, {player} stands before {enemy}.'
+  campaign.victory:
+    - '{enemy} is fallen. In inns and halls across the land, songs begin to be made about {player}.'
+    - 'It is done. {enemy} troubles the world no more, and {player} can rest at last.'

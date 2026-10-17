@@ -1,0 +1,17 @@
+quests:
+  givers:
+    - id: mayor
+      name: The Mayor
+      description: a tired official
+      location: town
+      faction: guard
+    - id: sage
+      name: The Sage
+      description: a quiet scholar
+      location: tower
+      eras: [late]
+  people:
+    nameList: common
+    descriptions: [a miller, a courier]
+  mysteries: [lights on the hill, a missing bell]
+  bosses: [bandit, ogre]

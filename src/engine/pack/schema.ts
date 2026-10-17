@@ -57,6 +57,7 @@ export const DEFAULT_TERMS = {
   level: 'Level',
   inventory: 'Inventory',
   abilities: 'Abilities',
+  unarmed: 'bare hands',
   stats: {
     might: { name: 'Might', description: 'Strength and toughness. Raises your maximum health.' },
     agility: { name: 'Agility', description: 'Speed, balance and aim.' },
@@ -71,6 +72,7 @@ export const DEFAULT_TERMS = {
   level: string;
   inventory: string;
   abilities: string;
+  unarmed: string;
   stats: Record<Stat, { name: string; description: string }>;
 };
 
@@ -112,6 +114,42 @@ export const TEMPLATE_KEYS = {
   rest: { placeholders: ['player', 'location'], required: true },
   'level.up': { placeholders: ['player', 'level'], required: true },
   'shop.greeting': { placeholders: ['player', 'location', 'currency'], required: false },
+  // Skill checks and combat extras
+  'check.success': {
+    placeholders: ['player', 'stat', 'roll', 'modifier', 'total', 'difficulty'],
+    required: true,
+  },
+  'check.failure': {
+    placeholders: ['player', 'stat', 'roll', 'modifier', 'total', 'difficulty'],
+    required: true,
+  },
+  'combat.fleeFail': { placeholders: ['player', 'enemy'], required: true },
+  'ability.use': { placeholders: ['player', 'ability', 'target'], required: true },
+  'item.use': { placeholders: ['player', 'item'], required: true },
+  // Generated quests and campaigns
+  'quest.offer': { placeholders: ['player', 'giver', 'description', 'location'], required: true },
+  'quest.goal.rescue': { placeholders: ['player', 'giver', 'target', 'location'], required: true },
+  'quest.goal.retrieve': { placeholders: ['player', 'giver', 'item', 'location'], required: true },
+  'quest.goal.escort': { placeholders: ['player', 'giver', 'target', 'location'], required: true },
+  'quest.goal.investigate': {
+    placeholders: ['player', 'giver', 'mystery', 'location'],
+    required: true,
+  },
+  'quest.goal.defeat': { placeholders: ['player', 'giver', 'enemy', 'location'], required: true },
+  'complication.might': { placeholders: ['player', 'location'], required: true },
+  'complication.agility': { placeholders: ['player', 'location'], required: true },
+  'complication.wits': { placeholders: ['player', 'location'], required: true },
+  'complication.presence': { placeholders: ['player', 'location'], required: true },
+  'complication.ambush': { placeholders: ['player', 'enemy', 'location'], required: true },
+  'quest.boss': { placeholders: ['player', 'enemy', 'location'], required: true },
+  'quest.done.rescue': { placeholders: ['player', 'giver', 'target'], required: true },
+  'quest.done.retrieve': { placeholders: ['player', 'giver', 'item'], required: true },
+  'quest.done.escort': { placeholders: ['player', 'giver', 'target', 'location'], required: true },
+  'quest.done.investigate': { placeholders: ['player', 'giver', 'mystery'], required: true },
+  'quest.done.defeat': { placeholders: ['player', 'giver', 'enemy'], required: true },
+  'campaign.intro': { placeholders: ['player', 'role', 'era', 'enemy'], required: true },
+  'campaign.finale': { placeholders: ['player', 'enemy', 'location'], required: true },
+  'campaign.victory': { placeholders: ['player', 'enemy'], required: true },
 } as const satisfies Record<
   string,
   { placeholders: readonly string[]; required: boolean | 'power' }
@@ -182,6 +220,8 @@ export const Terms = z.strictObject({
   level: Name.optional(),
   inventory: Name.optional(),
   abilities: Name.optional(),
+  /** What the character fights with when carrying no weapon: "bare hands". */
+  unarmed: Name.optional(),
   stats: z
     .strictObject({
       might: StatTerm.optional(),
@@ -253,8 +293,20 @@ export const Location = z.strictObject({
   danger: z.number().int().min(0).max(5),
   /** Two-way links: listing a connection on either side is enough. */
   connections: z.array(Id).default([]),
-  /** Enemy ids that may appear here. */
-  encounters: z.array(Id).default([]),
+  /** Enemies that may appear here, picked by weight. */
+  encounters: z.array(z.strictObject({ enemy: Id, weight: PositiveInt.max(100) })).default([]),
+  /** What can be found here, picked by weight: an item, or an amount of money. */
+  loot: z
+    .array(
+      z.union([
+        z.strictObject({ item: Id, weight: PositiveInt.max(100) }),
+        z.strictObject({
+          currency: z.tuple([PositiveInt, PositiveInt]),
+          weight: PositiveInt.max(100),
+        }),
+      ]),
+    )
+    .default([]),
   /** Item ids sold here. A non-empty shop requires the `shop.greeting` template. */
   shop: z.array(Id).default([]),
 });
@@ -312,6 +364,8 @@ export const Ability = z.strictObject({
   description: LongText,
   cost: NonNegInt.max(100),
   uses: PositiveInt.max(10).optional(),
+  /** Rounds to wait after using it in combat before it can be used again. */
+  cooldown: NonNegInt.max(5).default(0),
   effect: Effect,
 });
 
@@ -406,6 +460,10 @@ export interface SceneEffect {
   removeItem?: string;
   setFlag?: string;
   clearFlag?: string;
+  /** Full rest: restores health, power and ability uses. */
+  rest?: true;
+  /** Gain a level: +5 max health, +3 max power for power users. */
+  levelUp?: true;
 }
 export const EFFECT_KEYS = [
   'health',
@@ -415,6 +473,8 @@ export const EFFECT_KEYS = [
   'removeItem',
   'setFlag',
   'clearFlag',
+  'rest',
+  'levelUp',
 ] as const satisfies readonly (keyof SceneEffect)[];
 
 const Delta = z
@@ -433,6 +493,8 @@ export const SceneEffect: z.ZodType<SceneEffect> = z
     removeItem: Id.optional(),
     setFlag: Id.optional(),
     clearFlag: Id.optional(),
+    rest: z.literal(true).optional(),
+    levelUp: z.literal(true).optional(),
   })
   .superRefine((e, ctx) => {
     const keys = Object.keys(e);
@@ -447,6 +509,44 @@ export const SceneEffect: z.ZodType<SceneEffect> = z
 /** A paragraph is plain text, or text shown only when its condition holds. */
 export const Paragraph = z.union([SceneText, z.strictObject({ text: SceneText, when: Condition })]);
 
+/** Where a skill check or fight leads: effects, optional text, then the next scene. */
+export const Outcome = z.strictObject({
+  effects: z.array(SceneEffect).default([]),
+  result: SceneText.optional(),
+  next: Id,
+});
+
+/** d20 + stat modifier against a difficulty. */
+export const SkillCheck = z.strictObject({
+  stat: z.enum(STATS),
+  difficulty: z.number().int().min(2).max(30),
+  success: Outcome,
+  failure: Outcome,
+});
+
+/**
+ * A fight against a pack enemy. Stats default to the enemy's own; generated quests override
+ * them to fit the character. Losing the fight ends the adventure in defeat.
+ */
+export const Fight = z.strictObject({
+  enemy: Id,
+  /** Display name, e.g. a personal name from the enemy's name list. */
+  name: Name.optional(),
+  health: PositiveInt.max(5000).optional(),
+  attack: NonNegInt.max(200).optional(),
+  defense: NonNegInt.max(30).optional(),
+  /** Added to the enemy's d20 attack roll. Defaults to its tier. */
+  hitBonus: z.number().int().min(-5).max(30).optional(),
+  canFlee: z.boolean().default(true),
+  win: Outcome,
+  /** Where fleeing leads. Required when canFlee is true. */
+  flee: Outcome.optional(),
+});
+
+/**
+ * A choice applies its `effects` (costs), then does exactly one of: go to `next`, make a
+ * skill `check`, or start a `fight`.
+ */
 export const Choice = z.strictObject({
   text: ShortText,
   /** The choice can only be taken when this holds. */
@@ -457,7 +557,9 @@ export const Choice = z.strictObject({
   /** Optional text shown after the choice is made. */
   result: SceneText.optional(),
   /** Next scene id, or `end` to finish the adventure. */
-  next: Id,
+  next: Id.optional(),
+  check: SkillCheck.optional(),
+  fight: Fight.optional(),
 });
 
 export const Scene = z.strictObject({
@@ -476,6 +578,36 @@ export const Scene = z.strictObject({
 export const END_SCENE = 'end';
 
 // ---------------------------------------------------------------------------
+// quests.yaml: building blocks for generated quests
+// ---------------------------------------------------------------------------
+
+export const GOAL_TYPES = ['rescue', 'retrieve', 'escort', 'investigate', 'defeat'] as const;
+export type GoalType = (typeof GOAL_TYPES)[number];
+
+export const QuestGiver = z.strictObject({
+  id: Id,
+  name: Name,
+  /** A short phrase: "a nervous Bothan information broker". */
+  description: ShortText,
+  location: Id,
+  faction: Id.optional(),
+  eras: EraList,
+});
+
+export const Quests = z.strictObject({
+  givers: z.array(QuestGiver).min(1),
+  /** People to rescue or escort: a name from `nameList`, plus one of `descriptions`. */
+  people: z.strictObject({
+    nameList: Id,
+    descriptions: z.array(ShortText).min(2),
+  }),
+  /** Mysteries to investigate, as noun phrases: "lights moving on the old ridge". */
+  mysteries: z.array(ShortText).min(2),
+  /** Enemy ids that can lead a quest. The highest-tier one becomes the campaign's final boss. */
+  bosses: z.array(Id).min(1),
+});
+
+// ---------------------------------------------------------------------------
 // Assembled pack
 // ---------------------------------------------------------------------------
 
@@ -487,6 +619,7 @@ export const Pack = Manifest.extend({
   items: z.array(Item).default([]),
   abilities: z.array(Ability).min(1),
   scenes: z.array(Scene).min(1),
+  quests: Quests,
   names: NameLists.refine((v) => Object.keys(v).length > 0, 'define at least one name list'),
   templates: Templates,
 });
@@ -504,6 +637,11 @@ export type Scene = z.infer<typeof Scene>;
 export type Choice = z.infer<typeof Choice>;
 export type Paragraph = z.infer<typeof Paragraph>;
 export type PowerResource = z.infer<typeof PowerResource>;
+export type Outcome = z.infer<typeof Outcome>;
+export type SkillCheck = z.infer<typeof SkillCheck>;
+export type Fight = z.infer<typeof Fight>;
+export type QuestGiver = z.infer<typeof QuestGiver>;
+export type Quests = z.infer<typeof Quests>;
 export type Pack = z.infer<typeof Pack>;
 
 /**
@@ -519,6 +657,7 @@ export const PACK_FILES = {
   'items.yaml': ['items'],
   'abilities.yaml': ['abilities'],
   'scenes.yaml': ['scenes'],
+  'quests.yaml': ['quests'],
   'names.yaml': ['names'],
   'templates.yaml': ['templates'],
 } as const satisfies Record<string, readonly string[]>;

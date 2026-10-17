@@ -8,6 +8,7 @@ export interface Terms {
   level: string;
   inventory: string;
   abilities: string;
+  unarmed: string;
   currency: Manifest['currency'];
   power: PowerResource | null;
   stats: Record<Stat, { name: string; description: string }>;
@@ -28,6 +29,7 @@ export function resolveTerms(pack: Manifest): Terms {
     level: t.level ?? DEFAULT_TERMS.level,
     inventory: t.inventory ?? DEFAULT_TERMS.inventory,
     abilities: t.abilities ?? DEFAULT_TERMS.abilities,
+    unarmed: t.unarmed ?? DEFAULT_TERMS.unarmed,
     currency: pack.currency,
     power: pack.powerResource,
     stats,

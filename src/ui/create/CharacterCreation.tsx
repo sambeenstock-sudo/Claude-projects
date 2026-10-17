@@ -28,8 +28,10 @@ import { accentOf, inkFor } from '../library/spineStyle';
 interface Props {
   pack: Pack;
   onCancel: () => void;
-  onCreate: (character: Character) => void;
+  onCreate: (character: Character, mode: PlayMode) => void;
 }
+
+export type PlayMode = 'story' | 'campaign';
 
 const NO_FACTION = '';
 const STANCE_LABEL = { heroic: 'Heroic', neutral: 'Neutral', villainous: 'Villainous' } as const;
@@ -68,7 +70,7 @@ export function CharacterCreation({ pack, onCancel, onCreate }: Props) {
     }
   };
 
-  const begin = () => {
+  const begin = (mode: PlayMode) => {
     if (!role || !factionValid) return;
     const result = createCharacter(pack, {
       name,
@@ -77,7 +79,7 @@ export function CharacterCreation({ pack, onCancel, onCreate }: Props) {
       role: role.id,
       allocation,
     });
-    if (result.ok) onCreate(result.character);
+    if (result.ok) onCreate(result.character, mode);
     else setErrors(result.errors);
   };
 
@@ -314,9 +316,24 @@ export function CharacterCreation({ pack, onCancel, onCreate }: Props) {
               ))}
             </ul>
           )}
-          <button type="button" className="begin" disabled={!role || left < 0} onClick={begin}>
-            Begin adventure
-          </button>
+          <div className="begin-group">
+            <button
+              type="button"
+              className="begin"
+              disabled={!role || left < 0}
+              onClick={() => begin('campaign')}
+            >
+              Generate a campaign
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              disabled={!role || left < 0}
+              onClick={() => begin('story')}
+            >
+              Play the story instead
+            </button>
+          </div>
         </aside>
       </div>
     </div>

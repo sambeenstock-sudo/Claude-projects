@@ -19,3 +19,10 @@ enemies:
     defense: 2
     nameList: common
     currency: [2, 8]
+  - id: ogre
+    name: Ogre
+    description: A lumbering brute.
+    tier: 3
+    health: 40
+    attack: 8
+    defense: 2

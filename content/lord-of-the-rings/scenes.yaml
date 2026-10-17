@@ -95,13 +95,19 @@ scenes:
           quiet.
     choices:
       - text: Follow the tracks leading north
-        when: { stat: { wits: 5 } }
-        effects:
-          - setFlag: found-trail
-        result: >-
-          Heavy iron-shod boots, perhaps a dozen, dragging something between
-          them. They are not trying to hide.
-        next: orc-camp
+        check:
+          stat: wits
+          difficulty: 11
+          success:
+            effects:
+              - setFlag: found-trail
+            result: >-
+              Heavy iron-shod boots, perhaps a dozen, dragging something
+              between them. They are not trying to hide.
+            next: orc-camp
+          failure:
+            result: The tracks vanish in a stretch of stony ground. You climb the hill instead.
+            next: ruins
       - text: Search the ruins on the summit
         next: ruins
 
@@ -123,6 +129,22 @@ scenes:
           One swing, and the warg thinks better of it. Inside the satchel, a
           sealed letter has survived.
         next: orc-camp
+      - text: Stand and fight the warg
+        fight:
+          enemy: warg
+          win:
+            effects:
+              - addItem: sealed-letter
+              - setFlag: found-trail
+            result: >-
+              The warg lies still. Inside the satchel, a sealed letter has
+              survived, and fresh tracks lead north.
+            next: orc-camp
+          flee:
+            effects:
+              - setFlag: found-trail
+            result: You scramble down the far side of the hill, empty-handed, onto a trail of iron-shod boots.
+            next: orc-camp
       - text: Grab the satchel and run
         effects:
           - health: -6
@@ -152,10 +174,20 @@ scenes:
           seeing who is shooting.
         next: rescue
       - text: Creep in and cut him loose
-        when: { all: [{ flag: found-trail }, { stat: { agility: 6 } }] }
-        result: >-
-          You are in and out before the orcs finish their argument.
-        next: rescue
+        when: { flag: found-trail }
+        check:
+          stat: agility
+          difficulty: 12
+          success:
+            result: You are in and out before the orcs finish their argument.
+            next: rescue
+          failure:
+            effects:
+              - health: -6
+            result: >-
+              A twig snaps. You drag Haldan clear under a hail of blows and
+              curses, and lose them in the dark.
+            next: rescue
       - text: Fill the hollow with pipe-weed smoke
         when: { item: pipe-weed }
         effects:

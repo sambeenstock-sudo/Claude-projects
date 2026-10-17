@@ -10,9 +10,9 @@ of the Rings, Mass Effect, …) from a library and plays a generated adventure i
 - TypeScript, React + Vite. No backend, and **no AI at runtime**: all text comes from pack content
   and engine templates.
 - Each universe is a data-only **universe pack**: one folder of YAML files in `/content`.
-- Current status: the library, character creation (era → faction → role → point-buy) and the scene
-  system (text, conditional choices, effects, character sheet) are built. Travel, combat and
-  saving are next.
+- Current status: library, character creation, the scene system, skill checks, turn-based combat,
+  weighted encounters and loot, and a quest/campaign generator are built. Saving, shops and
+  free-roaming travel are next. How the rules work: `docs/game-systems.md`.
 
 ## The rules
 
@@ -27,7 +27,9 @@ These are non-negotiable. Check every change against them.
 3. **All randomness uses the seedable RNG** (`src/engine/rng.ts`: `createRng(seed)`). Never call
    `Math.random()`; ESLint bans it. Pass an `Rng` into anything that needs randomness, so a run can
    be reproduced from its seed. Only the UI edge may read the clock, and only to pick a seed (the
-   library's "Surprise me", name suggestions, and the seed passed to `startGame`).
+   library's "Surprise me", name suggestions, and the run seed). Rolls made during play use the
+   RNG state stored in `GameState`; the campaign generator uses its own stream derived from the
+   seed, and the same seed must be passed to `generateCampaign` and `startGame`.
 4. **Game logic has tests.** Every engine module, and every pure function in UI code (such as
    `filterPacks`), gets Vitest tests next to it (`*.test.ts`). Use fixed seeds in tests.
 5. **Pack text is original writing, never copied from source material.** Proper nouns and setting
@@ -42,15 +44,20 @@ These are non-negotiable. Check every change against them.
 ├── content/                 # universe packs, one folder each (YAML only)
 │   ├── star-wars/
 │   └── lord-of-the-rings/
-├── docs/pack-schema.md      # human docs for the pack format, kept in sync with schema.ts
+├── docs/
+│   ├── pack-schema.md       # the pack format, kept in sync with schema.ts
+│   └── game-systems.md      # checks, combat, encounters, the quest generator, balance
 ├── scripts/validate-packs.ts# CLI validator (npm run validate:packs)
 └── src/
     ├── engine/              # universe-agnostic, framework-free, pure TS
     │   ├── rng.ts           # seedable RNG (mulberry32)
+    │   ├── dice.ts          # d20 skill checks and odds
     │   ├── terms.ts         # the universe's own words (defaults + pack overrides)
-    │   ├── text/template.ts # {placeholder} templates
+    │   ├── text/            # {placeholder} templates; say() renders a pack template
     │   ├── character/       # point-buy and character creation
-    │   ├── scene/           # conditions, effects, the scene runner, GameState
+    │   ├── combat/          # turn-based combat, encounter/loot tables, routes, balance
+    │   ├── scene/           # conditions, effects, the scene runner, GameState, scene verifier
+    │   ├── quest/           # campaign generator, campaign verifier, reference auto-player
     │   └── pack/
     │       ├── schema.ts    # Zod schema + engine vocabulary: the single source of truth
     │       ├── assemble.ts  # YAML files → one raw object (no I/O)
@@ -60,11 +67,11 @@ These are non-negotiable. Check every change against them.
     ├── content/             # app-side pack loading
     │   ├── loadPacks.ts     # Vite import.meta.glob loader (manifests eager, rest lazy)
     │   ├── node/readPacks.ts# fs reader for the CLI and tests
-    │   └── playthrough.test.ts # plays every character combination of every pack to an end
+    │   └── playthrough.test.ts # every character × every pack: story + generated campaigns
     └── ui/                  # React components
         ├── library/         # library screen (shelf, filters, search, surprise, detail drawer)
         ├── create/          # character creation screen
-        └── game/            # scene/story screen and character sheet
+        └── game/            # story log, combat panel, quest journal, character sheet
 ```
 
 ## Common commands
@@ -82,7 +89,7 @@ These are non-negotiable. Check every change against them.
 
 - The schema is in `src/engine/pack/schema.ts`; the docs are in `docs/pack-schema.md`. **Change
   both together.**
-- To add a universe, create `content/<id>/` with all ten files, then run
+- To add a universe, create `content/<id>/` with all eleven files, then run
   `npm run validate:packs -- <id>`. No code changes are needed; the library picks it up
   automatically.
 - When a schema change affects existing packs, update every pack in the same change and keep
@@ -91,6 +98,10 @@ These are non-negotiable. Check every change against them.
   condition and scene-effect keys, template keys with their placeholders). Packs only supply
   flavour within that vocabulary, and rename things for players through `terms`.
 - Never show engine words to players where a pack term exists: use `resolveTerms(pack)` for labels.
+- Generated quests must stay completable. Changes to combat, balance, the generator or the
+  reference player must keep `src/content/playthrough.test.ts` and `src/engine/quest/*.test.ts`
+  green, including the "easing is rare" check. Don't fix a failing completability test by
+  weakening the verifier or the test; fix the balance or the generator.
 
 ## Conventions
 

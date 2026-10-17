@@ -63,3 +63,80 @@ templates:
   shop.greeting:
     - '"Welcome to {location}, friend. Prices in {currency}, and no haggling." {player} begins haggling at once.'
     - 'A merchant droid swivels toward {player}. "Goods for sale. All transactions in {currency}."'
+  check.success:
+    - '{player} pulls it off. Smooth. Very smooth.'
+    - 'It works, and nobody is more surprised than {player}.'
+    - '{player} makes it look easy, which it was not.'
+  check.failure:
+    - '{player} has a bad feeling about this, and it turns out to be right.'
+    - 'Not today. {player} pays for it.'
+    - 'It goes wrong in the most {player}-like way possible.'
+  combat.fleeFail:
+    - '{player} breaks for cover, but {enemy} cuts off the escape.'
+    - 'No way out: {enemy} has {player} pinned down.'
+  ability.use:
+    - '{player} uses {ability}. {target} never saw it coming.'
+    - '{ability}: {player} makes it look easy, and {target} feels it.'
+  item.use:
+    - '{player} fumbles out a {item} and puts it to use.'
+    - 'One {item}, used fast. {player} feels better already.'
+  quest.offer:
+    - '{giver}, {description}, finds {player} in {location} and lowers their voice.'
+    - 'In {location}, {player} is approached by {giver}, {description}. There is a job.'
+  quest.goal.rescue:
+    - '"They have taken {target}," says {giver}. "Somewhere in {location}. Bring them back."'
+    - '{giver} needs {target} pulled out of {location} before it is too late.'
+  quest.goal.retrieve:
+    - '{giver} wants the {item}, last seen in {location}. No questions, good pay.'
+    - '"The {item} is in {location}," says {giver}. "Get it before anyone else does."'
+  quest.goal.escort:
+    - '{giver} needs {target} delivered safely to {location}. Several people would rather they did not arrive.'
+    - '"Get {target} to {location}," says {giver}. "Alive, ideally."'
+  quest.goal.investigate:
+    - '{giver} wants to know the truth about {mystery}, near {location}.'
+    - '"Something is wrong in {location}," says {giver}. "{mystery}. Find out why."'
+  quest.goal.defeat:
+    - '{giver} speaks the name {enemy} as if it tastes bad. It is hiding in {location}, and it has to be stopped.'
+    - '"{enemy} has been spotted in {location}," says {giver}. "End this."'
+  complication.might:
+    - 'A blast door in {location} is jammed half-shut, and the controls are slag.'
+    - 'Debris has collapsed across the only path through {location}.'
+  complication.agility:
+    - 'A sensor grid sweeps across {location} in a pattern that leaves almost no gaps.'
+    - 'The way through {location} is a narrow ledge above a very long drop.'
+  complication.wits:
+    - 'A sealed terminal in {location} guards the next door. Its encryption is old but nasty.'
+    - 'The tracks in {location} split three ways, and only one of them is real.'
+  complication.presence:
+    - 'A twitchy guard in {location} has orders to shoot strangers. {player} is a stranger.'
+    - 'A crowd in {location} wants to know who {player} is working for. The answer had better be good.'
+  complication.ambush:
+    - '{enemy} comes out of nowhere in {location}, weapon already raised.'
+    - '"There you are," says {enemy}. {player} hears the click of a safety coming off.'
+  quest.boss:
+    - 'At the heart of {location}, {enemy} is waiting for {player}.'
+    - '{enemy} turns as {player} enters {location}. "I wondered when you would come."'
+  quest.done.rescue:
+    - '{target} is safe. {giver} grips {player} by the arm and says nothing, which says everything.'
+    - '{giver} sees {target} walk in and lets out a breath held for days.'
+  quest.done.retrieve:
+    - '{player} sets the {item} in front of {giver}, who checks it twice and then smiles.'
+    - '{giver} takes the {item} from {player} like it might bite.'
+  quest.done.escort:
+    - '{target} arrives in {location} in one piece. {giver} pays without haggling, a first.'
+    - '{target} is delivered to {location}. {giver} owes {player} one.'
+  quest.done.investigate:
+    - '{player} tells {giver} the truth behind {mystery}. Some answers raise more questions.'
+    - '{giver} listens as {player} explains {mystery}, and goes very quiet.'
+  quest.done.defeat:
+    - 'Word of {enemy} falling reaches {giver} before {player} does.'
+    - '{giver} hears that {enemy} is finished and raises a glass to {player}.'
+  campaign.intro:
+    - "The {era}. {player}, {role}, keeps hearing the same name in every cantina and on every comm channel: {enemy}. Sooner or later, the galaxy is going to make it {player}'s problem."
+    - 'In the {era}, {player} the {role} is just trying to get by. But {enemy} is rising, and nobody else seems willing to do anything about it.'
+  campaign.finale:
+    - 'Everything has led to {location}. {enemy} is here, and this ends now.'
+    - 'In {location}, {player} finally stands face to face with {enemy}.'
+  campaign.victory:
+    - '{enemy} is defeated. Across the stars, people {player} will never meet sleep a little easier.'
+    - 'It is over. {enemy} has fallen, and the story of {player} is told in cantinas for years.'

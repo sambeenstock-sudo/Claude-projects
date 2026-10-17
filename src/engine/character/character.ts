@@ -32,6 +32,39 @@ export interface Character {
   /** Item id → count. */
   inventory: Record<string, number>;
   abilities: string[];
+  level: number;
+  /** Remaining uses for abilities limited to N uses per rest (ability id → uses left). */
+  abilityUses: Record<string, number>;
+}
+
+/** Remaining-use counters for a fresh rest. */
+export function freshAbilityUses(pack: Pack, abilities: readonly string[]): Record<string, number> {
+  const uses: Record<string, number> = {};
+  for (const id of abilities) {
+    const ability = pack.abilities.find((a) => a.id === id);
+    if (ability?.uses !== undefined) uses[id] = ability.uses;
+  }
+  return uses;
+}
+
+/** A bare character with only era, faction and role set — for checking which scenes match. */
+export function probeCharacter(era: string, faction: string | null, role: string): Character {
+  return {
+    name: '',
+    era,
+    faction,
+    role,
+    stats: { might: 0, agility: 0, wits: 0, presence: 0 },
+    maxHealth: 1,
+    health: 1,
+    maxPower: 0,
+    power: 0,
+    currency: 0,
+    inventory: {},
+    abilities: [],
+    level: 1,
+    abilityUses: {},
+  };
 }
 
 export const MAX_NAME_LENGTH = 40;
@@ -105,6 +138,8 @@ export function createCharacter(pack: Pack, draft: CharacterDraft): CreateResult
       currency: role.startingCurrency,
       inventory,
       abilities: [...role.abilities],
+      level: 1,
+      abilityUses: freshAbilityUses(pack, role.abilities),
     },
   };
 }
