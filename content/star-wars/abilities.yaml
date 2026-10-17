@@ -1,0 +1,57 @@
+abilities:
+  - id: force-push
+    name: Force Push
+    description: >-
+      Gather the Force into a single hard shove that sends a foe tumbling
+      across the floor.
+    cost: 4
+    effect: { kind: damage, amount: 8 }
+  - id: mind-trick
+    name: Mind Trick
+    description: >-
+      A light touch on a weak mind. Guards forget what they were asking and
+      merchants remember a lower price.
+    cost: 3
+    effect: { kind: buff, amount: 2, stat: presence, turns: 3 }
+  - id: saber-deflect
+    name: Saber Deflection
+    description: >-
+      Let the Force guide your blade into the path of incoming bolts.
+    cost: 2
+    effect: { kind: buff, amount: 2, stat: agility, turns: 2 }
+  - id: quick-draw
+    name: Quick Draw
+    description: Your blaster clears its holster before the other fellow blinks.
+    cost: 0
+    uses: 2
+    effect: { kind: damage, amount: 6 }
+  - id: fast-talk
+    name: Fast Talk
+    description: >-
+      A torrent of half-truths, flattery and confident nonsense that leaves
+      listeners nodding along.
+    cost: 0
+    uses: 1
+    effect: { kind: buff, amount: 2, stat: presence, turns: 3 }
+  - id: evasive-roll
+    name: Evasive Roll
+    description: >-
+      Flight training never leaves you. You throw yourself sideways the instant
+      something looks wrong.
+    cost: 0
+    uses: 2
+    effect: { kind: buff, amount: 2, stat: agility, turns: 2 }
+  - id: wrist-rocket
+    name: Wrist Rocket
+    description: A single micro-missile in a gauntlet launcher. Make it count.
+    cost: 0
+    uses: 1
+    effect: { kind: damage, amount: 12 }
+  - id: hunters-focus
+    name: Hunter's Focus
+    description: >-
+      You slow your breathing and read the room: exits, weapons and who will
+      flinch first.
+    cost: 0
+    uses: 1
+    effect: { kind: buff, amount: 2, stat: wits, turns: 3 }

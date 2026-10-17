@@ -74,7 +74,7 @@ items:
     description: A clear cordial of the elves that warms the blood and stiffens the will.
     type: consumable
     value: 40
-    effect: { kind: buff, amount: 2, stat: resolve, turns: 4 }
+    effect: { kind: buff, amount: 2, stat: presence, turns: 4 }
   - id: ent-draught
     name: Ent-draught
     description: Cool water from a forest spring that makes you feel a little taller.
@@ -96,3 +96,10 @@ items:
     description: A coil of grey thread, stronger than any rope.
     type: trinket
     value: 30
+  - id: sealed-letter
+    name: Sealed Letter
+    description: >-
+      A rain-stained letter closed with green wax and addressed in a careful
+      hand to the master of Rivendell.
+    type: quest
+    value: 0

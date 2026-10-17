@@ -5,6 +5,7 @@ factions:
       Guardians who train the Force-sensitive in discipline and restraint, and
       who answer the Republic's calls for help, sometimes too readily.
     stance: heroic
+    playable: true
     eras: [old-republic, clone-wars]
   - id: sith
     name: The Sith
@@ -32,6 +33,7 @@ factions:
       An underfunded, outgunned network of fighters and sympathisers who
       believe the Empire can still be toppled.
     stance: heroic
+    playable: true
     eras: [galactic-civil-war]
   - id: hutt-cartels
     name: Hutt Cartels
@@ -39,3 +41,4 @@ factions:
       Crime families who run spice, debts and gambling across the Outer Rim and
       care only about who pays.
     stance: neutral
+    playable: true

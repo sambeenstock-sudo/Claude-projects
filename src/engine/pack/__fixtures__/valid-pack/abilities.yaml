@@ -1,0 +1,23 @@
+abilities:
+  - id: shove
+    name: Shove
+    description: Push a foe off balance.
+    cost: 0
+    uses: 2
+    effect: { kind: damage, amount: 3 }
+  - id: second-wind
+    name: Second Wind
+    description: Catch your breath mid-fight.
+    cost: 0
+    uses: 1
+    effect: { kind: heal, amount: 8 }
+  - id: spark-bolt
+    name: Spark Bolt
+    description: Hurl a crackle of Spark.
+    cost: 4
+    effect: { kind: damage, amount: 9 }
+  - id: focus
+    name: Focus
+    description: Sharpen the mind.
+    cost: 2
+    effect: { kind: buff, amount: 2, stat: wits, turns: 3 }

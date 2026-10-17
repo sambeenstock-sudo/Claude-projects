@@ -27,3 +27,17 @@ currency:
   name: silver penny
   plural: silver pennies
 powerResource: null
+terms:
+  health: Endurance
+  level: Renown
+  inventory: Pack
+  abilities: Deeds
+  stats:
+    might:
+      name: Strength
+    wits:
+      name: Lore
+      description: Knowledge of old tales, wild places and the ways of other peoples.
+    presence:
+      name: Heart
+      description: Courage, kindness and the stubbornness to keep walking.

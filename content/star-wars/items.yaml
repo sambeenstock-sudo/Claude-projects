@@ -95,3 +95,10 @@ items:
       probably be handed to someone wiser.
     type: quest
     value: 0
+  - id: data-cylinder
+    name: Data Cylinder
+    description: >-
+      A scorched, palm-sized cylinder sealed with three different security
+      locks. Several people want it badly.
+    type: quest
+    value: 0

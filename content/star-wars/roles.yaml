@@ -4,10 +4,11 @@ roles:
     description: >-
       Newly raised from Padawan, you carry a lightsaber you built yourself and
       a head full of your master's warnings.
-    faction: jedi-order
+    factions: [jedi-order]
     eras: [old-republic, clone-wars]
     nameList: galactic
-    stats: { might: 5, agility: 7, wits: 6, presence: 5, resolve: 7 }
+    statBonuses: { agility: 1, wits: 1, presence: 1 }
+    abilities: [force-push, mind-trick, saber-deflect]
     health: 32
     usesPower: true
     power: 20
@@ -20,7 +21,8 @@ roles:
       You own a battered freighter, a fast mouth and debts to people who do
       not forget them.
     nameList: galactic
-    stats: { might: 4, agility: 7, wits: 6, presence: 7, resolve: 4 }
+    statBonuses: { agility: 2, presence: 1 }
+    abilities: [quick-draw, fast-talk]
     health: 28
     usesPower: false
     startingLocation: mos-eisley
@@ -31,10 +33,11 @@ roles:
     description: >-
       A farm kid turned starfighter jockey who signed up the day the Empire
       came to your homeworld.
-    faction: rebel-alliance
+    factions: [rebel-alliance]
     eras: [galactic-civil-war]
     nameList: galactic
-    stats: { might: 4, agility: 8, wits: 6, presence: 5, resolve: 6 }
+    statBonuses: { agility: 2, wits: 1 }
+    abilities: [quick-draw, evasive-roll]
     health: 28
     usesPower: false
     startingLocation: yavin-4
@@ -45,9 +48,9 @@ roles:
     description: >-
       You take contracts no one else will, and you always collect. Your armour
       is patched, but it still turns blaster bolts.
-    faction: hutt-cartels
     nameList: galactic
-    stats: { might: 7, agility: 6, wits: 5, presence: 4, resolve: 6 }
+    statBonuses: { might: 2, wits: 1 }
+    abilities: [wrist-rocket, hunters-focus]
     health: 34
     usesPower: false
     startingLocation: nar-shaddaa
@@ -60,7 +63,8 @@ roles:
       you know who is lying. Someone is bound to notice.
     eras: [galactic-civil-war]
     nameList: galactic
-    stats: { might: 4, agility: 6, wits: 6, presence: 6, resolve: 7 }
+    statBonuses: { presence: 2, wits: 1 }
+    abilities: [force-push, mind-trick]
     health: 26
     usesPower: true
     power: 10

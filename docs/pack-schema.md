@@ -21,11 +21,13 @@ content/<pack-id>/
   locations.yaml   locations:  [...]   the travel graph
   enemies.yaml     enemies:    [...]
   items.yaml       items:      [...]
+  abilities.yaml   abilities:  [...]   what roles can do, using the pack's power
+  scenes.yaml      scenes:     [...]   the adventure: text, choices, conditions, effects
   names.yaml       names:      {...}   name lists for generating characters
   templates.yaml   templates:  {...}   text variants for engine events
 ```
 
-All eight files are required, and no other files are allowed. Each content file holds exactly one
+All ten files are required, and no other files are allowed. Each content file holds exactly one
 top-level key, named after the file. The folder name must equal the pack `id`.
 
 ## Conventions
@@ -42,19 +44,38 @@ top-level key, named after the file. The folder name must equal the pack `id`.
 
 ## `pack.yaml` — manifest
 
-| Field           | Type                                   | Notes                                                                                                                                   |
-| --------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion` | `1`                                    | Bumped when the schema changes incompatibly.                                                                                            |
-| `id`            | id                                     | Must match the folder name.                                                                                                             |
-| `name`          | text                                   | Display name: "The Lord of the Rings".                                                                                                  |
-| `tagline`       | text ≤ 160                             | One line, shown when a spine is hovered or focused, and in the detail view.                                                             |
-| `description`   | text                                   | A paragraph pitching the universe as a place to play.                                                                                   |
-| `genres`        | genre[] (1–4)                          | The first one is the primary genre (shown on the spine). See the list below.                                                            |
-| `tags`          | string[] (≤ 12)                        | Optional extra search terms.                                                                                                            |
-| `theme.accent`  | `"#rrggbb"`                            | Optional spine and header colour. Text colour is picked automatically for contrast.                                                     |
-| `eras`          | `{id, name, description}[]`            | At least 1, in chronological order. The player picks one at game start.                                                                 |
-| `currency`      | `{name, plural, symbol?}`              | `{name: credit, plural: credits, symbol: cr}`. `symbol` is up to 4 characters.                                                          |
-| `powerResource` | `{name, short, description}` or `null` | The pool spent on powers: the Force, mana, chakra. `short` is up to 4 characters (`FP`, `MP`). Use `null` for universes without powers. |
+| Field           | Type                                           | Notes                                                                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | `1`                                            | Bumped when the schema changes incompatibly.                                                                                                                                                                                                         |
+| `id`            | id                                             | Must match the folder name.                                                                                                                                                                                                                          |
+| `name`          | text                                           | Display name: "The Lord of the Rings".                                                                                                                                                                                                               |
+| `tagline`       | text ≤ 160                                     | One line, shown when a spine is hovered or focused, and in the detail view.                                                                                                                                                                          |
+| `description`   | text                                           | A paragraph pitching the universe as a place to play.                                                                                                                                                                                                |
+| `genres`        | genre[] (1–4)                                  | The first one is the primary genre (shown on the spine). See the list below.                                                                                                                                                                         |
+| `tags`          | string[] (≤ 12)                                | Optional extra search terms.                                                                                                                                                                                                                         |
+| `theme.accent`  | `"#rrggbb"`                                    | Optional spine and header colour. Text colour is picked automatically for contrast.                                                                                                                                                                  |
+| `eras`          | `{id, name, description}[]`                    | At least 1, in chronological order. The player picks one at game start.                                                                                                                                                                              |
+| `currency`      | `{name, plural, symbol?}`                      | `{name: credit, plural: credits, symbol: cr}`. `symbol` is up to 4 characters.                                                                                                                                                                       |
+| `powerResource` | `{name, points, short, description}` or `null` | The pool spent on powers. `name` is the power itself ("the Force", "magic"); `points` is what the pool is counted in on the character sheet ("Force points", "mana"); `short` is up to 4 characters (`FP`). Use `null` for universes without powers. |
+| `terms`         | object?                                        | Universe-specific words for the character sheet (see below).                                                                                                                                                                                         |
+
+### `terms` — the universe's own words
+
+Every key is optional; anything left out falls back to the engine default.
+
+```yaml
+terms:
+  health: Endurance # default "Health"
+  level: Renown # default "Level"
+  inventory: Pack # default "Inventory"
+  abilities: Deeds # default "Abilities"
+  stats:
+    wits:
+      name: Lore # default "Wits"
+      description: Knowledge of old tales and wild places. # optional
+```
+
+Currency and power names come from `currency` and `powerResource`, so they are not repeated here.
 
 ### Genres
 
@@ -73,27 +94,50 @@ factions:
     name: The River Guard
     description: ...
     stance: heroic # heroic | neutral | villainous
+    playable: true # can players join it? default false
     eras: [late-age] # optional
 ```
 
 ## `roles.yaml` — playable roles
 
-| Field                       | Type      | Notes                                                                                    |
-| --------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `id`, `name`, `description` |           |                                                                                          |
-| `faction`                   | id?       | A faction id.                                                                            |
-| `eras`                      | id[]?     | Eras where this role is playable.                                                        |
-| `nameList`                  | id        | A key in `names.yaml`, used to suggest character names.                                  |
-| `stats`                     | object    | `might`, `agility`, `wits`, `presence`, `resolve`: integers from 1 to 10.                |
-| `health`                    | int 1–500 | Starting maximum health.                                                                 |
-| `usesPower`                 | bool      | Whether the role can use the pack's `powerResource`.                                     |
-| `power`                     | int 1–500 | Starting maximum power. Required when `usesPower` is true; not allowed when it is false. |
-| `startingLocation`          | id        | Must exist in every era where the role is playable.                                      |
-| `startingItems`             | id[]      | Item ids. Defaults to `[]`.                                                              |
-| `startingCurrency`          | int ≥ 0   |                                                                                          |
+| Field                       | Type      | Notes                                                                                                     |
+| --------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `id`, `name`, `description` |           |                                                                                                           |
+| `factions`                  | id[]?     | Playable factions this role can belong to. Leave it out to allow any faction, or none.                    |
+| `eras`                      | id[]?     | Eras where this role is playable.                                                                         |
+| `nameList`                  | id        | A key in `names.yaml`, used to suggest character names.                                                   |
+| `statBonuses`               | object    | +1 or +2 to up to four stats, at most +3 in total, added after point-buy. E.g. `{ agility: 2, wits: 1 }`. |
+| `abilities`                 | id[2–3]   | Ability ids from `abilities.yaml`. Power-costing abilities need `usesPower: true`.                        |
+| `health`                    | int 1–500 | Starting maximum health.                                                                                  |
+| `usesPower`                 | bool      | Whether the role can use the pack's `powerResource`.                                                      |
+| `power`                     | int 1–500 | Starting maximum power. Required when `usesPower` is true; not allowed when it is false.                  |
+| `startingLocation`          | id        | Must exist in every era where the role is playable.                                                       |
+| `startingItems`             | id[]      | Item ids. Defaults to `[]`.                                                                               |
+| `startingCurrency`          | int ≥ 0   |                                                                                                           |
 
-The stats are engine-defined and identical in every universe, so the rules work the same
-everywhere. Packs give them flavour through role descriptions, not new stats.
+### Stats and character creation
+
+The four stats (`might`, `agility`, `wits`, `presence`) are engine-defined and identical in every
+universe, so the rules work the same everywhere. Packs rename them through `terms`, never add new
+ones.
+
+Players create a character by picking, in order:
+
+1. an **era**;
+2. a **faction**: any `playable` faction that exists in that era and that some role can join, or
+   "no faction" if some role allows it;
+3. a **role** available in that era and faction;
+4. their **stats**, by point-buy.
+
+Point-buy rules: every stat starts at 3, and there are 6 points to spend. Raising a stat costs 1
+point per step up to 5, and 2 points per step above that, to a maximum of 7. Lowering a stat
+below 3 (minimum 1) refunds 1 point per step. Role `statBonuses` are added afterwards, capped
+at 10.
+
+Derived values:
+
+- maximum health = role `health` + 2 × (might − 3)
+- maximum power = role `power` + 2 × (wits − 3), for roles that use power
 
 ## `locations.yaml` — the travel graph
 
@@ -143,6 +187,114 @@ Every location must be reachable from the first role's starting location.
 - `damage`: deals `amount` damage to the current enemy.
 - `buff`: adds `amount` to `stat` for `turns` turns. `stat` and `turns` are required for buffs
   and not allowed on other effect kinds.
+
+## `abilities.yaml`
+
+```yaml
+abilities:
+  - id: force-push
+    name: Force Push
+    description: ...
+    cost: 4 # in power points; 0 = free
+    effect: { kind: damage, amount: 8 }
+  - id: quick-draw
+    name: Quick Draw
+    description: ...
+    cost: 0
+    uses: 2 # times per rest; required when cost is 0
+    effect: { kind: damage, amount: 6 }
+```
+
+`effect` uses the same rules as item effects. `damage` hits the enemy; the other kinds affect the
+user. An ability can only cost power if the pack has a `powerResource`, and a role with
+`usesPower: false` may only have free abilities.
+
+## `scenes.yaml` — the adventure
+
+A scene is a block of text plus the choices the player can make. Choices can require
+**conditions** and cause **effects**, and they lead to another scene or to the end.
+
+```yaml
+scenes:
+  - id: docking-bay
+    title: Docking Bay 86
+    location: mos-eisley # optional; enables {location}
+    opening: true # adventures start in an opening scene
+    when: { role: [smuggler, bounty-hunter] } # openings only: who starts here
+    text:
+      - 'A customs droid rolls up to {player} and demands twenty {currency}.'
+      - when: { faction: hutt-cartels } # shown only when the condition holds
+        text: It spots your cartel tattoo and lowers its voice.
+    choices:
+      - text: Pay the fee (20)
+        when: { currency: 20 }
+        effects:
+          - currency: -20
+        next: cantina
+      - text: Wave a hand and suggest there is no fee
+        when: { all: [{ role: jedi-knight }, { power: 3 }] }
+        hideWhenLocked: true # hidden rather than shown as locked
+        effects:
+          - power: -3
+        result: '"There is no fee," the droid agrees.' # shown after choosing
+        next: cantina
+      - text: Walk away
+        next: end # finishes the adventure
+```
+
+### Conditions
+
+A condition is an object with **exactly one** key:
+
+| Condition                        | True when                                       |
+| -------------------------------- | ----------------------------------------------- |
+| `item: <id>`                     | the character carries at least one of that item |
+| `flag: <id>`                     | the flag is set                                 |
+| `stat: { might: 6, wits: 4 }`    | every listed stat is at least that value        |
+| `role: <id>` or `[<id>, ...]`    | the character has (one of) the role(s)          |
+| `faction: <id>` or `[<id>, ...]` | the character is in (one of) the faction(s)     |
+| `era: <id>` or `[<id>, ...]`     | the adventure is set in (one of) the era(s)     |
+| `currency: <n>`                  | the character has at least n money              |
+| `power: <n>`                     | the character has at least n power points       |
+| `all: [<cond>, ...]`             | every condition holds                           |
+| `any: [<cond>, ...]`             | at least one condition holds                    |
+| `not: <cond>`                    | the condition does not hold                     |
+
+Locked choices are shown disabled, with a reason in the universe's own words ("Requires Lightsaber",
+"Requires Nerve 6", "Jedi Knight only"), unless `hideWhenLocked: true`. Use `hideWhenLocked` for
+choices that would spoil a surprise or make no sense for other characters, such as role-only or
+flag-gated options.
+
+### Effects
+
+An effect is an object with **exactly one** key. Effects run in order.
+
+| Effect             | Does                                           |
+| ------------------ | ---------------------------------------------- |
+| `health: <±n>`     | changes health, kept between 0 and the maximum |
+| `power: <±n>`      | changes power, kept between 0 and the maximum  |
+| `currency: <±n>`   | changes money, never below 0                   |
+| `addItem: <id>`    | adds one of the item                           |
+| `removeItem: <id>` | removes one of the item (if carried)           |
+| `setFlag: <id>`    | sets a flag                                    |
+| `clearFlag: <id>`  | clears a flag                                  |
+
+Health reaching 0 ends the adventure in defeat. `next: end` ends it normally.
+
+### Scene text placeholders
+
+Scene text, choice text and `result` can use `{player}`, `{role}`, `{faction}` ("no faction" when
+unaligned), `{era}`, `{currency}` (plural), `{power}` (only if the pack has a `powerResource`) and
+`{location}` (only if the scene has a `location`).
+
+### Scene rules
+
+- At least one scene has `opening: true`. Every era/faction/role combination a player can create
+  must match at least one opening; when several match, one is picked with the seeded RNG.
+- Opening `when` conditions may only use `era`, `role` and `faction` (with `all`/`any`/`not`).
+- Every scene needs at least one choice without `when`, so the player can never get stuck.
+- Every scene is reachable from an opening, and every `next` is a scene id or `end`.
+- Every flag that is checked or cleared is set by some choice (this catches typos).
 
 ## `names.yaml`
 
@@ -205,12 +357,14 @@ Every error names the file, a path inside the assembled pack, and a message:
 
 What gets checked:
 
-1. **Files**: all eight are present, there are no extra files, the YAML parses, and each file
+1. **Files**: all ten are present, there are no extra files, the YAML parses, and each file
    holds only its own key.
 2. **Shape**: required fields, types, ranges, id format and unknown fields (Zod).
 3. **Semantics**:
    - ids are unique in each collection, and every reference resolves (eras, factions, locations,
-     enemies, items, name lists)
+     enemies, items, abilities, scenes, name lists), including inside conditions and effects
+   - role factions are playable and exist in the role's eras; abilities fit the role's power use
+   - the scene rules above, including opening coverage for every playable character
    - every location is reachable
    - starting locations exist in the role's eras
    - power fields agree with `powerResource`
@@ -223,4 +377,6 @@ What gets checked:
 1. Copy the fixture or a sample pack folder to `content/<new-id>/` and set `id: <new-id>`.
 2. Write original content.
 3. Run `npm run validate:packs -- <new-id>` until it passes.
-4. Run `npm run dev`. The pack appears on the library shelf automatically, with no code changes.
+4. Run `npm test`. Among other things, it plays every era/faction/role combination through the
+   scenes to an ending with seeded random choices.
+5. Run `npm run dev`. The pack appears on the library shelf automatically, with no code changes.

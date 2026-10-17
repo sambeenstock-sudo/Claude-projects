@@ -4,22 +4,24 @@ roles:
     description: >-
       You have never been further than the next village, but there is a map
       in your pocket and an itch in your feet you cannot explain.
-    faction: shire-folk
+    factions: [shire-folk]
     nameList: hobbit
-    stats: { might: 3, agility: 7, wits: 6, presence: 5, resolve: 8 }
+    statBonuses: { agility: 1, presence: 2 }
+    abilities: [stone-throw, slip-away, second-breakfast]
     health: 22
     usesPower: false
     startingLocation: hobbiton
-    startingItems: [hunting-knife, lembas]
+    startingItems: [hunting-knife, lembas, pipe-weed]
     startingCurrency: 30
   - id: ranger
     name: Ranger of the North
     description: >-
       Mud-spattered and quiet, you know every ford and hidden path in the
       wild lands, and you are not welcome in many inns.
-    faction: dunedain
+    factions: [dunedain]
     nameList: dunedain
-    stats: { might: 6, agility: 7, wits: 6, presence: 4, resolve: 7 }
+    statBonuses: { might: 1, agility: 1, wits: 1 }
+    abilities: [rangers-strike, healing-hands, woodcraft]
     health: 32
     usesPower: false
     startingLocation: bree
@@ -31,7 +33,8 @@ roles:
       Your clan lost its halls long ago. You keep the axe sharp, the grudge
       sharper, and the beard braided.
     nameList: dwarf
-    stats: { might: 8, agility: 4, wits: 5, presence: 4, resolve: 8 }
+    statBonuses: { might: 2, presence: 1 }
+    abilities: [axe-cleave, stubborn-as-stone]
     health: 36
     usesPower: false
     startingLocation: bree
@@ -42,22 +45,24 @@ roles:
     description: >-
       You have seen centuries of seasons in the great forest, and you can
       split an arrow at a hundred paces. Mortals still puzzle you.
-    faction: woodland-realm
+    factions: [woodland-realm]
     nameList: elf
-    stats: { might: 4, agility: 9, wits: 6, presence: 6, resolve: 5 }
+    statBonuses: { agility: 2, wits: 1 }
+    abilities: [twin-arrows, elven-sight]
     health: 28
     usesPower: false
     startingLocation: mirkwood
-    startingItems: [yew-bow, hunting-knife]
+    startingItems: [yew-bow, hunting-knife, lembas]
     startingCurrency: 20
   - id: rider-of-rohan
     name: Rider of Rohan
     description: >-
       Raised in the saddle, you ride with a spear, a round shield and a
       kinsman's loyalty to your lord.
-    faction: rohirrim
+    factions: [rohirrim]
     nameList: rohirrim
-    stats: { might: 7, agility: 6, wits: 4, presence: 6, resolve: 6 }
+    statBonuses: { might: 1, agility: 1, presence: 1 }
+    abilities: [mounted-charge, war-cry]
     health: 34
     usesPower: false
     startingLocation: edoras

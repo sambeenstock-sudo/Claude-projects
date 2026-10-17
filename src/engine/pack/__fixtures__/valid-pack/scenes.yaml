@@ -1,0 +1,65 @@
+scenes:
+  - id: gate
+    title: The Town Gate
+    location: town
+    opening: true
+    text:
+      - '{player} the {role} stands at the gate of {location} in the {era}.'
+      - when: { role: mage }
+        text: The guards eye your robes warily.
+      - when: { faction: guard }
+        text: A fellow guard nods to you.
+    choices:
+      - text: Pay the toll
+        when: { currency: 5 }
+        effects:
+          - currency: -5
+          - setFlag: paid-toll
+        result: '{player} pays in {currency}.'
+        next: square
+      - text: Show your sword
+        when: { item: sword }
+        hideWhenLocked: true
+        next: square
+      - text: Climb the wall
+        when: { stat: { agility: 5 } }
+        effects:
+          - health: -2
+        next: square
+      - text: Walk away
+        next: end
+  - id: square
+    title: The Square
+    text:
+      - The square is busy.
+      - when: { flag: paid-toll }
+        text: Your receipt flutters in your pocket.
+    choices:
+      - text: Buy a tonic
+        when: { all: [{ currency: 3 }, { not: { item: tonic } }] }
+        effects:
+          - currency: -3
+          - addItem: tonic
+        next: square
+      - text: Drink a potion
+        when: { item: potion }
+        effects:
+          - removeItem: potion
+          - health: 10
+        next: square
+      - text: Channel the {power}
+        when: { power: 4 }
+        effects:
+          - power: -4
+        next: square
+      - text: Forget the receipt
+        when: { flag: paid-toll }
+        effects:
+          - clearFlag: paid-toll
+        next: square
+      - text: Pick a fight
+        effects:
+          - health: -999
+        next: square
+      - text: Leave town
+        next: end

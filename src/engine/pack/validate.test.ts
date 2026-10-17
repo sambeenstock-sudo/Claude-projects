@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { assemblePack } from './assemble';
+import { fixtureFiles, fixtureRaw as fixture } from './__fixtures__/fixture';
+import { PACK_FILES } from './schema';
 import {
   formatPackError,
   loadPack,
@@ -9,17 +8,6 @@ import {
   validatePack,
   type PackError,
 } from './validate';
-
-const fixtureDir = fileURLToPath(new URL('./__fixtures__/valid-pack', import.meta.url));
-const fixtureFiles = Object.fromEntries(
-  readdirSync(fixtureDir).map((name) => [name, readFileSync(`${fixtureDir}/${name}`, 'utf8')]),
-);
-
-/** A fresh, mutable copy of the valid fixture's assembled object. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function fixture(): any {
-  return structuredClone(assemblePack(fixtureFiles).raw);
-}
 
 function errorsFor(raw: unknown): PackError[] {
   const result = validatePack(raw);
@@ -49,6 +37,7 @@ describe('loadPack', () => {
     const result = loadPack(fixtureFiles, 'fixture-realm');
     if (!result.ok) throw new Error(result.errors.map(formatPackError).join('\n'));
     expect(result.value.roles).toHaveLength(2);
+    expect(result.value.factions[1]?.playable).toBe(false); // default applied
     expect(result.value.locations[0]?.encounters).toEqual([]); // defaults applied
   });
 
@@ -86,8 +75,8 @@ describe('loadPack', () => {
 describe('shape errors', () => {
   it('maps zod issues to the owning file and a readable path', () => {
     const raw = fixture();
-    raw.roles[1].stats.wits = 99;
-    expectError(raw, { file: 'roles.yaml', path: 'roles[1].stats.wits' });
+    raw.roles[1].statBonuses.wits = 5;
+    expectError(raw, { file: 'roles.yaml', path: 'roles[1].statBonuses.wits' });
   });
 
   it('rejects unknown fields (typo protection)', () => {
@@ -115,7 +104,7 @@ describe('semantic errors', () => {
   it('detects broken references', () => {
     const raw = fixture();
     raw.roles[0].startingLocation = 'nowhere';
-    raw.roles[0].faction = 'ghosts';
+    raw.roles[0].factions = ['ghosts'];
     raw.roles[0].startingItems = ['sword', 'laser'];
     raw.roles[0].nameList = 'missing';
     raw.locations[1].encounters = ['dragon'];
@@ -123,7 +112,7 @@ describe('semantic errors', () => {
     raw.enemies[0].loot[0].item = 'gold-bar';
     raw.factions[1].eras = ['future'];
     expectError(raw, { path: 'roles[0].startingLocation', message: 'unknown location "nowhere"' });
-    expectError(raw, { path: 'roles[0].faction', message: 'unknown faction' });
+    expectError(raw, { path: 'roles[0].factions[0]', message: 'unknown faction' });
     expectError(raw, { path: 'roles[0].startingItems[1]', message: 'unknown item "laser"' });
     expectError(raw, { path: 'roles[0].nameList', message: 'unknown name list' });
     expectError(raw, { path: 'locations[1].encounters[0]', message: 'unknown enemy' });
@@ -208,14 +197,150 @@ describe('semantic errors', () => {
   });
 });
 
+describe('roles, factions and abilities', () => {
+  it('requires role factions to be playable and abilities to exist', () => {
+    const raw = fixture();
+    raw.factions[0].playable = false;
+    raw.roles[0].abilities = ['shove', 'teleport'];
+    expectError(raw, { path: 'roles[0].factions[0]', message: 'not playable' });
+    expectError(raw, { path: 'roles[0].abilities[1]', message: 'unknown ability "teleport"' });
+  });
+
+  it('enforces 2–3 abilities, no duplicates, and stat bonus limits', () => {
+    const raw = fixture();
+    raw.roles[0].abilities = ['shove'];
+    raw.roles[1].statBonuses = { wits: 2, might: 2 };
+    expectError(raw, { path: 'roles[0].abilities' });
+    expectError(raw, { path: 'roles[1].statBonuses', message: 'at most +3' });
+
+    const dup = fixture(); // shape is valid, so the semantic check runs
+    dup.roles[1].abilities = ['focus', 'focus'];
+    expectError(dup, { path: 'roles[1].abilities', message: 'same ability twice' });
+  });
+
+  it('rejects power abilities on roles without power, and free abilities without uses', () => {
+    const raw = fixture();
+    raw.roles[0].abilities = ['shove', 'spark-bolt'];
+    delete raw.abilities[0].uses;
+    expectError(raw, { path: 'roles[0].abilities[1]', message: 'does not use power' });
+    expectError(raw, {
+      file: 'abilities.yaml',
+      path: 'abilities[0].uses',
+      message: 'free abilities',
+    });
+  });
+
+  it('rejects power costs in packs without a powerResource', () => {
+    const raw = fixture();
+    raw.powerResource = null;
+    expectError(raw, { path: 'abilities[2].cost', message: 'powerResource' });
+  });
+
+  it('requires a role faction to exist in every era the role is playable', () => {
+    const raw = fixture();
+    raw.factions[0].eras = ['late'];
+    expectError(raw, { path: 'roles[0].factions', message: 'era "early"' });
+  });
+});
+
+describe('scenes', () => {
+  it('checks references in conditions and effects', () => {
+    const raw = fixture();
+    raw.scenes[0].choices[0].when = { item: 'crown' };
+    raw.scenes[0].choices[2].when = { any: [{ role: 'pirate' }, { faction: 'navy' }] };
+    raw.scenes[1].choices[0].effects = [{ addItem: 'crown' }];
+    raw.scenes[0].choices[3].next = 'nowhere';
+    raw.scenes[0].location = 'atlantis';
+    expectError(raw, {
+      file: 'scenes.yaml',
+      path: 'scenes[0].choices[0].when.item',
+      message: 'unknown item',
+    });
+    expectError(raw, {
+      path: 'scenes[0].choices[2].when.any[0].role',
+      message: 'unknown role "pirate"',
+    });
+    expectError(raw, {
+      path: 'scenes[0].choices[2].when.any[1].faction',
+      message: 'unknown faction',
+    });
+    expectError(raw, { path: 'scenes[1].choices[0].effects[0]', message: 'unknown item "crown"' });
+    expectError(raw, { path: 'scenes[0].choices[3].next', message: 'unknown scene "nowhere"' });
+    expectError(raw, { path: 'scenes[0].location', message: 'unknown location' });
+  });
+
+  it('catches flags that are checked or cleared but never set', () => {
+    const raw = fixture();
+    raw.scenes[0].choices[0].effects = [{ currency: -5 }];
+    expectError(raw, { path: 'scenes[1].text[1].when.flag', message: 'is checked but' });
+    expectError(raw, { path: 'scenes[1].choices[3].effects[0]', message: 'cleared but' });
+  });
+
+  it('rejects conditions and effects with zero or several keys', () => {
+    const raw = fixture();
+    raw.scenes[0].choices[0].when = { item: 'sword', flag: 'x' };
+    raw.scenes[0].choices[1].effects = [{}];
+    raw.scenes[0].choices[2].when = { stat: { luck: 3 } };
+    expectError(raw, { path: 'scenes[0].choices[0].when', message: 'exactly one of' });
+    expectError(raw, { path: 'scenes[0].choices[1].effects[0]', message: 'exactly one of' });
+    expectError(raw, { path: 'scenes[0].choices[2].when.stat' });
+  });
+
+  it('needs an unconditional choice in every scene', () => {
+    const raw = fixture();
+    raw.scenes[0].choices[3].when = { flag: 'paid-toll' };
+    expectError(raw, { path: 'scenes[0].choices', message: 'never get stuck' });
+  });
+
+  it('checks scene placeholders', () => {
+    const raw = fixture();
+    raw.scenes[1].text[0] = 'You see {location} and {enemy}.';
+    expectError(raw, { path: 'scenes[1].text[0]', message: '{location} needs the scene' });
+    expectError(raw, { path: 'scenes[1].text[0]', message: 'unknown placeholder "{enemy}"' });
+  });
+
+  it('finds unreachable scenes and missing openings', () => {
+    const raw = fixture();
+    raw.scenes.push({
+      id: 'attic',
+      title: 'Attic',
+      text: ['Dusty.'],
+      choices: [{ text: 'Down', next: 'end' }],
+    });
+    expectError(raw, { path: 'scenes[2]', message: 'cannot be reached' });
+
+    const none = fixture();
+    none.scenes[0].opening = false;
+    expectError(none, { path: 'scenes', message: 'opening: true' });
+  });
+
+  it('restricts opening conditions and requires every character combination to have an opening', () => {
+    const raw = fixture();
+    raw.scenes[0].when = { role: 'soldier' };
+    expectError(raw, {
+      path: 'scenes',
+      message: 'no opening scene for a mage in era "late" with no faction',
+    });
+
+    const bad = fixture();
+    bad.scenes[0].when = { item: 'sword' };
+    expectError(bad, { path: 'scenes[0].when.item', message: 'only use era, role and faction' });
+
+    const nonOpening = fixture();
+    nonOpening.scenes[1].when = { era: 'late' };
+    expectError(nonOpening, { path: 'scenes[1].when', message: 'only opening scenes' });
+  });
+});
+
+const CONTENT_KEYS = Object.entries(PACK_FILES)
+  .filter(([file]) => file !== 'pack.yaml')
+  .flatMap(([, keys]) => keys as readonly string[]);
+
 describe('validateManifest', () => {
   it('accepts the fixture manifest alone', () => {
     const raw = fixture();
     const manifestOnly = Object.fromEntries(
-      Object.entries(raw).filter(
-        ([k]) =>
-          !['factions', 'roles', 'locations', 'enemies', 'items', 'names', 'templates'].includes(k),
-      ),
+      Object.entries(raw).filter(([k]) => !CONTENT_KEYS.includes(k)),
     );
     expect(validateManifest(manifestOnly).ok).toBe(true);
   });
@@ -223,15 +348,7 @@ describe('validateManifest', () => {
   it('rejects duplicate era ids', () => {
     const raw = fixture();
     const manifest = { ...raw, eras: [raw.eras[0], raw.eras[0]] };
-    for (const key of [
-      'factions',
-      'roles',
-      'locations',
-      'enemies',
-      'items',
-      'names',
-      'templates',
-    ]) {
+    for (const key of CONTENT_KEYS) {
       delete manifest[key];
     }
     const result = validateManifest(manifest);

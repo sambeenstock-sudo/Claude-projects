@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { GENRE_LABELS, type Genre, type Manifest } from '../../engine/pack/schema';
+import { GENRE_LABELS, type Genre, type Manifest, type Pack } from '../../engine/pack/schema';
 import { createRng } from '../../engine/rng';
 import type { PackProblem } from '../../content/loadPacks';
 import { filterPacks, genreCounts, pickSurprise } from './filterPacks';
@@ -9,9 +9,10 @@ import { PackSpine } from './PackSpine';
 interface Props {
   packs: Manifest[];
   problems: PackProblem[];
+  onBegin: (pack: Pack) => void;
 }
 
-export function LibraryScreen({ packs, problems }: Props) {
+export function LibraryScreen({ packs, problems, onBegin }: Props) {
   const [query, setQuery] = useState('');
   const [genres, setGenres] = useState<ReadonlySet<Genre>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -141,7 +142,7 @@ export function LibraryScreen({ packs, problems }: Props) {
         )}
       </main>
 
-      {open && <PackDetail key={open.id} manifest={open} onClose={close} />}
+      {open && <PackDetail key={open.id} manifest={open} onClose={close} onBegin={onBegin} />}
     </div>
   );
 }

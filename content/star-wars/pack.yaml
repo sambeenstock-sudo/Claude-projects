@@ -33,7 +33,15 @@ currency:
   symbol: cr
 powerResource:
   name: the Force
+  points: Force points
   short: FP
   description: >-
     A measure of how deeply you can draw on the Force before your focus
     frays. Spend it on feats of will; rest and meditation restore it.
+terms:
+  inventory: Gear
+  abilities: Talents
+  stats:
+    presence:
+      name: Nerve
+      description: Guts, charm and the ability to bluff with a straight face.

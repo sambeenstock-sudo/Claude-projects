@@ -20,5 +20,12 @@ currency:
   symbol: c
 powerResource:
   name: Spark
+  points: spark points
   short: SP
   description: A generic magical reserve.
+terms:
+  health: Vigour
+  abilities: Knacks
+  stats:
+    might:
+      name: Brawn

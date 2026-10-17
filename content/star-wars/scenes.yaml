@@ -1,0 +1,343 @@
+scenes:
+  # --- Openings ------------------------------------------------------------
+  - id: jedi-summons
+    title: A Quiet Summons
+    location: coruscant
+    opening: true
+    when: { role: jedi-knight }
+    text:
+      - >-
+        The Council chamber is too bright and too calm. {player}, newest of
+        the Knights, waits while three masters finish a conversation that
+        stopped the moment you walked in.
+      - >-
+        A courier carrying sealed Jedi records crashed in Tatooine's Dune Sea
+        four days ago. No one has heard from him since. Someone must bring
+        those records home before scavengers find them.
+      - when: { era: clone-wars }
+        text: >-
+          With the war stretching the Order thin, there is no one else to
+          send. A master tells you this as if it were a compliment.
+    choices:
+      - text: Bow and leave for Tatooine at once
+        next: mos-eisley-arrival
+      - text: Meditate before you go
+        effects:
+          - setFlag: centred
+        result: >-
+          You sit in the temple's quiet garden until your doubts settle into
+          something you can carry.
+        next: mos-eisley-arrival
+
+  - id: rebel-briefing
+    title: Briefing in the Temple
+    location: yavin-4
+    opening: true
+    when: { role: rebel-pilot }
+    text:
+      - >-
+        Rain drums on the ancient stone above the hangar. The commander's
+        hologram flickers: an Imperial courier ship went down in the Dune Sea
+        on Tatooine, and its data cylinder could save a whole cell of agents.
+      - >-
+        "Get there before the Empire does, {player}. Get there before anyone
+        does."
+    choices:
+      - text: Ask the quartermaster for a spare medpac
+        effects:
+          - addItem: bacta-patch
+        result: >-
+          The quartermaster grumbles about inventory, then presses a bacta
+          patch into your hand anyway.
+        next: mos-eisley-arrival
+      - text: Head straight for your ship
+        next: mos-eisley-arrival
+
+  - id: cantina
+    title: A Table in the Corner
+    location: mos-eisley
+    opening: true
+    when: { not: { role: [jedi-knight, rebel-pilot] } }
+    text:
+      - >-
+        The cantina's band is playing the same song for the third time. {player}
+        nurses a drink and a debt, and watches a nervous Bothan work up the
+        courage to approach.
+      - when: { faction: hutt-cartels }
+        text: >-
+          The cartel tattoo on your wrist keeps the room's worst customers at a
+          polite distance.
+      - when: { role: bounty-hunter }
+        text: >-
+          Two patrons slide their chairs away from your armour without quite
+          meaning to.
+      - when: { role: force-drifter }
+        text: >-
+          You feel the Bothan's fear before you see him: a sour, buzzing note
+          that sets your teeth on edge.
+    choices:
+      - text: Wave him over
+        next: informant
+      - text: Buy the whole table a round first
+        when: { currency: 10 }
+        effects:
+          - currency: -10
+          - setFlag: bought-round
+        result: >-
+          The table cheers. The Bothan relaxes enough to sit down.
+        next: informant
+
+  # --- Arrival -------------------------------------------------------------
+  - id: mos-eisley-arrival
+    title: Docking Bay 86
+    location: mos-eisley
+    text:
+      - >-
+        Heat rolls off the docking bay walls. A customs droid with a dented
+        head rolls up to {player} and announces a landing fee of twenty
+        {currency}, payable immediately.
+      - when: { flag: centred }
+        text: >-
+          You notice the droid's restraining bolt is loose. You notice a great
+          many things today.
+    choices:
+      - text: Pay the fee (20)
+        when: { currency: 20 }
+        effects:
+          - currency: -20
+        next: informant
+      - text: Wave a hand and suggest there is no fee
+        when: { all: [{ role: [jedi-knight, force-drifter] }, { power: 3 }] }
+        hideWhenLocked: true
+        effects:
+          - power: -3
+        result: >-
+          "There is no fee," the droid agrees, and rolls off to bother someone
+          else.
+        next: informant
+      - text: Slip out while it scans another ship
+        when: { stat: { agility: 6 } }
+        next: informant
+      - text: Argue until it gives up
+        effects:
+          - setFlag: delayed
+        result: >-
+          It takes the better part of an hour, but the droid eventually decides
+          you are not worth the paperwork.
+        next: informant
+
+  # --- The job ------------------------------------------------------------
+  - id: informant
+    title: The Bothan's Price
+    location: mos-eisley
+    text:
+      - >-
+        The Bothan's name is Trell, and he knows where the wreck lies: a deep
+        basin in the Dune Sea, two hours out by speeder. He also knows someone
+        else is asking about it.
+      - when: { flag: bought-round }
+        text: >-
+          "You were kind to me," he says. "So I'll be honest: a hunter called
+          Vessa Korr is already on her way."
+      - when: { role: jedi-knight }
+        text: >-
+          He keeps glancing at the lightsaber on your belt, as if it might go
+          off by itself.
+      - when: { faction: hutt-cartels }
+        text: >-
+          Seeing the cartel mark, he lowers his price before you can ask him to.
+      - when: { flag: delayed }
+        text: Your argument with the droid cost you time. Trell says the hunter left an hour ago.
+    choices:
+      - text: Pay for the exact coordinates (30)
+        when: { currency: 30 }
+        effects:
+          - currency: -30
+          - setFlag: has-coordinates
+        next: dune-sea-trek
+      - text: Lean on him until he talks
+        when: { stat: { presence: 6 } }
+        effects:
+          - setFlag: has-coordinates
+        result: >-
+          {player} leans in very close. Trell suddenly remembers the coordinates
+          to three decimal places.
+        next: dune-sea-trek
+      - text: Rent a speeder and search the basin yourself
+        next: dune-sea-trek
+
+  - id: dune-sea-trek
+    title: Under Two Suns
+    location: dune-sea
+    text:
+      - >-
+        The speeder's engine whines against the heat. Dunes roll away in every
+        direction, gold and featureless, and the twin suns press down on
+        {player} like a hand.
+      - when: { flag: has-coordinates }
+        text: The navicomputer chirps steadily. You know exactly where you are going.
+      - when: { not: { flag: has-coordinates } }
+        text: Without coordinates, every basin looks like the last one.
+    choices:
+      - text: Fly straight to the coordinates
+        when: { flag: has-coordinates }
+        hideWhenLocked: true
+        next: wreck
+      - text: Sweep the basins one by one
+        effects:
+          - health: -6
+        result: >-
+          By the time you spot twisted metal glinting below, the heat has left
+          you dizzy and burned.
+        next: wreck
+
+  - id: wreck
+    title: The Wreck
+    location: dune-sea
+    text:
+      - >-
+        The courier ship lies split open in a shallow basin, half buried in
+        sand. Wrapped figures move among the debris: Tusken Raiders, already
+        stripping the hull.
+    choices:
+      - text: Drive them off with blaster fire
+        when: { any: [{ item: blaster-pistol }, { item: blaster-rifle }] }
+        effects:
+          - health: -2
+        result: A few well-placed shots, and the Raiders scatter into the dunes.
+        next: wreck-inside
+      - text: Lob the thermal detonator over their heads
+        when: { item: thermal-detonator }
+        effects:
+          - removeItem: thermal-detonator
+        result: >-
+          The blast throws up a curtain of sand. When it settles, the Raiders
+          have decided the wreck is not worth it.
+        next: wreck-inside
+      - text: Push them back with the Force
+        when: { power: 4 }
+        hideWhenLocked: true
+        effects:
+          - power: -4
+        result: >-
+          The nearest Raider is lifted off its feet and lands in a heap. The
+          others howl and flee.
+        next: wreck-inside
+      - text: Circle around and slip inside unseen
+        when: { stat: { agility: 6 } }
+        next: wreck-inside
+      - text: Charge in and fight
+        effects:
+          - health: -10
+        result: >-
+          The fight is short and ugly. You win it, but a gaffi stick leaves its
+          mark.
+        next: wreck-inside
+
+  - id: wreck-inside
+    title: Among the Debris
+    location: dune-sea
+    text:
+      - >-
+        Inside, the cockpit is crushed and empty. Strapped beneath the
+        navigator's seat is a scorched data cylinder, still blinking.
+      - when: { role: bounty-hunter }
+        text: >-
+          Boot prints in the sand, fresh. You know that tread: Vessa Korr, from
+          the guild board. She is close.
+    choices:
+      - text: Take the cylinder and go
+        effects:
+          - addItem: data-cylinder
+        next: rival
+      - text: Take the cylinder, then strip a few parts to sell
+        effects:
+          - addItem: data-cylinder
+          - currency: 40
+        result: You pry loose a power coupling worth forty {currency} to the right mechanic.
+        next: rival
+
+  - id: rival
+    title: Vessa Korr
+    location: dune-sea
+    text:
+      - >-
+        A shadow falls across the hatch. A woman in green armour levels a rifle
+        at {player}. "I'll take that cylinder," says Vessa Korr. "I'll even pay
+        you for the trouble."
+    choices:
+      - text: Hand it over for a hundred credits
+        effects:
+          - removeItem: data-cylinder
+          - currency: 100
+        next: ending-sold
+      - text: Deflect her shot with your lightsaber
+        when: { item: lightsaber }
+        hideWhenLocked: true
+        result: >-
+          Her bolt comes back at her. She drops the rifle, swears, and runs for
+          her speeder.
+        next: ending-delivered
+      - text: Talk her out of it
+        when: { stat: { presence: 7 } }
+        result: >-
+          You explain, calmly, exactly who will come looking for her. She
+          decides the job is not worth it.
+        next: ending-delivered
+      - text: Pay her to walk away (100)
+        when: { currency: 100 }
+        effects:
+          - currency: -100
+        next: ending-delivered
+      - text: Fight her for it
+        effects:
+          - health: -14
+        result: >-
+          It is the hardest fight of your life, but she is the one who ends up
+          face down in the sand.
+        next: ending-delivered
+
+  # --- Endings -------------------------------------------------------------
+  - id: ending-delivered
+    title: Delivered
+    text:
+      - The data cylinder reaches the people who sent you.
+      - when: { role: jedi-knight }
+        text: >-
+          The Council receives the records without ceremony. One master,
+          though, meets your eyes and nods. That is reward enough. Almost.
+      - when: { faction: rebel-alliance }
+        text: >-
+          On Yavin 4, a slicer cracks the cylinder in an afternoon. Somewhere,
+          a cell of agents slips away from the Empire's net.
+      - when: { faction: hutt-cartels }
+        text: >-
+          The Hutt is delighted, which is to say he does not have you thrown to
+          anything. He even pays.
+      - when:
+          {
+            all:
+              [{ not: { role: [jedi-knight, rebel-pilot] } }, { not: { faction: hutt-cartels } }],
+          }
+        text: >-
+          Trell finds a buyer within the day. Your share is generous enough
+          that you stop counting your debts for a while.
+    choices:
+      - text: Collect your reward
+        effects:
+          - currency: 300
+        next: end
+
+  - id: ending-sold
+    title: Sold
+    text:
+      - >-
+        Vessa Korr tosses you a credit chip and disappears over the dunes with
+        the cylinder. {player} flies home richer, if not prouder.
+      - when: { role: [jedi-knight, rebel-pilot] }
+        text: >-
+          Explaining this to the people who sent you will be the hardest part
+          of the trip.
+    choices:
+      - text: Fly home
+        next: end

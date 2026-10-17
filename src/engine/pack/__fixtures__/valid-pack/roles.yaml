@@ -2,20 +2,22 @@ roles:
   - id: soldier
     name: Soldier
     description: A sturdy fighter.
-    faction: guard
+    factions: [guard]
     nameList: common
-    stats: { might: 7, agility: 5, wits: 4, presence: 4, resolve: 6 }
+    statBonuses: { might: 2, agility: 1 }
+    abilities: [shove, second-wind]
     health: 30
     usesPower: false
     startingLocation: town
-    startingItems: [sword, potion]
+    startingItems: [sword, potion, potion]
     startingCurrency: 10
   - id: mage
     name: Mage
     description: A student of the Spark.
     nameList: common
     eras: [late]
-    stats: { might: 3, agility: 4, wits: 8, presence: 5, resolve: 6 }
+    statBonuses: { wits: 2 }
+    abilities: [spark-bolt, second-wind, focus]
     health: 20
     usesPower: true
     power: 15

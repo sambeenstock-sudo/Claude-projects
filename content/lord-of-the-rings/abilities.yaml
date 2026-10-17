@@ -1,0 +1,77 @@
+abilities:
+  - id: stone-throw
+    name: Stone Throw
+    description: >-
+      Every hobbit child learns to hit a crow at thirty paces. Few grow up to
+      throw at anything bigger.
+    cost: 0
+    uses: 3
+    effect: { kind: damage, amount: 4 }
+  - id: slip-away
+    name: Slip Away
+    description: You have a knack for not being where big folk are looking.
+    cost: 0
+    uses: 2
+    effect: { kind: buff, amount: 2, stat: agility, turns: 2 }
+  - id: second-breakfast
+    name: Second Breakfast
+    description: A short stop, a little something from the pack, and the world looks brighter.
+    cost: 0
+    uses: 1
+    effect: { kind: heal, amount: 8 }
+  - id: rangers-strike
+    name: Ranger's Strike
+    description: A swift, economical blow learned in a hundred skirmishes on the borders.
+    cost: 0
+    uses: 2
+    effect: { kind: damage, amount: 8 }
+  - id: healing-hands
+    name: Healing Hands
+    description: >-
+      Old lore of herbs and binding, passed down among your people, steadies
+      a wounded body.
+    cost: 0
+    uses: 1
+    effect: { kind: heal, amount: 10 }
+  - id: woodcraft
+    name: Woodcraft
+    description: You read broken twigs and bent grass the way others read letters.
+    cost: 0
+    uses: 1
+    effect: { kind: buff, amount: 2, stat: wits, turns: 3 }
+  - id: axe-cleave
+    name: Axe Cleave
+    description: A great two-handed swing with all your weight and all your grudges behind it.
+    cost: 0
+    uses: 1
+    effect: { kind: damage, amount: 10 }
+  - id: stubborn-as-stone
+    name: Stubborn as Stone
+    description: You simply refuse to fall down. It works more often than it should.
+    cost: 0
+    uses: 1
+    effect: { kind: heal, amount: 10 }
+  - id: twin-arrows
+    name: Twin Arrows
+    description: Two arrows nocked and loosed in a single breath.
+    cost: 0
+    uses: 2
+    effect: { kind: damage, amount: 7 }
+  - id: elven-sight
+    name: Elven Sight
+    description: Your eyes pierce dusk and shadow, and nothing moves without your notice.
+    cost: 0
+    uses: 1
+    effect: { kind: buff, amount: 2, stat: agility, turns: 3 }
+  - id: mounted-charge
+    name: Mounted Charge
+    description: Spear lowered, horse at full gallop, you hit like a falling tree.
+    cost: 0
+    uses: 1
+    effect: { kind: damage, amount: 10 }
+  - id: war-cry
+    name: War Cry
+    description: A shout of the Mark that steadies your own nerve and shakes your enemy's.
+    cost: 0
+    uses: 1
+    effect: { kind: buff, amount: 2, stat: might, turns: 3 }

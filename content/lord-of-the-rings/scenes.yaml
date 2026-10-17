@@ -1,0 +1,266 @@
+scenes:
+  # --- Openings ------------------------------------------------------------
+  - id: bree-inn
+    title: News at the Inn
+    location: bree
+    opening: true
+    when: { role: [hobbit-wanderer, ranger, dwarf-warrior] }
+    text:
+      - >-
+        The common room is warm, loud and smells of ale and wet wool. {player}
+        has found a seat near the fire when the innkeeper leans over with a
+        worried face.
+      - >-
+        A messenger stayed here a week ago, bound for Rivendell with a letter.
+        His horse came back alone yesterday, saddle torn, from the direction of
+        Weathertop. "Someone ought to look," the innkeeper says, "and I'd pay
+        them for it."
+      - when: { role: ranger }
+        text: >-
+          Several drinkers watch you with open suspicion. Rangers are always
+          blamed for the trouble they keep away.
+      - when: { role: hobbit-wanderer }
+        text: >-
+          The cook, delighted to see a hobbit, brings you a second supper you
+          did not order.
+      - when: { role: dwarf-warrior }
+        text: >-
+          A pair of travelling dwarves at the next table raise their mugs to
+          your clan. News on the road is that the East is restless.
+      - when: { era: war-of-the-ring }
+        text: >-
+          Lately, black-cloaked riders have been asking questions at the gate.
+          Nobody likes to talk about them.
+    choices:
+      - text: Say you will go
+        next: east-road
+      - text: Buy supplies for the road (10)
+        when: { currency: 10 }
+        effects:
+          - currency: -10
+          - addItem: lembas
+          - addItem: athelas
+        result: The innkeeper packs you waybread and a bundle of fresh herbs.
+        next: east-road
+
+  - id: woodland-halls
+    title: The King's Errand
+    location: mirkwood
+    opening: true
+    when: { role: elven-archer }
+    text:
+      - >-
+        Lamps glimmer in the great halls under the hill. Word has come by bird
+        that a messenger carrying news for Rivendell has vanished near
+        Weathertop, and the Elvenking wishes to know why.
+      - >-
+        {player} is to cross the mountains, find the road west and learn what
+        happened. Quietly, if possible.
+    choices:
+      - text: Take the High Pass west
+        effects:
+          - health: -4
+        result: >-
+          The pass is cold, steep and full of watching eyes. You come through
+          with scraped hands and no wish to return the same way.
+        next: east-road
+
+  - id: edoras-muster
+    title: A Rider Sent North
+    location: edoras
+    opening: true
+    when: { role: rider-of-rohan }
+    text:
+      - >-
+        Wind combs the long grass below the golden hall. The marshal hands
+        {player} a token of the Mark: a messenger from Rohan to Rivendell has
+        gone missing on the old road near Weathertop.
+      - 'Find him, the marshal says. Bring him home if you can.'
+    choices:
+      - text: Ride north at dawn
+        next: east-road
+
+  # --- The search -----------------------------------------------------------
+  - id: east-road
+    title: Under Weathertop
+    location: weathertop
+    text:
+      - >-
+        The old road bends around the foot of a bald hill crowned with broken
+        stones. In the mud by the verge, {player} finds the scuffed ground of a
+        struggle and a single dropped glove.
+      - when: { era: war-of-the-ring }
+        text: >-
+          The air on the hilltop is wrong: colder than it should be, and too
+          quiet.
+    choices:
+      - text: Follow the tracks leading north
+        when: { stat: { wits: 5 } }
+        effects:
+          - setFlag: found-trail
+        result: >-
+          Heavy iron-shod boots, perhaps a dozen, dragging something between
+          them. They are not trying to hide.
+        next: orc-camp
+      - text: Search the ruins on the summit
+        next: ruins
+
+  - id: ruins
+    title: The Broken Ring
+    location: weathertop
+    text:
+      - >-
+        Among the tumbled stones lies the messenger's satchel, slit open and
+        tossed aside. A wolf-like shape snarls from behind a fallen pillar.
+    choices:
+      - text: Drive off the warg with your axe
+        when: { item: dwarven-axe }
+        hideWhenLocked: true
+        effects:
+          - addItem: sealed-letter
+          - setFlag: found-trail
+        result: >-
+          One swing, and the warg thinks better of it. Inside the satchel, a
+          sealed letter has survived.
+        next: orc-camp
+      - text: Grab the satchel and run
+        effects:
+          - health: -6
+          - addItem: sealed-letter
+          - setFlag: found-trail
+        result: >-
+          Teeth graze your arm, but you get the satchel, with a sealed letter
+          still inside, and fresh tracks lead north.
+        next: orc-camp
+
+  - id: orc-camp
+    title: Smoke in the Hollow
+    text:
+      - >-
+        In a hollow among thorn-trees, a ragged band of orcs squabbles around a
+        smoky fire. The messenger is tied to a stake at the edge of the
+        firelight, alive.
+      - when: { flag: found-trail }
+        text: You came by their own trail, so you are downwind and unseen.
+      - when: { faction: rohirrim }
+        text: You recognise the messenger's cloak. He is one of your own people.
+    choices:
+      - text: Shoot from the trees
+        when: { item: yew-bow }
+        result: >-
+          Arrows hiss out of the dark. The orcs scatter, howling, without ever
+          seeing who is shooting.
+        next: rescue
+      - text: Creep in and cut him loose
+        when: { all: [{ flag: found-trail }, { stat: { agility: 6 } }] }
+        result: >-
+          You are in and out before the orcs finish their argument.
+        next: rescue
+      - text: Fill the hollow with pipe-weed smoke
+        when: { item: pipe-weed }
+        effects:
+          - removeItem: pipe-weed
+        result: >-
+          A pungent cloud rolls through the camp. In the coughing confusion,
+          the messenger simply walks away with you.
+        next: rescue
+      - text: Ride down on them with a cry of the Mark
+        when: { faction: rohirrim }
+        hideWhenLocked: true
+        effects:
+          - health: -4
+        next: rescue
+      - text: Charge in and fight
+        effects:
+          - health: -10
+        result: >-
+          The fight is fierce and graceless. When it ends, the orcs are fled or
+          fallen, and you are bleeding.
+        next: rescue
+
+  - id: rescue
+    title: The Messenger
+    text:
+      - >-
+        The messenger is called Haldan. He is grey-faced and shaking, with a
+        wound in his side that has been left too long.
+      - when: { item: sealed-letter }
+        text: >-
+          When you show him the letter, he weeps with relief. "Then it was not
+          for nothing."
+      - when: { not: { item: sealed-letter } }
+        text: >-
+          "My letter," he whispers. "They took the satchel. I don't know where."
+    choices:
+      - text: Treat his wound with athelas
+        when: { item: athelas }
+        effects:
+          - removeItem: athelas
+          - setFlag: healed-messenger
+        result: >-
+          Crushed in hot water, the leaves fill the air with a clean, green
+          smell. Colour returns to his face.
+        next: rivendell-gate
+      - text: Share your lembas with him
+        when: { item: lembas }
+        effects:
+          - removeItem: lembas
+          - setFlag: healed-messenger
+        result: A few bites, and he can stand on his own.
+        next: rivendell-gate
+      - text: Carry him the rest of the way
+        effects:
+          - health: -4
+        next: rivendell-gate
+
+  - id: rivendell-gate
+    title: The Last Homely House
+    location: rivendell
+    text:
+      - >-
+        After long days on the road, the valley opens below you, full of the
+        sound of falling water. Elves come down the path to meet you with
+        lanterns.
+      - when: { flag: healed-messenger }
+        text: Haldan walks in beside you, upright and proud.
+      - when: { not: { flag: healed-messenger } }
+        text: The elves lift Haldan gently from your shoulders and carry him inside.
+    choices:
+      - text: Deliver the sealed letter
+        when: { item: sealed-letter }
+        effects:
+          - removeItem: sealed-letter
+          - currency: 50
+        result: >-
+          The letter is taken in with grave thanks, and a small purse is pressed
+          into your hand.
+        next: ending
+      - text: Tell them everything that happened
+        next: ending
+
+  # --- Ending ---------------------------------------------------------------
+  - id: ending
+    title: Rest in Rivendell
+    location: rivendell
+    text:
+      - >-
+        That night there is music in the Hall of Fire, and {player} sleeps more
+        deeply than in many weeks.
+      - when: { faction: shire-folk }
+        text: You will have a tale to tell in the Shire, and nobody will believe half of it.
+      - when: { faction: dunedain }
+        text: >-
+          Your kin will hear of this. Among Rangers, that is the only reward
+          that counts.
+      - when: { faction: woodland-realm }
+        text: >-
+          The Elvenking will have his answer, and perhaps a few new questions.
+      - when: { faction: rohirrim }
+        text: Haldan swears he will tell the whole Mark who brought him home.
+      - when: { role: dwarf-warrior }
+        text: >-
+          Even in an elf-house, a dwarf can enjoy a good meal. You make sure of
+          it.
+    choices:
+      - text: Sleep, and be glad
+        next: end

@@ -48,8 +48,42 @@ export const GENRE_LABELS: Record<Genre, string> = {
   military: 'Military',
 };
 
-export const STATS = ['might', 'agility', 'wits', 'presence', 'resolve'] as const;
+export const STATS = ['might', 'agility', 'wits', 'presence'] as const;
 export type Stat = (typeof STATS)[number];
+
+/** Default player-facing words. Packs can override any of them via `terms` in pack.yaml. */
+export const DEFAULT_TERMS = {
+  health: 'Health',
+  level: 'Level',
+  inventory: 'Inventory',
+  abilities: 'Abilities',
+  stats: {
+    might: { name: 'Might', description: 'Strength and toughness. Raises your maximum health.' },
+    agility: { name: 'Agility', description: 'Speed, balance and aim.' },
+    wits: {
+      name: 'Wits',
+      description: 'Knowledge and cunning. Raises your maximum power, if you have any.',
+    },
+    presence: { name: 'Presence', description: 'Nerve, charm and force of personality.' },
+  },
+} as const satisfies {
+  health: string;
+  level: string;
+  inventory: string;
+  abilities: string;
+  stats: Record<Stat, { name: string; description: string }>;
+};
+
+/** Placeholders available in scene text and choice results. */
+export const SCENE_PLACEHOLDERS = [
+  'player',
+  'role',
+  'faction',
+  'era',
+  'location',
+  'currency',
+  'power',
+] as const;
 
 export const ITEM_TYPES = ['weapon', 'armor', 'consumable', 'quest', 'trinket'] as const;
 export const EFFECT_KINDS = ['heal', 'restorePower', 'damage', 'buff'] as const;
@@ -100,13 +134,20 @@ const EraList = z.array(Id).min(1).optional();
 const PositiveInt = z.number().int().positive();
 const NonNegInt = z.number().int().nonnegative();
 
-export const StatBlock = z.strictObject({
-  might: z.number().int().min(1).max(10),
-  agility: z.number().int().min(1).max(10),
-  wits: z.number().int().min(1).max(10),
-  presence: z.number().int().min(1).max(10),
-  resolve: z.number().int().min(1).max(10),
-});
+const SceneText = z.string().trim().min(1).max(1200);
+
+/** Role bonuses on top of point-buy: +1 or +2 to up to three stats, at most +3 in total. */
+export const StatBonuses = z
+  .strictObject({
+    might: z.number().int().min(1).max(2).optional(),
+    agility: z.number().int().min(1).max(2).optional(),
+    wits: z.number().int().min(1).max(2).optional(),
+    presence: z.number().int().min(1).max(2).optional(),
+  })
+  .refine(
+    (b) => Object.values(b).reduce((a, v) => a + (v ?? 0), 0) <= 3,
+    'stat bonuses may add up to at most +3',
+  );
 
 // ---------------------------------------------------------------------------
 // pack.yaml — manifest
@@ -125,9 +166,30 @@ export const Currency = z.strictObject({
 });
 
 export const PowerResource = z.strictObject({
+  /** What the power is: "the Force", "magic". */
   name: Name,
+  /** What the pool is counted in, as shown on the character sheet: "Force points", "mana". */
+  points: Name,
   short: z.string().trim().min(1).max(4),
   description: LongText,
+});
+
+const StatTerm = z.strictObject({ name: Name, description: ShortText.optional() });
+
+/** Universe-specific words for the character sheet. Everything is optional. */
+export const Terms = z.strictObject({
+  health: Name.optional(),
+  level: Name.optional(),
+  inventory: Name.optional(),
+  abilities: Name.optional(),
+  stats: z
+    .strictObject({
+      might: StatTerm.optional(),
+      agility: StatTerm.optional(),
+      wits: StatTerm.optional(),
+      presence: StatTerm.optional(),
+    })
+    .optional(),
 });
 
 export const Manifest = z.strictObject({
@@ -146,6 +208,7 @@ export const Manifest = z.strictObject({
   eras: z.array(Era).min(1),
   currency: Currency,
   powerResource: PowerResource.nullable(),
+  terms: Terms.optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -157,6 +220,8 @@ export const Faction = z.strictObject({
   name: Name,
   description: LongText,
   stance: z.enum(FACTION_STANCES),
+  /** Whether players can join this faction at character creation. */
+  playable: z.boolean().default(false),
   eras: EraList,
 });
 
@@ -164,10 +229,13 @@ export const Role = z.strictObject({
   id: Id,
   name: Name,
   description: LongText,
-  faction: Id.optional(),
+  /** Playable factions this role can belong to. Omit to allow any faction, or none. */
+  factions: z.array(Id).min(1).optional(),
   eras: EraList,
   nameList: Id,
-  stats: StatBlock,
+  statBonuses: StatBonuses.default({}),
+  /** 2–3 ability ids from abilities.yaml. */
+  abilities: z.array(Id).min(2).max(3),
   health: PositiveInt.max(500),
   usesPower: z.boolean(),
   power: PositiveInt.max(500).optional(),
@@ -233,6 +301,20 @@ export const Item = z.strictObject({
   effect: Effect.optional(),
 });
 
+/**
+ * An ability a role starts with. Its effect works like an item effect: `damage` hits the
+ * enemy, the rest affect the user. It costs `cost` power points; free abilities need
+ * `uses` (per rest) so they can't be spammed.
+ */
+export const Ability = z.strictObject({
+  id: Id,
+  name: Name,
+  description: LongText,
+  cost: NonNegInt.max(100),
+  uses: PositiveInt.max(10).optional(),
+  effect: Effect,
+});
+
 export const NameList = z.strictObject({
   given: z.array(Name).min(3),
   family: z.array(Name).min(1).optional(),
@@ -245,6 +327,155 @@ export const NameLists = z.record(Id, NameList);
 export const Templates = z.record(z.string(), z.array(z.string().trim().min(1).max(400)).min(1));
 
 // ---------------------------------------------------------------------------
+// Scenes: conditions, effects, text and choices
+// ---------------------------------------------------------------------------
+
+const OneOrMany = z.union([Id, z.array(Id).min(1)]);
+
+/**
+ * A condition has exactly one key. `stat`, `currency` and `power` mean "at least".
+ * `role`, `faction` and `era` accept one id or a list (any of them matches).
+ */
+export interface Condition {
+  item?: string;
+  flag?: string;
+  stat?: Partial<Record<Stat, number>>;
+  role?: string | string[];
+  faction?: string | string[];
+  era?: string | string[];
+  currency?: number;
+  power?: number;
+  all?: Condition[];
+  any?: Condition[];
+  not?: Condition;
+}
+export const CONDITION_KEYS = [
+  'item',
+  'flag',
+  'stat',
+  'role',
+  'faction',
+  'era',
+  'currency',
+  'power',
+  'all',
+  'any',
+  'not',
+] as const satisfies readonly (keyof Condition)[];
+
+export const Condition: z.ZodType<Condition> = z.lazy(() =>
+  z
+    .strictObject({
+      item: Id.optional(),
+      flag: Id.optional(),
+      stat: z
+        .strictObject({
+          might: z.number().int().min(1).max(20).optional(),
+          agility: z.number().int().min(1).max(20).optional(),
+          wits: z.number().int().min(1).max(20).optional(),
+          presence: z.number().int().min(1).max(20).optional(),
+        })
+        .refine((s) => Object.keys(s).length > 0, 'name at least one stat')
+        .optional(),
+      role: OneOrMany.optional(),
+      faction: OneOrMany.optional(),
+      era: OneOrMany.optional(),
+      currency: PositiveInt.optional(),
+      power: PositiveInt.optional(),
+      all: z.array(Condition).min(1).optional(),
+      any: z.array(Condition).min(1).optional(),
+      not: Condition.optional(),
+    })
+    .superRefine((c, ctx) => {
+      const keys = Object.keys(c);
+      if (keys.length !== 1) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `a condition needs exactly one of: ${CONDITION_KEYS.join(', ')} (found ${keys.length ? keys.join(', ') : 'none'})`,
+        });
+      }
+    }),
+);
+
+/** A scene effect has exactly one key. Numbers are changes: `health: -5`, `currency: 20`. */
+export interface SceneEffect {
+  health?: number;
+  power?: number;
+  currency?: number;
+  addItem?: string;
+  removeItem?: string;
+  setFlag?: string;
+  clearFlag?: string;
+}
+export const EFFECT_KEYS = [
+  'health',
+  'power',
+  'currency',
+  'addItem',
+  'removeItem',
+  'setFlag',
+  'clearFlag',
+] as const satisfies readonly (keyof SceneEffect)[];
+
+const Delta = z
+  .number()
+  .int()
+  .min(-10000)
+  .max(10000)
+  .refine((n) => n !== 0, 'must not be 0');
+
+export const SceneEffect: z.ZodType<SceneEffect> = z
+  .strictObject({
+    health: Delta.optional(),
+    power: Delta.optional(),
+    currency: Delta.optional(),
+    addItem: Id.optional(),
+    removeItem: Id.optional(),
+    setFlag: Id.optional(),
+    clearFlag: Id.optional(),
+  })
+  .superRefine((e, ctx) => {
+    const keys = Object.keys(e);
+    if (keys.length !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `an effect needs exactly one of: ${EFFECT_KEYS.join(', ')} (found ${keys.length ? keys.join(', ') : 'none'})`,
+      });
+    }
+  });
+
+/** A paragraph is plain text, or text shown only when its condition holds. */
+export const Paragraph = z.union([SceneText, z.strictObject({ text: SceneText, when: Condition })]);
+
+export const Choice = z.strictObject({
+  text: ShortText,
+  /** The choice can only be taken when this holds. */
+  when: Condition.optional(),
+  /** Hide the choice entirely while locked, instead of showing it with the reason. */
+  hideWhenLocked: z.boolean().default(false),
+  effects: z.array(SceneEffect).default([]),
+  /** Optional text shown after the choice is made. */
+  result: SceneText.optional(),
+  /** Next scene id, or `end` to finish the adventure. */
+  next: Id,
+});
+
+export const Scene = z.strictObject({
+  id: Id,
+  title: Name,
+  location: Id.optional(),
+  /** Opening scenes are where adventures start. */
+  opening: z.boolean().default(false),
+  /** Openings only: which characters start here (era, role and faction conditions only). */
+  when: Condition.optional(),
+  text: z.array(Paragraph).min(1),
+  choices: z.array(Choice).min(1),
+});
+
+/** `next: end` finishes the adventure; no scene may use this id. */
+export const END_SCENE = 'end';
+
+// ---------------------------------------------------------------------------
 // Assembled pack
 // ---------------------------------------------------------------------------
 
@@ -254,6 +485,8 @@ export const Pack = Manifest.extend({
   locations: z.array(Location).min(1),
   enemies: z.array(Enemy).min(1),
   items: z.array(Item).default([]),
+  abilities: z.array(Ability).min(1),
+  scenes: z.array(Scene).min(1),
   names: NameLists.refine((v) => Object.keys(v).length > 0, 'define at least one name list'),
   templates: Templates,
 });
@@ -266,6 +499,11 @@ export type Location = z.infer<typeof Location>;
 export type Enemy = z.infer<typeof Enemy>;
 export type Item = z.infer<typeof Item>;
 export type NameList = z.infer<typeof NameList>;
+export type Ability = z.infer<typeof Ability>;
+export type Scene = z.infer<typeof Scene>;
+export type Choice = z.infer<typeof Choice>;
+export type Paragraph = z.infer<typeof Paragraph>;
+export type PowerResource = z.infer<typeof PowerResource>;
 export type Pack = z.infer<typeof Pack>;
 
 /**
@@ -279,6 +517,8 @@ export const PACK_FILES = {
   'locations.yaml': ['locations'],
   'enemies.yaml': ['enemies'],
   'items.yaml': ['items'],
+  'abilities.yaml': ['abilities'],
+  'scenes.yaml': ['scenes'],
   'names.yaml': ['names'],
   'templates.yaml': ['templates'],
 } as const satisfies Record<string, readonly string[]>;

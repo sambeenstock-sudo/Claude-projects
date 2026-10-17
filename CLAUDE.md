@@ -10,8 +10,9 @@ of the Rings, Mass Effect, …) from a library and plays a generated adventure i
 - TypeScript, React + Vite. No backend, and **no AI at runtime**: all text comes from pack content
   and engine templates.
 - Each universe is a data-only **universe pack**: one folder of YAML files in `/content`.
-- Current status: the pack schema, validator and library screen are built. Gameplay (character
-  creation, travel, combat) is next.
+- Current status: the library, character creation (era → faction → role → point-buy) and the scene
+  system (text, conditional choices, effects, character sheet) are built. Travel, combat and
+  saving are next.
 
 ## The rules
 
@@ -25,8 +26,8 @@ These are non-negotiable. Check every change against them.
    the engine from importing React, UI or content modules.
 3. **All randomness uses the seedable RNG** (`src/engine/rng.ts`: `createRng(seed)`). Never call
    `Math.random()`; ESLint bans it. Pass an `Rng` into anything that needs randomness, so a run can
-   be reproduced from its seed. The only place allowed to read the clock for a seed is the UI edge
-   (for example, the library's "Surprise me" seeds its RNG with `Date.now()` once).
+   be reproduced from its seed. Only the UI edge may read the clock, and only to pick a seed (the
+   library's "Surprise me", name suggestions, and the seed passed to `startGame`).
 4. **Game logic has tests.** Every engine module, and every pure function in UI code (such as
    `filterPacks`), gets Vitest tests next to it (`*.test.ts`). Use fixed seeds in tests.
 5. **Pack text is original writing, never copied from source material.** Proper nouns and setting
@@ -46,17 +47,24 @@ These are non-negotiable. Check every change against them.
 └── src/
     ├── engine/              # universe-agnostic, framework-free, pure TS
     │   ├── rng.ts           # seedable RNG (mulberry32)
+    │   ├── terms.ts         # the universe's own words (defaults + pack overrides)
     │   ├── text/template.ts # {placeholder} templates
+    │   ├── character/       # point-buy and character creation
+    │   ├── scene/           # conditions, effects, the scene runner, GameState
     │   └── pack/
     │       ├── schema.ts    # Zod schema + engine vocabulary: the single source of truth
     │       ├── assemble.ts  # YAML files → one raw object (no I/O)
     │       ├── validate.ts  # shape + semantic validation, readable errors
+    │       ├── query.ts     # era/faction/role availability helpers
     │       └── __fixtures__/valid-pack/  # neutral test pack
     ├── content/             # app-side pack loading
     │   ├── loadPacks.ts     # Vite import.meta.glob loader (manifests eager, rest lazy)
-    │   └── node/readPacks.ts# fs reader for the CLI and tests
+    │   ├── node/readPacks.ts# fs reader for the CLI and tests
+    │   └── playthrough.test.ts # plays every character combination of every pack to an end
     └── ui/                  # React components
-        └── library/         # library screen (shelf, filters, search, surprise, detail drawer)
+        ├── library/         # library screen (shelf, filters, search, surprise, detail drawer)
+        ├── create/          # character creation screen
+        └── game/            # scene/story screen and character sheet
 ```
 
 ## Common commands
@@ -74,20 +82,23 @@ These are non-negotiable. Check every change against them.
 
 - The schema is in `src/engine/pack/schema.ts`; the docs are in `docs/pack-schema.md`. **Change
   both together.**
-- To add a universe, create `content/<id>/` with all eight files, then run
+- To add a universe, create `content/<id>/` with all ten files, then run
   `npm run validate:packs -- <id>`. No code changes are needed; the library picks it up
   automatically.
 - When a schema change affects existing packs, update every pack in the same change and keep
   `npm run validate:packs` green.
-- The engine defines the mechanics vocabulary (genres, stats, item types, effect kinds, template
-  keys with their placeholders). Packs only supply flavour within that vocabulary.
+- The engine defines the mechanics vocabulary (genres, the four stats, item types, effect kinds,
+  condition and scene-effect keys, template keys with their placeholders). Packs only supply
+  flavour within that vocabulary, and rename things for players through `terms`.
+- Never show engine words to players where a pack term exists: use `resolveTerms(pack)` for labels.
 
 ## Conventions
 
 - TypeScript strict mode with `noUncheckedIndexedAccess`. Prettier: single quotes, 100 columns.
 - Ids are lowercase kebab-case.
 - The engine stays pure: no DOM, no React, no file or network I/O. Callers pass in data and an
-  `Rng`.
-- Tests sit next to the code as `*.test.ts`. Validator tests mutate a clone of the fixture pack.
+  `Rng`. Game state is immutable, plain JSON (`GameState`); engine functions return new state.
+- Tests sit next to the code as `*.test.ts`. Use the fixture pack (`__fixtures__/fixture.ts`) in
+  engine tests; validator tests mutate a clone of it.
 - UI: plain CSS in `src/ui/styles.css` with custom properties. Fonts are bundled via `@fontsource`
   (no external requests at runtime).

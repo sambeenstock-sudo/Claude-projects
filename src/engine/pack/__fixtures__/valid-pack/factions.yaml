@@ -3,6 +3,7 @@ factions:
     name: The Guard
     description: Keepers of the peace.
     stance: heroic
+    playable: true
   - id: bandits
     name: Bandits
     description: Ruffians of the road.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { GENRE_LABELS, STATS, type Manifest, type Pack } from '../../engine/pack/schema';
+import { resolveTerms } from '../../engine/terms';
 import { formatPackError } from '../../engine/pack/validate';
 import { loadFullPack } from '../../content/loadPacks';
 import { accentOf, inkFor } from './spineStyle';
@@ -7,6 +8,7 @@ import { accentOf, inkFor } from './spineStyle';
 interface Props {
   manifest: Manifest;
   onClose: () => void;
+  onBegin: (pack: Pack) => void;
 }
 
 type State =
@@ -16,7 +18,7 @@ type State =
 
 const STANCE_LABEL = { heroic: 'Heroic', neutral: 'Neutral', villainous: 'Villainous' } as const;
 
-export function PackDetail({ manifest, onClose }: Props) {
+export function PackDetail({ manifest, onClose, onBegin }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const closeRef = useRef<HTMLButtonElement>(null);
   const accent = accentOf(manifest);
@@ -122,12 +124,14 @@ export function PackDetail({ manifest, onClose }: Props) {
         </div>
 
         <footer className="drawer-foot">
-          <button type="button" className="begin" disabled aria-describedby="begin-note">
-            Begin adventure
+          <button
+            type="button"
+            className="begin"
+            disabled={state.status !== 'ready'}
+            onClick={() => state.status === 'ready' && onBegin(state.pack)}
+          >
+            Create a character
           </button>
-          <span id="begin-note" className="muted">
-            Adventures arrive in a later update.
-          </span>
         </footer>
       </aside>
     </div>
@@ -137,6 +141,7 @@ export function PackDetail({ manifest, onClose }: Props) {
 function PackContents({ pack }: { pack: Pack }) {
   const factions = new Map(pack.factions.map((f) => [f.id, f.name]));
   const eras = new Map(pack.eras.map((e) => [e.id, e.name]));
+  const terms = resolveTerms(pack);
   return (
     <>
       <section>
@@ -152,19 +157,20 @@ function PackContents({ pack }: { pack: Pack }) {
               </div>
               <p>{role.description}</p>
               <p className="role-meta">
-                {role.faction ? `${factions.get(role.faction)}. ` : ''}
+                {role.factions
+                  ? `${role.factions.map((f) => factions.get(f)).join(' or ')}. `
+                  : 'Any faction, or none. '}
                 {role.eras
                   ? `Only in ${role.eras.map((e) => eras.get(e)).join(' and ')}.`
                   : 'Every era.'}
               </p>
-              <dl className="stat-row">
-                {STATS.map((s) => (
-                  <div key={s}>
-                    <dt>{s}</dt>
-                    <dd>{role.stats[s]}</dd>
-                  </div>
+              <p className="stat-row">
+                {STATS.filter((s) => role.statBonuses[s]).map((s) => (
+                  <span key={s}>
+                    +{role.statBonuses[s]} {terms.stats[s].name}
+                  </span>
                 ))}
-              </dl>
+              </p>
             </li>
           ))}
         </ul>
