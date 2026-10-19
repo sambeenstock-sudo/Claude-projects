@@ -54,7 +54,20 @@ if st.button(
 ):
     with st.status("Setting up…", expanded=True) as box:
         st.write("Loading seed data…")
-        st.write(ops.import_seed(c))
+        seed = ops.import_seed(c)
+        missing = [t for t, v in seed.items() if not isinstance(v, dict)]
+        if missing:
+            st.error(f"Seed files missing in {ops.SEED_DIR}: {', '.join(missing)}")
+        elif all(v["added"] == 0 for v in seed.values()):
+            st.write("Seed data was already loaded:")
+        st.dataframe(
+            [
+                {"table": t, "rows added": v["added"], "rows in database": v["total"]}
+                for t, v in seed.items()
+                if isinstance(v, dict)
+            ],
+            hide_index=True,
+        )
         ops.import_seed_models(s)
         st.write("Training the team model…")
         st.write(ops.train_team(s, c))

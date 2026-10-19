@@ -300,15 +300,18 @@ def export_seed(con, out_dir: Path = SEED_DIR) -> dict:
 
 
 def import_seed(con, seed_dir: Path = SEED_DIR) -> dict:
-    """Load the seed tables into an empty database (existing rows win)."""
+    """Load the seed tables (rows already in the database are kept). Returns, per table, the rows added this time
+    and the rows now in the table; 'missing' when the seed file isn't there."""
     n = {}
     for t in SEED_TABLES:
         p = seed_dir / f"{t}.parquet"
         if not p.exists():
+            n[t] = "missing seed file"
             continue
         before = con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
         con.execute(f"INSERT OR IGNORE INTO {t} BY NAME SELECT * FROM read_parquet('{p.as_posix()}')")
-        n[t] = con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] - before
+        total = con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+        n[t] = {"added": total - before, "total": total}
     return n
 
 
