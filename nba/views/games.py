@@ -14,7 +14,13 @@ if w.setup_banner():
 day = w.day_picker()
 g = w.games(day, w.stamp())
 if g.empty:
-    st.info("No games with odds for this date yet. Press **Update everything** on **Today's picks**.")
+    st.info(
+        f"No odds collected for {day} yet, so there's nothing to compare. Go to **Today's picks** and press "
+        "**Update everything** (about 1 API object per game); this page then shows each game's model vs Vegas card "
+        "with win %, moneylines, spreads, totals and the model's spread side.",
+        icon=":material/sports_basketball:",
+    )
+    st.page_link("views/today.py", label="Go to Today's picks", icon=":material/star:")
     st.stop()
 
 with st.expander("How to read this", icon=":material/help:"):
