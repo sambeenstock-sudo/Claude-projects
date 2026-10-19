@@ -13,7 +13,7 @@ SportsGameOdds prices.
    - paste your SportsGameOdds key;
    - press **Set up**. This takes about 4 minutes and uses no API objects. It loads the history that ships in
      `nba/seed/` (box scores since 2015-16 and the Jan–Jun 2026 odds) and trains both models.
-4. On game days, open **Today's picks** and press **Update everything**. It fetches last night's results, refreshes
+4. On game days, open **Today's picks**, pick the date and press **Update everything**. It fetches last night's results, refreshes
    box scores, grades your bets and pulls today's odds, using about 1 API object per game. Then:
    - tick the bets you take and press **Log**;
    - list injured players under **Who's out?**;
@@ -23,8 +23,11 @@ SportsGameOdds prices.
 |---|---|
 | Today's picks | The Update button, ranked bets (best book per bet, calibrated chance, EV, stake), who's out, bet rules |
 | All props | Every priced points / rebounds / assists / combo prop at every book, with filters |
-| Games | Team model vs market spread, total and win chance per game |
+| Model vs Vegas | Each game's model vs Vegas card (logos, win %, moneylines, spreads, totals, spread pick); **Fetch Vegas lines** for the date shown |
 | My bets | Record, profit, ROI, closing-line value, cumulative profit chart; grade or remove bets |
+| Model scorecard | This season's finished games graded: straight up, against the spread, over/under, log loss vs Vegas, lines moving toward the model; week by week |
+| Power ratings | Every team's net rating (offense/defense per 100), pace, Elo, record, last 10; rating history chart |
+| Season odds | 10,000 simulated seasons: projected wins, top-6 / play-in / playoff / #1 seed / Finals / title chances with fair odds; win-total tool with EV |
 | Backtest | The walk-forward results by market, calibration chart, full report; re-run button |
 | Setup & data | API key, objects left, first-time setup, retrain models, refresh box scores |
 
@@ -75,7 +78,7 @@ SPORTSGAMEODDS_API_KEY=your-key
 | `nbabet backtest [--book draftkings] [--min-ev 0.02]` | Walk-forward backtest at a real book's opening prices; writes `reports/backtest.md` and CSVs, and the team-market calibrator used by `picks`. About 6 minutes. | 0 |
 | `nbabet picks --date today [--markets ast,reb,ra] [--min-ev 0.04] [--log]` | Ranked bets for a date from the latest collected odds: best book per selection, calibrated chance, EV, ¼-Kelly stake (capped at 3%). Writes `reports/picks_<date>.csv`; `--log` appends to the bet log `data/bets.csv`. `--markets all` includes team markets and every prop. | 0 |
 | `nbabet grade` | Grades the bet log after `close`: result at each bet's own line, profit, CLV against the consensus close; prints record, ROI, mean CLV and share of bets that beat the close. | 0 |
-| `nbabet update [--max-objects 60]` | The web app's **Update everything**: results of finished games, this season's box scores (ESPN; SportsGameOdds results fill in until ESPN has a game), grading, today's odds. | ~1 per game |
+| `nbabet update [--day YYYY-MM-DD] [--max-objects 60]` | The web app's **Update everything**: the season schedule, results of finished games, this season's box scores (ESPN; SportsGameOdds results fill in until ESPN has a game), grading, then the odds for the chosen day (default today) and the model's pre-game numbers for the scorecard. | ~1 per game |
 | `nbabet setup` | First run on a new machine: load `seed/*.parquet` and train both models. | 0 |
 | `nbabet seed-export` | Rewrite `seed/` from the current database (trimmed to the markets the models use, ~18 MB). | 0 |
 | `nbabet usage` | Objects used this month and left (free call). | 0 |

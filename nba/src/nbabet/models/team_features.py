@@ -65,9 +65,10 @@ def games_frame(team_games: pd.DataFrame) -> pd.DataFrame:
     return g[cols].sort_values(["tip", "game_key"]).reset_index(drop=True)
 
 
-def build(games: pd.DataFrame, cfg: TeamConfig | None = None) -> pd.DataFrame:
+def build(games: pd.DataFrame, cfg: TeamConfig | None = None, state: dict | None = None) -> pd.DataFrame:
     """Features for every row of ``games`` (game_key, season, tip, home, away, home_pts, away_pts, poss;
-    upcoming games have NaN scores)."""
+    upcoming games have NaN scores). Pass a dict as ``state`` to get the ratings after the last finished game:
+    {"teams": {team: _Team}, "lg_ortg": ..., "lg_pace": ...}."""
     cfg = cfg or TeamConfig()
     games = games.sort_values(["tip", "game_key"]).reset_index(drop=True)
     teams: dict[str, _Team] = {}
@@ -134,6 +135,8 @@ def build(games: pd.DataFrame, cfg: TeamConfig | None = None) -> pd.DataFrame:
             t.tips = [d for d in t.tips if (day - d).days <= 6] + [day]
         lg_ortg += lg_rate * ((h_ortg + a_ortg) / 2 - lg_ortg)
         lg_pace += lg_rate * (poss - lg_pace)
+    if state is not None:
+        state.update(teams=teams, lg_ortg=lg_ortg, lg_pace=lg_pace)
     f = pd.DataFrame(out)
     f = f.merge(games[["game_key", "home_pts", "away_pts"]], on="game_key", how="left")
     f["margin"] = f["home_pts"] - f["away_pts"]

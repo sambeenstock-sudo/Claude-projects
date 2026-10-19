@@ -1,5 +1,7 @@
 """Today's picks: one Update button, the bet rules, who's out, and the ranked bets with a Log button."""
 
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
@@ -17,7 +19,7 @@ s, c = w.cfg(), w.con()
 # --- date + status -------------------------------------------------------------------------------------------------
 day = w.day_picker()
 last_snap = c.execute("SELECT max(snapshot_ts) FROM odds_snapshots").fetchone()[0]
-n_games = c.execute("SELECT count(*) FROM events WHERE game_key LIKE ?", [f"{day}%"]).fetchone()[0]
+n_games = ops.games_on(c, date.fromisoformat(day))
 usage = w.api_usage(str(w.has_key())) if w.has_key() else None
 log = pk.read_log(ops.bet_log_path(s))
 m1, m2, m3, m4 = st.columns(4)
@@ -27,7 +29,7 @@ m3.metric("API objects left", "—" if not usage else f"{usage['left']:,}", help
 m4.metric("Open bets", int((log["status"] == "open").sum()) if len(log) else 0)
 
 # --- update --------------------------------------------------------------------------------------------------------
-plan = ops.plan_update(c)
+plan = ops.plan_update(c, date.fromisoformat(day))
 with st.container(border=True):
     a, b = st.columns([1, 3], vertical_alignment="center")
     go = a.button(
@@ -39,13 +41,16 @@ with st.container(border=True):
     )
     b.markdown(
         f"Gets results for **{plan['pending_results']}** finished game(s), refreshes box scores, grades your bets, "
-        f"then pulls today's odds. About **{plan['estimate']}** API objects (1 per game)."
+        f"then pulls the odds for **{date.fromisoformat(day):%a %b %d}** (the date above; {plan['games']} game(s) left "
+        f"to tip). About **{plan['estimate']}** API objects (1 per game)."
         + ("" if w.has_key() else "  \n:red[Add your SportsGameOdds key on **Setup & data** first.]")
     )
     if go:
         with st.status("Updating…", expanded=True) as box:
             try:
-                res = ops.update(s, c, max_objects=max(20, plan["estimate"] + 10), note=st.write)
+                res = ops.update(
+                    s, c, max_objects=max(20, plan["estimate"] + 10), note=st.write, day=date.fromisoformat(day)
+                )
                 g = res.get("grade", {})
                 box.update(
                     label=f"Updated · {res['objects_used']} API objects used · {g.get('newly_graded', 0)} "
@@ -105,7 +110,8 @@ with st.expander(f"Who's out? ({len(current_out)} listed)", icon=":material/pers
 # --- picks ---------------------------------------------------------------------------------------------------------
 if all_p.empty:
     st.info(
-        "No odds for this date yet. Press **Update everything** on game day (odds usually post the day before).",
+        "No odds for this date yet. Press **Update everything** above: it fetches the odds for the date you picked "
+        "(books usually post lines the day before).",
         icon=":material/schedule:",
     )
     st.stop()

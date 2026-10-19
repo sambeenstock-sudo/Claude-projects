@@ -357,11 +357,13 @@ def grade(verbose: bool = typer.Option(False, "-v")):
 @app.command()
 def update(
     max_objects: int = typer.Option(60, help="hard cap on SportsGameOdds objects for the whole update"),
+    day: str = typer.Option(None, help="date whose odds to fetch, YYYY-MM-DD (default: today, Eastern)"),
     verbose: bool = typer.Option(False, "-v"),
 ):
-    """One daily update: results of finished games, this season's box scores, grading, today's odds."""
+    """One daily update: schedule, results of finished games, this season's box scores, grading, the day's odds."""
     s, con = _setup(verbose)
-    typer.echo(json.dumps(ops.update(s, con, max_objects, note=typer.echo), default=str))
+    d = date.fromisoformat(day) if day else None
+    typer.echo(json.dumps(ops.update(s, con, max_objects, note=typer.echo, day=d), default=str))
 
 
 @app.command()
@@ -371,6 +373,10 @@ def setup(verbose: bool = typer.Option(False, "-v")):
     s, con = _setup(verbose)
     typer.echo(json.dumps({"seed": ops.import_seed(con)}))
     ops.import_seed_models(s)
+    try:
+        typer.echo(json.dumps({"schedule": ops.sync_schedule(s, con, refresh=True)}))
+    except Exception as e:
+        typer.echo(f"schedule not loaded ({e}); `nbabet update` retries it")
     typer.echo(json.dumps({"team": ops.train_team(s, con)}))
     typer.echo(json.dumps({"props": ops.train_props(s, con)}, default=str))
 

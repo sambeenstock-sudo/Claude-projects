@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["today", "props", "games", "bets", "backtest", "setup"]
+PAGES = ["today", "props", "games", "bets", "scorecard", "power_ratings", "season_odds", "backtest", "setup"]
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def test_pages_render_on_an_empty_install(empty_install, page):
     at.switch_page(f"views/{page}.py").run()
     assert not at.exception, at.exception
     text = " ".join(x.value for x in at.markdown) + " ".join(x.value for x in at.warning)
-    if page in ("today", "props", "games", "bets"):
+    if page in ("today", "props", "games", "bets", "scorecard", "power_ratings", "season_odds"):
         assert "First run" in text  # points to Setup instead of failing
     if page == "setup":
         assert any(b.label == "Set up" for b in at.button)

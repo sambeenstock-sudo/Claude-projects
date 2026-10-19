@@ -8,7 +8,8 @@ Everything here runs from `nba/`.
 ```
 app.py                   Streamlit entrypoint (st.navigation over views/*.py); run_app.bat / run_app.sh start it on
                          port 8502 (.streamlit/config.toml); src/ is put on sys.path so no install is needed
-views/                   today (Update button, rules, who's out, picks + Log), props, games, bets, backtest, setup
+views/                   today (Update button for the picked date, rules, who's out, picks + Log), props, games (Model vs
+                         Vegas, Fetch Vegas lines button), bets, scorecard, power_ratings, season_odds, backtest, setup
 seed/                    trimmed tables (parquet, ~18 MB, from `nbabet seed-export`) + team_calibrator.pkl: a new
                          machine runs `setup` (or the Setup page) instead of re-buying the 2026 history
 pyproject.toml           uv project (Python 3.11+); console script `nbabet` -> nbabet.cli:app; ruff + pytest config
@@ -21,8 +22,8 @@ src/nbabet/
                          raw JSON cache (data/raw/), object counting + Budget caps, cursor pagination, /account/usage
   sgo/parse.py           oddID parser and event -> rows (events, teams, players, odds snapshots, closing lines,
                          results, box scores); NICKNAMES maps team names -> NBA abbreviations; game_key; grade()
-  stats/espn.py          ESPN box scores (sportsdataverse GitHub releases, every season since 2002): players with
-                         starter/DNP/position/tip time, and team box scores (possessions) -> team_game_stats
+  stats/espn.py          ESPN schedule (parse_schedule: whole season, NBA Cup "TBD" games skipped) and box scores
+                         (sportsdataverse GitHub releases, every season since 2002): players with starter/DNP/position/tip time, and team box scores (possessions) -> team_game_stats
   stats/nba.py           nba_api LeagueGameLog (one call per season); used first by `sync-stats --source auto`
   players.py             SGO/ESPN player -> nba_api ID: override > unique name > name+team > initial+team
   ingest.py              ingest_events (rows -> tables), refresh_player_map
@@ -56,11 +57,22 @@ src/nbabet/
                          log_bets, grade_log (result at the bet's own line, profit, CLV), summary
   ops.py                 operations shared by CLI and web app, each returning a summary dict: collect, close, usage,
                          sync_stats, train_team, train_props, run_backtest, grade, update (one-button daily run),
-                         export_seed / import_seed, pending_games (last 4 days, not cancelled)
+                         export_seed / import_seed, pending_games (last 4 days from events + schedule, not cancelled),
+                         day_window / collect_day / fetch_odds (one Eastern day's slate), sync_schedule (ESPN schedule
+                         via sportsdataverse, free), lock_pregame (model + market numbers saved before tip)
   board.py               verdict(row of picks.game_board): model vs Vegas grid rows for one team, spread side vs the
                          posted line (>= 3 pts "pick", 1-3 "lean"; display only, team markets had no backtest edge),
                          total lean, winner agree/split; game_board carries the consensus posted lines/moneylines and
                          the model's cover / over chances at them
+  league.py              conferences / divisions, ELO_PER_POINT (28)
+  ratings.py             power_table: current Elo, opponent-adjusted off/def/net per 100, pace (team_features.build
+                         state=), this season's record / last 10, Elo history
+  scorecard.py           grade a season's finished games: model numbers from `pregame` (locked before tip whenever odds
+                         are fetched) else recomputed with lagged availability; Vegas = consensus close else the last
+                         pre-tip line; SU / ATS / O-U / log loss / line moved toward model; weekly table
+  season_sim.py          simulate_core (pure, tested): remaining schedule with the team model's mu per game, strength
+                         shock per team-season + hot updates, play-in, best-of-7 series (2-2-1-1-1), Finals; summarize,
+                         win_total_probs; simulate(con, s, season) wires the schedule + model
   web/design.py          NBA logos (ESPN CDN slugs) + team colors, chips, game header and compare grid (NFL look)
   web/common.py          app helpers: one cached DuckDB connection (cursor per run), prices()/games() cached on
                          stamp() (odds, box scores, model files, expected-out list), default_day, formatting
@@ -162,4 +174,8 @@ The bet log is matched on odd_id + bookmaker + line, graded with parse.grade at 
 - CLI commands and web pages both call ops.py; put new behaviour there. The web app holds the DuckDB file while it
   runs (one writer), so the CLI can't write at the same time. tests/test_app.py renders every page on an empty
   install (no key, no network).
+- Upcoming games = SGO events plus every unplayed `schedule` game (team_pipeline.upcoming_games), so the model has
+  numbers for any date before odds exist. Odds are fetched per Eastern day (ops.day_window: midnight to 6 am next day,
+  never before now); "Update everything" fetches the date picked on Today's picks.
+- st.cache_data ignores parameters whose names start with "_": the cache keys in web/common.py are `stamp_`.
 - Lint/format: `uv run ruff check . && uv run ruff format .` (line length 120).

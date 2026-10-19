@@ -19,6 +19,7 @@ from ..sgo.parse import ET, NICKNAMES
 BASE = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download"
 PLAYER_URL = BASE + "/espn_nba_player_boxscores/player_box_{y}.parquet"
 TEAM_URL = BASE + "/espn_nba_team_boxscores/team_box_{y}.parquet"
+SCHEDULE_URL = BASE + "/espn_nba_schedules/nba_schedule_{y}.parquet"
 SEASON_TYPES = {2: "regular", 3: "playoffs", 5: "play-in"}
 
 
@@ -133,3 +134,37 @@ def season_box(season: str, raw_dir: Path, refresh: bool = False) -> tuple[pd.Da
     p = _download(PLAYER_URL.format(y=y), raw_dir / "espn" / f"player_box_{y}.parquet", refresh)
     t = _download(TEAM_URL.format(y=y), raw_dir / "espn" / f"team_box_{y}.parquet", refresh)
     return parse_player_box(pd.read_parquet(p), season), parse_team_box(pd.read_parquet(t), season)
+
+
+def parse_schedule(df: pd.DataFrame, season: str) -> pd.DataFrame:
+    """ESPN schedule -> schedule rows (one per game, NBA abbreviations, game_key as everywhere else). Games whose
+    teams aren't known yet (NBA Cup knockout rounds: "TBD") are left out."""
+    df = df[df["season_type"].isin(SEASON_TYPES)].copy()
+    home, away = _abbr(df["home_name"]), _abbr(df["away_name"])
+    df = df[home.notna() & away.notna()]
+    home, away = home[df.index], away[df.index]
+    tip = pd.to_datetime(df["date"], utc=True)
+    done = df["status_type_completed"].astype(bool)
+    out = pd.DataFrame(
+        {
+            "game_key": tip.dt.tz_convert(ET).dt.strftime("%Y-%m-%d") + "_" + away + "_" + home,
+            "espn_game_id": pd.to_numeric(df["game_id"], errors="coerce").astype("Int64"),
+            "season": season,
+            "season_type": df["season_type"].map(SEASON_TYPES),
+            "tip": tip,
+            "home": home,
+            "away": away,
+            "neutral": df["neutral_site"].astype(bool),
+            "completed": done,
+            "home_score": pd.to_numeric(df["home_score"], errors="coerce").where(done),
+            "away_score": pd.to_numeric(df["away_score"], errors="coerce").where(done),
+            "note": df["notes_headline"].fillna("").astype(str),
+        }
+    )
+    return out.drop_duplicates("game_key").sort_values("tip").reset_index(drop=True)
+
+
+def season_schedule(season: str, raw_dir: Path, refresh: bool = False) -> pd.DataFrame:
+    y = season_end_year(season)
+    p = _download(SCHEDULE_URL.format(y=y), raw_dir / "espn" / f"nba_schedule_{y}.parquet", refresh)
+    return parse_schedule(pd.read_parquet(p), season)

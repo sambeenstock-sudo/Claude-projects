@@ -19,12 +19,21 @@ def player_games(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     ).df()
 
 
-def upcoming_games(con: duckdb.DuckDBPyConnection, after: pd.Timestamp | None = None) -> pd.DataFrame:
-    """Scheduled SGO events not yet in the box scores, in the games_frame layout (no scores)."""
+def upcoming_games(
+    con: duckdb.DuckDBPyConnection, after: pd.Timestamp | None = None, schedule: bool = True
+) -> pd.DataFrame:
+    """Games not yet in the box scores, in the games_frame layout (no scores): scheduled SGO events, plus (with
+    ``schedule``) every unplayed game of the season schedule, so games get model numbers before any odds exist.
+    Where both have a game, the SGO event's tip time wins."""
     q = (
         "SELECT game_key, season, 'regular' AS season_type, starts_at AS tip, home_abbr AS home, away_abbr AS away "
         "FROM events WHERE status IN ('scheduled', 'live') AND game_key NOT IN (SELECT game_key FROM team_game_stats)"
     )
+    if schedule:
+        q = f"""SELECT * FROM ({q}) UNION ALL
+            SELECT game_key, season, season_type, tip, home, away FROM schedule
+            WHERE NOT completed AND game_key NOT IN (SELECT game_key FROM team_game_stats)
+              AND game_key NOT IN (SELECT game_key FROM events WHERE status IN ('scheduled', 'live', 'final'))"""
     g = con.execute(q).df()
     if after is not None and len(g):
         g = g[g["tip"] >= after]
@@ -36,6 +45,7 @@ def features(
     expected_missing: pd.DataFrame | None = None,
     cfg: tf.TeamConfig | None = None,
     lag_availability: bool = False,
+    state: dict | None = None,
 ) -> pd.DataFrame:
     """Features for every finished game and every upcoming SGO event. Finished games use who actually played;
     upcoming games use ``expected_missing`` (game_key, team, missing_min, missing_pts, missing_starters; default:
@@ -43,7 +53,7 @@ def features(
     games = tf.games_frame(con.execute("SELECT * FROM team_game_stats").df())
     up = upcoming_games(con)
     allg = pd.concat([games, up], ignore_index=True) if len(up) else games
-    f = tf.build(allg, cfg)
+    f = tf.build(allg, cfg, state)
     missing = availability.team_missing(player_games(con))
     if lag_availability:
         missing = availability.lag_missing(missing)

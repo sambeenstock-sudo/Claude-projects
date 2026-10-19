@@ -58,6 +58,29 @@ def collect(s: Settings, con, hours: float = 48.0, max_objects: int = 40) -> dic
     return log_usage(s, "collect", budget, False, n)
 
 
+def day_window(day: date, now: datetime | None = None) -> tuple[datetime, datetime]:
+    """Tip-off window for one Eastern calendar day's slate (late West Coast tips run past midnight UTC), starting no
+    earlier than now: odds are only collected for games that haven't tipped."""
+    now = now or datetime.now(UTC)
+    start = datetime(day.year, day.month, day.day, tzinfo=ET)
+    end = start + timedelta(days=1, hours=6)
+    return max(start.astimezone(UTC), now), end.astimezone(UTC)
+
+
+def collect_day(s: Settings, con, day: date, max_objects: int = 40) -> dict:
+    """Pre-tip odds snapshot of one day's games (1 object per game)."""
+    now = datetime.now(UTC)
+    start, end = day_window(day, now)
+    if end <= start:
+        return {"objects": 0, "events": 0, "note": f"every game on {day} has tipped"}
+    params = {"leagueID": LEAGUE, "startsAfter": _iso(start), "startsBefore": _iso(end), "limit": 50}
+    budget = Budget(max_objects)
+    events = list(SGOClient(s).paginate("/events", params, budget=budget))
+    n = ingest_events(con, events, snapshot_ts=now)
+    n["players_mapped"] = refresh_player_map(con, s)
+    return log_usage(s, "collect", budget, False, {"day": str(day), **n})
+
+
 def close(s: Settings, con, start: datetime, end: datetime, max_objects: int = 60, command: str = "close") -> dict:
     """Closing lines, results and box scores of games finished between ``start`` and ``end``."""
     params = {"leagueID": LEAGUE, "finalized": "true", "startsAfter": _iso(start), "startsBefore": _iso(end),
@@ -81,10 +104,16 @@ def pending_games(con) -> pd.DataFrame:
     """Games of the last 4 days that should have finished (tip 3+ hours ago) but have no final result yet
     (cancelled games, such as unplayed playoff if-necessary games, don't count)."""
     now = datetime.now(UTC)
+    window = [now - timedelta(days=4), now - timedelta(hours=3)]
     return con.execute(
-        "SELECT event_id, game_key, starts_at FROM events WHERE starts_at BETWEEN ? AND ? "
-        "AND status NOT IN ('final', 'cancelled') ORDER BY starts_at",
-        [now - timedelta(days=4), now - timedelta(hours=3)],
+        """SELECT game_key, min(starts_at) AS starts_at FROM (
+            SELECT game_key, starts_at FROM events WHERE starts_at BETWEEN ? AND ?
+              AND status NOT IN ('final', 'cancelled')
+            UNION ALL
+            SELECT game_key, tip AS starts_at FROM schedule WHERE tip BETWEEN ? AND ?
+              AND game_key NOT IN (SELECT game_key FROM events WHERE status IN ('final', 'cancelled'))
+        ) GROUP BY game_key ORDER BY starts_at""",
+        window + window,
     ).df()
 
 
@@ -96,15 +125,22 @@ def todays_window_hours(now: datetime | None = None) -> float:
     return (end - et).total_seconds() / 3600
 
 
-def plan_update(con) -> dict:
-    """What `update` would fetch and roughly how many objects it costs."""
+def games_on(con, day: date) -> int:
+    """Games on one Eastern day: from the schedule, else from collected events."""
+    n = con.execute("SELECT count(*) FROM schedule WHERE game_key LIKE ?", [f"{day}%"]).fetchone()[0]
+    if not n:
+        n = con.execute("SELECT count(*) FROM events WHERE game_key LIKE ?", [f"{day}%"]).fetchone()[0]
+    return int(n)
+
+
+def plan_update(con, day: date | None = None) -> dict:
+    """What `update` would fetch for ``day`` (default today) and roughly how many objects it costs."""
+    day = day or datetime.now(ET).date()
     pend = pending_games(con)
-    upcoming = con.execute(
-        "SELECT count(*) FROM events WHERE starts_at BETWEEN ? AND ?",
-        [datetime.now(UTC), datetime.now(UTC) + timedelta(hours=todays_window_hours())],
-    ).fetchone()[0]
-    return {"pending_results": len(pend), "upcoming_known": int(upcoming),
-            "estimate": len(pend) + max(int(upcoming), 8)}  # fmt: skip
+    start, end = day_window(day)
+    left = con.execute("SELECT count(*) FROM schedule WHERE game_key LIKE ? AND tip > ?", [f"{day}%", start]).fetchone()
+    n_day = int(left[0]) if games_on(con, day) else 8  # unknown schedule: assume a typical night
+    return {"day": str(day), "pending_results": len(pend), "games": n_day, "estimate": len(pend) + n_day}
 
 
 # --- box scores --------------------------------------------------------------------------------------------------
@@ -252,10 +288,19 @@ def grade(s: Settings, con) -> dict:
 # --- one-button update -------------------------------------------------------------------------------------------
 
 
-def update(s: Settings, con, max_objects: int = 60, note: Callable[[str], None] = lambda m: None) -> dict:
-    """Everything a day needs, in order: results and closing lines of finished games, this season's box scores,
-    grading of logged bets, then a fresh odds snapshot of today's slate. Spends at most ``max_objects``."""
+def update(
+    s: Settings, con, max_objects: int = 60, note: Callable[[str], None] = lambda m: None, day: date | None = None
+) -> dict:
+    """Everything a day needs, in order: the season schedule, results and closing lines of finished games, this
+    season's box scores, grading of logged bets, then a fresh odds snapshot of ``day``'s games (default today) and
+    the model's pre-game numbers locked for the scorecard. Spends at most ``max_objects``."""
     out: dict = {}
+    day = day or datetime.now(ET).date()
+    note("Refreshing the schedule…")
+    try:
+        out["schedule"] = sync_schedule(s, con, refresh=True)
+    except Exception as e:  # GitHub unreachable: carry on with what's stored
+        out["schedule"] = {"error": f"{type(e).__name__}: {e}"}
     pend = pending_games(con)
     used = 0
     if len(pend):
@@ -273,12 +318,54 @@ def update(s: Settings, con, max_objects: int = 60, note: Callable[[str], None] 
     out["box_scores"]["filled_from_sgo"] = db.fill_box_from_sgo(con)
     note("Grading logged bets…")
     out["grade"] = grade(s, con)
-    note("Fetching today's odds…")
-    r = collect(s, con, hours=todays_window_hours(), max_objects=max(1, max_objects - used))
+    note(f"Fetching odds for {day:%a %b %d}…")
+    r = collect_day(s, con, day, max_objects=max(1, max_objects - used))
     used += r["objects"]
     out["odds"] = r
+    out["locked"] = lock_pregame(s, con)
     out["objects_used"] = used
     return out
+
+
+def fetch_odds(s: Settings, con, day: date, max_objects: int = 25) -> dict:
+    """Just the odds for one day (and the pre-game lock), for the Model vs Vegas page."""
+    r = collect_day(s, con, day, max_objects)
+    r["locked"] = lock_pregame(s, con)
+    return r
+
+
+# --- schedule and pre-game lock --------------------------------------------------------------------------------
+
+
+def sync_schedule(s: Settings, con, season: str | None = None, refresh: bool = False) -> dict:
+    """This season's full schedule (ESPN via the sportsdataverse releases on GitHub; free)."""
+    from .stats.espn import season_schedule
+
+    season = season or current_season()
+    sch = season_schedule(season, s.raw_dir, refresh)
+    return {"season": season, "games": db.upsert(con, "schedule", sch)}
+
+
+def lock_pregame(s: Settings, con) -> int:
+    """Save the model's and the market's numbers for every game with odds that hasn't tipped, overwriting earlier
+    saves, so after tip-off the scorecard grades the pre-game numbers (like the NFL app's kickoff lock)."""
+    from . import picks as pk
+
+    if not (models_dir(s) / "team.pkl").exists():
+        return 0
+    now = datetime.now(UTC)
+    keys = con.execute(
+        "SELECT DISTINCT e.game_key FROM events e JOIN odds_snapshots o USING (event_id) WHERE e.starts_at > ?", [now]
+    ).df()["game_key"]
+    if keys.empty:
+        return 0
+    b = pk.game_board(con, s, None)
+    b = b[b["game_key"].isin(keys) & (pd.to_datetime(b["tip"], utc=True) > now)]
+    if b.empty:
+        return 0
+    cols = ["game_key", "tip", "home", "away", "model_spread", "model_total", "model_p_home", "vegas_spread",
+            "vegas_total", "market_p_home", "home_ml", "away_ml"]  # fmt: skip
+    return db.upsert(con, "pregame", b[cols].assign(saved_at=now))
 
 
 # --- seed data (lets a new machine start without re-downloading the 2026 history) ------------------------------

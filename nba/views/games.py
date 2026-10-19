@@ -1,26 +1,68 @@
 """Model vs Vegas for each game: win %, moneyline, spread and total side by side, with the model's spread side."""
 
+from datetime import date
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from nbabet import board
+from nbabet import board, ops
 from nbabet.web import common as w
 from nbabet.web import design as d
 
-st.title("Games · Model vs Vegas")
+st.title("Model vs Vegas")
 if w.setup_banner():
     st.stop()
+s_, c_ = w.cfg(), w.con()
 day = w.day_picker()
+
+
+def fetch_bar(g: pd.DataFrame) -> None:
+    """How many games have Vegas lines, and a button that fetches this date's odds (1 API object per game)."""
+    n = len(g)
+    with_lines = int(g["vegas_spread"].notna().sum()) if n else 0
+    last = c_.execute(
+        "SELECT max(s.snapshot_ts) FROM odds_snapshots s JOIN events e USING (event_id) WHERE e.game_key LIKE ?",
+        [f"{day}%"],
+    ).fetchone()[0]
+    left = ops.plan_update(c_, date.fromisoformat(day))["games"]
+    with st.container(border=True):
+        a, b = st.columns([1, 3], vertical_alignment="center")
+        go_ = a.button(
+            "Fetch Vegas lines",
+            icon=":material/download:",
+            type="primary" if with_lines < n or not n else "secondary",
+            disabled=not w.has_key() or left == 0,
+            width="stretch",
+        )
+        b.markdown(
+            f"**{with_lines} of {n}** game(s) on this date have Vegas lines · odds fetched {w.ago(last)}. "
+            + (
+                f"Fetching costs about **{left}** API object(s) (1 per game that hasn't tipped)."
+                if left
+                else "Every game on this date has tipped."
+            )
+            + ("" if w.has_key() else "  \n:red[Add your SportsGameOdds key on **Setup & data** first.]")
+        )
+        if go_:
+            with st.spinner("Fetching odds…"):
+                try:
+                    r = ops.fetch_odds(s_, c_, date.fromisoformat(day), max_objects=left + 5)
+                    st.toast(f"Fetched {r.get('events', 0)} game(s) · {r.get('objects', 0)} API objects used")
+                except Exception as e:
+                    st.error(f"Couldn't fetch odds: {e}")
+            w.clear_caches()
+            st.rerun()
+
+
 g = w.games(day, w.stamp())
+fetch_bar(g)
 if g.empty:
     st.info(
-        f"No odds collected for {day} yet, so there's nothing to compare. Go to **Today's picks** and press "
-        "**Update everything** (about 1 API object per game); this page then shows each game's model vs Vegas card "
-        "with win %, moneylines, spreads, totals and the model's spread side.",
+        f"No games found for {day}. If this is a game day, press **Fetch Vegas lines** above, or **Update "
+        "everything** on Today's picks (it also loads the season schedule).",
         icon=":material/sports_basketball:",
     )
-    st.page_link("views/today.py", label="Go to Today's picks", icon=":material/star:")
     st.stop()
 
 with st.expander("How to read this", icon=":material/help:"):

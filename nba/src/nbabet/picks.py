@@ -241,6 +241,8 @@ def game_board(con, s, date: str | None) -> pd.DataFrame:
         g = q[q["game_key"] == r.game_key]
         mk = market_means(g, m.sigma_margin, m.sigma_total)
         posted = _posted(g)
+        if pd.isna(mk["mkt_p_home"]) and pd.notna(posted["home_ml"]) and pd.notna(posted["away_ml"]):
+            mk["mkt_p_home"] = pricing.devig(posted["home_ml"], posted["away_ml"])[0]
         p_cover = p_over = np.nan
         if pd.notna(posted["vegas_spread"]):  # home covers when its margin beats -line (pushes excluded)
             a, push, _ = (float(x) for x in pricing.over_line(r.mu_margin, m.sigma_margin, -posted["vegas_spread"]))
@@ -258,11 +260,16 @@ def game_board(con, s, date: str | None) -> pd.DataFrame:
 
 
 def _posted(g: pd.DataFrame) -> dict:
-    """The consensus book's posted home spread, total and both moneylines for one game's latest quotes."""
+    """The consensus book's posted home spread, total and both moneylines for one game's latest quotes (the median
+    across books when SportsGameOdds sends no consensus price for a market)."""
     c = g[g["bookmaker"] == "consensus"].drop_duplicates("odd_id").set_index("odd_id")
+    books = g[g["bookmaker"] != "consensus"]
 
     def val(odd_id, col):
-        return float(c.at[odd_id, col]) if odd_id in c.index and pd.notna(c.at[odd_id, col]) else np.nan
+        if odd_id in c.index and pd.notna(c.at[odd_id, col]):
+            return float(c.at[odd_id, col])
+        x = books.loc[books["odd_id"] == odd_id, col].dropna()
+        return float(x.median()) if len(x) else np.nan
 
     return {
         "vegas_spread": val("points-home-game-sp-home", "line"),

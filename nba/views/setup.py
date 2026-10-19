@@ -69,6 +69,11 @@ if st.button(
             hide_index=True,
         )
         ops.import_seed_models(s)
+        st.write("Loading this season's schedule…")
+        try:
+            st.write(ops.sync_schedule(s, c, refresh=True))
+        except Exception as e:
+            st.warning(f"Couldn't download the schedule ({e}); Update everything retries it.")
         st.write("Training the team model…")
         st.write(ops.train_team(s, c))
         st.write("Training the props model (a couple of minutes)…")

@@ -64,14 +64,16 @@ def stamp() -> tuple:
     c = con()
     snap = c.execute("SELECT max(snapshot_ts), count(*) FROM odds_snapshots").fetchone()
     box = c.execute("SELECT count(*), max(tip) FROM player_game_stats").fetchone()
+    sch = c.execute("SELECT count(*), count(*) FILTER (WHERE completed) FROM schedule").fetchone()
+    lock = c.execute("SELECT count(*), max(saved_at) FROM pregame").fetchone()
     files = [ops.models_dir(cfg()) / f for f in ("team.pkl", "props.pkl", "team_calibrator.pkl")]
     files.append(expected_out_path())
     mt = tuple(f.stat().st_mtime if f.exists() else 0 for f in files)
-    return (str(snap[0]), snap[1], box[0], str(box[1]), mt)
+    return (str(snap[0]), snap[1], box[0], str(box[1]), sch, str(lock), mt)
 
 
 @st.cache_data(show_spinner="Running the models on the latest odds (about a minute)…", max_entries=8)
-def prices(date: str | None, _stamp: tuple) -> pd.DataFrame:
+def prices(date: str | None, stamp_: tuple) -> pd.DataFrame:
     from .. import picks as pk
     from ..models import props_pipeline as pp
 
@@ -89,8 +91,8 @@ def api_usage(key_hint: str) -> dict | None:
 
 
 def clear_caches() -> None:
-    prices.clear()
-    api_usage.clear()
+    for f in (prices, api_usage, games, scorecard_rows, power, season_odds):
+        f.clear()
 
 
 def today_et() -> str:
@@ -98,18 +100,17 @@ def today_et() -> str:
 
 
 def default_day() -> date:
-    """Today (Eastern) if it has games with odds, else the next day that does, else today."""
-    today = datetime.now(ET).date()
-    row = (
-        con()
-        .execute(
-            "SELECT min(substr(e.game_key, 1, 10)) FROM events e JOIN odds_snapshots s USING (event_id) "
-            "WHERE substr(e.game_key, 1, 10) >= ?",
-            [today.isoformat()],
-        )
-        .fetchone()
-    )
-    return date.fromisoformat(row[0]) if row and row[0] else today
+    """Today (Eastern) if it has games, else the next day with games (the schedule; collected odds without it)."""
+    today = datetime.now(ET).date().isoformat()
+    for q in (
+        "SELECT min(substr(game_key, 1, 10)) FROM schedule WHERE substr(game_key, 1, 10) >= ? AND NOT completed",
+        "SELECT min(substr(e.game_key, 1, 10)) FROM events e JOIN odds_snapshots s USING (event_id) "
+        "WHERE substr(e.game_key, 1, 10) >= ? AND e.starts_at > now()",
+    ):
+        row = con().execute(q, [today]).fetchone()
+        if row and row[0]:
+            return date.fromisoformat(row[0])
+    return date.fromisoformat(today)
 
 
 def day_picker() -> str:
@@ -163,7 +164,7 @@ def save_key(key: str) -> None:
 
 
 @st.cache_data(show_spinner="Running the team model…", max_entries=8)
-def games(date: str | None, _stamp: tuple) -> pd.DataFrame:
+def games(date: str | None, stamp_: tuple) -> pd.DataFrame:
     from .. import picks as pk
 
     return pk.game_board(con(), cfg(), date)
@@ -175,3 +176,32 @@ def bet_label(side: str, line, market: str) -> str:
     if market == "spread":
         return f"{side.title()} {line:+g}"
     return f"{side.title()} {line:g}"
+
+
+@st.cache_data(show_spinner="Grading finished games…", max_entries=6)
+def scorecard_rows(season: str, stamp_: tuple) -> pd.DataFrame:
+    from .. import scorecard as sc
+
+    return sc.game_rows(con(), cfg(), season)
+
+
+@st.cache_data(show_spinner="Computing ratings…", max_entries=4)
+def power(season: str, stamp_: tuple) -> tuple[pd.DataFrame, pd.DataFrame]:
+    from .. import ratings
+
+    return ratings.power_table(con(), season)
+
+
+@st.cache_data(show_spinner="Simulating the rest of the season (about 15 seconds)…", max_entries=6)
+def season_odds(season: str, n: int, strength_sd: float, stamp_: tuple) -> dict:
+    from .. import season_sim
+
+    return season_sim.simulate(con(), cfg(), season, n=n, strength_sd=strength_sd)
+
+
+def seasons() -> list[str]:
+    """Seasons with box scores, newest first, plus the current one."""
+    from .. import ops
+
+    have = [r[0] for r in con().execute("SELECT DISTINCT season FROM team_game_stats").fetchall()]
+    return sorted(set(have) | {ops.current_season()}, reverse=True)

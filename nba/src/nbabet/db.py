@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS team_game_stats (
     game_key VARCHAR, espn_game_id BIGINT, season VARCHAR, season_type VARCHAR, tip TIMESTAMPTZ, team VARCHAR,
     opp VARCHAR, home BOOLEAN, pts DOUBLE, opp_pts DOUBLE, fga DOUBLE, fgm DOUBLE, fg3a DOUBLE, fta DOUBLE,
     oreb DOUBLE, dreb DOUBLE, ast DOUBLE, tov DOUBLE, poss DOUBLE, PRIMARY KEY (game_key, team));
+CREATE TABLE IF NOT EXISTS schedule (
+    game_key VARCHAR PRIMARY KEY, espn_game_id BIGINT, season VARCHAR, season_type VARCHAR, tip TIMESTAMPTZ,
+    home VARCHAR, away VARCHAR, neutral BOOLEAN, completed BOOLEAN, home_score DOUBLE, away_score DOUBLE,
+    note VARCHAR);
+CREATE TABLE IF NOT EXISTS pregame (
+    game_key VARCHAR PRIMARY KEY, saved_at TIMESTAMPTZ, tip TIMESTAMPTZ, home VARCHAR, away VARCHAR,
+    model_spread DOUBLE, model_total DOUBLE, model_p_home DOUBLE, vegas_spread DOUBLE, vegas_total DOUBLE,
+    market_p_home DOUBLE, home_ml DOUBLE, away_ml DOUBLE);
 CREATE TABLE IF NOT EXISTS results (
     event_id VARCHAR, odd_id VARCHAR, stat_id VARCHAR, entity VARCHAR, period VARCHAR, bet_type VARCHAR,
     side VARCHAR, score DOUBLE, close_line DOUBLE, outcome_at_close VARCHAR, PRIMARY KEY (event_id, odd_id));
@@ -190,6 +198,8 @@ def counts(con: duckdb.DuckDBPyConnection) -> dict:
             "player_game_stats",
             "team_game_stats",
             "results",
+            "schedule",
+            "pregame",
         )
     }
 
