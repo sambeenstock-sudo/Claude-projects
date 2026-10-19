@@ -1,0 +1,1 @@
+"""NFL Elo prediction model."""

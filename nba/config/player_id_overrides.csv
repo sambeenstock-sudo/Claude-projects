@@ -1,0 +1,2 @@
+# SportsGameOdds playerID -> nba_api player ID, for players the automatic name+team match gets wrong or misses.
+sgo_player_id,nba_player_id,note
