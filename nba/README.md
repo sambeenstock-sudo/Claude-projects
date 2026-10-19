@@ -34,6 +34,11 @@ window prints this as the "Network URL". If Windows Firewall asks, allow Python 
 **Network:** the app needs `api.sportsgameodds.com` for odds and `github.com` for box scores. If a work network blocks
 the odds site, run it at home. The page then says it couldn't reach the API.
 
+If the app shows `KeyError: '__reduce_cython__'` or another import error, a package install was cut short:
+close every app window, then in PowerShell run `nba\run_app.bat repair` (reinstalls the packages). The launcher keeps
+its Python environment in `%LOCALAPPDATA%\nbabet\venv` because Windows' 260-character path limit breaks packages
+when the project sits deep inside Downloads.
+
 While the app is open it holds the database, so close it before running `nbabet` commands in a terminal.
 
 ## Command line setup

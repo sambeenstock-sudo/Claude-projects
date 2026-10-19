@@ -7,5 +7,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem Keep the Python environment in a short folder: Windows' 260-character path limit breaks packages such as
+rem scikit-learn when the project sits deep inside Downloads (KeyError: '__reduce_cython__').
+set "UV_PROJECT_ENVIRONMENT=%LOCALAPPDATA%\nbabet\venv"
+if /i "%~1"=="repair" (
+  echo Reinstalling the Python packages...
+  uv sync --reinstall
+)
 uv run streamlit run app.py
 pause
