@@ -238,10 +238,35 @@ def game_board(con, s, date: str | None) -> pd.DataFrame:
     q = latest_quotes(con).merge(con.execute("SELECT event_id, game_key FROM events").df(), on="event_id")
     rows = []
     for r in m.predict(up).itertuples():
-        mk = market_means(q[q["game_key"] == r.game_key], m.sigma_margin, m.sigma_total)
+        g = q[q["game_key"] == r.game_key]
+        mk = market_means(g, m.sigma_margin, m.sigma_total)
+        posted = _posted(g)
+        p_cover = p_over = np.nan
+        if pd.notna(posted["vegas_spread"]):  # home covers when its margin beats -line (pushes excluded)
+            a, push, _ = (float(x) for x in pricing.over_line(r.mu_margin, m.sigma_margin, -posted["vegas_spread"]))
+            p_cover = a / max(1 - push, 1e-9)
+        if pd.notna(posted["vegas_total"]):
+            a, push, _ = (float(x) for x in pricing.over_line(r.mu_total, m.sigma_total, posted["vegas_total"]))
+            p_over = a / max(1 - push, 1e-9)
         rows.append({
             "game_key": r.game_key, "tip": r.tip, "away": r.away, "home": r.home,
             "model_spread": -r.mu_margin, "market_spread": -mk["mkt_margin"], "model_total": r.mu_total,
             "market_total": mk["mkt_total"], "model_p_home": r.p_home, "market_p_home": mk["mkt_p_home"],
+            **posted, "p_home_cover": p_cover, "p_over": p_over,
         })  # fmt: skip
     return pd.DataFrame(rows)
+
+
+def _posted(g: pd.DataFrame) -> dict:
+    """The consensus book's posted home spread, total and both moneylines for one game's latest quotes."""
+    c = g[g["bookmaker"] == "consensus"].drop_duplicates("odd_id").set_index("odd_id")
+
+    def val(odd_id, col):
+        return float(c.at[odd_id, col]) if odd_id in c.index and pd.notna(c.at[odd_id, col]) else np.nan
+
+    return {
+        "vegas_spread": val("points-home-game-sp-home", "line"),
+        "vegas_total": val("points-all-game-ou-over", "line"),
+        "home_ml": val("points-home-game-ml-home", "odds"),
+        "away_ml": val("points-away-game-ml-away", "odds"),
+    }

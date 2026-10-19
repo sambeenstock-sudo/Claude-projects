@@ -57,6 +57,11 @@ src/nbabet/
   ops.py                 operations shared by CLI and web app, each returning a summary dict: collect, close, usage,
                          sync_stats, train_team, train_props, run_backtest, grade, update (one-button daily run),
                          export_seed / import_seed, pending_games (last 4 days, not cancelled)
+  board.py               verdict(row of picks.game_board): model vs Vegas grid rows for one team, spread side vs the
+                         posted line (>= 3 pts "pick", 1-3 "lean"; display only, team markets had no backtest edge),
+                         total lean, winner agree/split; game_board carries the consensus posted lines/moneylines and
+                         the model's cover / over chances at them
+  web/design.py          NBA logos (ESPN CDN slugs) + team colors, chips, game header and compare grid (NFL look)
   web/common.py          app helpers: one cached DuckDB connection (cursor per run), prices()/games() cached on
                          stamp() (odds, box scores, model files, expected-out list), default_day, formatting
   db.py                  DuckDB schema (+ migrate() adds new columns to old files), upserts, usage rate, starters
