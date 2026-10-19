@@ -90,11 +90,43 @@ out_path = w.expected_out_path()
 current_out = pp.load_expected_out(out_path)
 names = sorted(set(all_p.loc[~all_p["market"].isin(["moneyline", "spread", "total"]), "player"])) if len(all_p) else []
 names = sorted(set(names) | set(current_out["player"].dropna()))
-with st.expander(f"Who's out? ({len(current_out)} listed)", icon=":material/personal_injury:"):
-    st.caption(
-        "Players ruled out or expected to sit. Their props are dropped and their minutes count as missing for "
-        "their team (teammates' minutes and usage go up). Clear the list as players return."
+from nbabet.stats import injuries as inj_mod  # noqa: E402
+
+inj = inj_mod.load(s.data_dir / "injuries.csv")
+day_teams = set(
+    c.execute(
+        "SELECT home FROM schedule WHERE game_key LIKE ? UNION SELECT away FROM schedule WHERE game_key LIKE ? UNION "
+        "SELECT home_abbr FROM events WHERE game_key LIKE ? UNION SELECT away_abbr FROM events WHERE game_key LIKE ?",
+        [f"{day}%"] * 4,
     )
+    .df()
+    .iloc[:, 0]
+)
+inj_day = inj[inj["team"].isin(day_teams)]
+n_espn_out = int(inj_day["status"].map(inj_mod.is_out).sum())
+with st.expander(
+    f"Who's out? ({n_espn_out} from ESPN's injury report · {len(current_out)} added by you)",
+    icon=":material/personal_injury:",
+):
+    st.caption(
+        "Players ruled out or expected to sit. Their props are dropped, they come off their team's expected lineup and "
+        "their minutes count as missing (teammates' minutes and usage go up). ESPN's report is refreshed by **Update "
+        "everything**: Out, Doubtful and suspended players are removed automatically; Day-To-Day players stay in, so "
+        "add them below if you hear they're sitting."
+    )
+    if len(inj_day):
+        st.dataframe(
+            inj_day.assign(Removed=inj_day["status"].map(inj_mod.is_out))[
+                ["team", "player", "status", "detail", "Removed"]
+            ]
+            .rename(columns=str.title)
+            .sort_values(["Removed", "Team"], ascending=[False, True]),
+            hide_index=True,
+            width="stretch",
+        )
+    else:
+        st.caption("No injury report loaded for these teams yet (press Update everything).")
+    st.markdown("**Add players yourself**")
     chosen = st.multiselect(
         "Out",
         names,

@@ -139,7 +139,7 @@ def frame(con: duckdb.DuckDBPyConnection, out: pd.DataFrame | None = None, lag: 
     availability as known before the opening line, see availability.lag_missing)."""
     pgs = player_games(con)
     up = tp.upcoming_games(con)
-    team_f = tp.features(con, expected_missing(pgs, up, out), lag_availability=lag)
+    team_f = tp.features(con, expected_missing(pgs, up, out), lag_availability=lag, out=out)
     rows = upcoming_rows(con, up, out)
     allp = pd.concat([pgs.assign(sgo_player_id=None), rows], ignore_index=True) if len(rows) else pgs
     f = pf.player_frame(allp)

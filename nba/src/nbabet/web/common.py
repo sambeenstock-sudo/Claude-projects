@@ -67,7 +67,7 @@ def stamp() -> tuple:
     sch = c.execute("SELECT count(*), count(*) FILTER (WHERE completed) FROM schedule").fetchone()
     lock = c.execute("SELECT count(*), max(saved_at) FROM pregame").fetchone()
     files = [ops.models_dir(cfg()) / f for f in ("team.pkl", "props.pkl", "team_calibrator.pkl")]
-    files.append(expected_out_path())
+    files += [expected_out_path(), cfg().data_dir / "injuries.csv"]
     mt = tuple(f.stat().st_mtime if f.exists() else 0 for f in files)
     return (str(snap[0]), snap[1], box[0], str(box[1]), sch, str(lock), mt)
 
@@ -75,10 +75,9 @@ def stamp() -> tuple:
 @st.cache_data(show_spinner="Running the models on the latest odds (about a minute)…", max_entries=8)
 def prices(date: str | None, stamp_: tuple) -> pd.DataFrame:
     from .. import picks as pk
-    from ..models import props_pipeline as pp
 
     s = cfg()
-    return pk.all_prices(con(), s, date, pp.load_expected_out(expected_out_path()))
+    return pk.all_prices(con(), s, date, pk.expected_out(s))
 
 
 @st.cache_data(ttl=600, show_spinner=False)

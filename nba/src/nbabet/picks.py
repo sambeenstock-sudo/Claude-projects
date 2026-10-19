@@ -35,9 +35,23 @@ def _first(side: str, p):
     return p if side in FIRST else 1 - p
 
 
-def team_prices(con, model: TeamModel, cal: pp.Calibrator | None, date: str | None) -> pd.DataFrame:
+def expected_out(s) -> pd.DataFrame:
+    """Players expected to sit: the manual list (data/expected_out.csv) plus ESPN's injury report entries marked
+    Out / Doubtful / suspended (data/injuries.csv, refreshed by Update everything)."""
+    from .stats import injuries
+
+    manual = pp.load_expected_out(s.data_dir / "expected_out.csv").assign(source="manual")
+    inj = injuries.load(s.data_dir / "injuries.csv")
+    out = inj["status"].map(injuries.is_out).astype(bool).to_numpy() if len(inj) else []
+    inj = inj.loc[out, ["player", "team"]].assign(source="ESPN") if len(inj) else inj[["player", "team"]]
+    return pd.concat([manual, inj], ignore_index=True).drop_duplicates("player")
+
+
+def team_prices(
+    con, model: TeamModel, cal: pp.Calibrator | None, date: str | None, out: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Every book price for moneyline / spread / total of upcoming games (on ``date``, Eastern), calibrated."""
-    f = tp.features(con)
+    f = tp.features(con, out=out)
     up = f[f["margin"].isna()]
     if date:
         up = up[up["game_key"].str[:10] == date]
@@ -104,7 +118,7 @@ def all_prices(con, s, date: str | None, out: pd.DataFrame | None = None) -> pd.
     frames = []
     if (models / "team.pkl").exists():
         cal = _load(models / "team_calibrator.pkl")
-        frames.append(team_prices(con, TeamModel.load(models / "team.pkl"), cal, date))
+        frames.append(team_prices(con, TeamModel.load(models / "team.pkl"), cal, date, out))
     if (models / "props.pkl").exists():
         frames.append(prop_prices(con, pp.PropsBundle.load(models / "props.pkl"), date, out))
     frames = [f for f in frames if len(f)]
@@ -221,15 +235,16 @@ def summary(log: pd.DataFrame) -> dict:
     }  # fmt: skip
 
 
-def game_board(con, s, date: str | None) -> pd.DataFrame:
-    """One row per upcoming game: model vs market spread (home, betting sign), total and home win chance."""
+def game_board(con, s, date: str | None, out: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per upcoming game: model vs market spread (home, betting sign), total and home win chance. ``out``:
+    players expected to sit (default: expected_out(s))."""
     from .models.team_pricing import market_means
 
     path = s.data_dir / "models" / "team.pkl"
     if not path.exists():
         return pd.DataFrame()
     m = TeamModel.load(path)
-    f = tp.features(con)
+    f = tp.features(con, out=expected_out(s) if out is None else out)
     up = f[f["margin"].isna()]
     if date:
         up = up[up["game_key"].str[:10] == date]

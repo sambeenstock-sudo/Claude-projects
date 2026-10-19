@@ -32,6 +32,8 @@ class TeamConfig:
     rating_halflife: float = 20.0  # games, for offense/defense/pace averages
     rating_carry: float = 0.6  # share of last season's ratings kept
     league_halflife: float = 200.0  # games, for league averages
+    league_regular_only: bool = True  # league averages from regular-season games only (playoffs are slower and
+    # lower scoring; including them started every season from a depressed scoring level: total RMSE 18.71 -> 18.68)
 
 
 @dataclass
@@ -41,6 +43,7 @@ class _Team:
     deff: float = 0.0  # points allowed per 100 above league, opponent-adjusted (lower is better)
     pace: float = 100.0
     games: int = 0  # this season
+    wins: int = 0  # this season
     last_tip: pd.Timestamp | None = None
     last_site: str | None = None
     tips: list = field(default_factory=list)
@@ -87,13 +90,13 @@ def build(games: pd.DataFrame, cfg: TeamConfig | None = None, state: dict | None
                 if t.season is not None:
                     t.elo = 1505 + cfg.elo_carry * (t.elo - 1505)
                     t.off, t.deff = cfg.rating_carry * t.off, cfg.rating_carry * t.deff
-                t.games, t.tips, t.season = 0, [], g.season
+                t.games, t.wins, t.tips, t.season = 0, 0, [], g.season
             rest = 7.0 if t.last_tip is None else min((tip - t.last_tip).total_seconds() / 86400, 7.0)
             day = tip.tz_convert("America/New_York").date() if tip.tzinfo else tip.date()
             prev_days = [(day - d).days for d in t.tips]
             feats.update({
                 f"{side}_elo": t.elo, f"{side}_off": t.off, f"{side}_def": t.deff, f"{side}_pace": t.pace,
-                f"{side}_games": t.games, f"{side}_rest": rest,
+                f"{side}_games": t.games, f"{side}_rest": rest, f"{side}_wpct": (t.wins + 2) / (t.games + 4),
                 f"{side}_b2b": bool(prev_days and min(prev_days) == 1),
                 f"{side}_3in4": sum(1 for x in prev_days if x <= 3) >= 2,
                 f"{side}_miles": miles(t.last_site, site) if t.last_site else 0.0,
@@ -103,6 +106,7 @@ def build(games: pd.DataFrame, cfg: TeamConfig | None = None, state: dict | None
         adj -= cfg.elo_tz * (feats["home_tz"] - feats["away_tz"])
         feats["elo_diff"] = feats["home_elo"] - feats["away_elo"] + adj
         feats["elo_p_home"] = 1 / (1 + 10 ** (-feats["elo_diff"] / 400))
+        feats["progress"] = (feats["home_games"] + feats["away_games"]) / 164  # share of the season played
         # closed-form expectations from the ratings, used as features and as a baseline
         pace = (feats["home_pace"] + feats["away_pace"]) / 2
         h_rtg = lg_ortg + feats["home_off"] + feats["away_def"]
@@ -126,6 +130,8 @@ def build(games: pd.DataFrame, cfg: TeamConfig | None = None, state: dict | None
         # opponent-adjusted: credit offense relative to what the opponent's defense usually allows
         h_off_obs, a_off_obs = h_ortg - lg_ortg - ta.deff, a_ortg - lg_ortg - th.deff
         h_def_obs, a_def_obs = a_ortg - lg_ortg - ta.off, h_ortg - lg_ortg - th.off
+        th.wins += int(mov > 0)
+        ta.wins += int(mov < 0)
         for t, off_obs, def_obs in ((th, h_off_obs, h_def_obs), (ta, a_off_obs, a_def_obs)):
             t.off += a_rate * (off_obs - t.off)
             t.deff += a_rate * (def_obs - t.deff)
@@ -133,8 +139,9 @@ def build(games: pd.DataFrame, cfg: TeamConfig | None = None, state: dict | None
             t.games += 1
             t.last_tip, t.last_site = tip, site
             t.tips = [d for d in t.tips if (day - d).days <= 6] + [day]
-        lg_ortg += lg_rate * ((h_ortg + a_ortg) / 2 - lg_ortg)
-        lg_pace += lg_rate * (poss - lg_pace)
+        if not (cfg.league_regular_only and getattr(g, "season_type", "regular") not in ("regular", None)):
+            lg_ortg += lg_rate * ((h_ortg + a_ortg) / 2 - lg_ortg)
+            lg_pace += lg_rate * (poss - lg_pace)
     if state is not None:
         state.update(teams=teams, lg_ortg=lg_ortg, lg_pace=lg_pace)
     f = pd.DataFrame(out)
@@ -159,14 +166,61 @@ def add_availability(f: pd.DataFrame, missing: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-FEATURES = [
-    "elo_diff", "exp_margin", "exp_total", "home_off", "home_def", "away_off", "away_def", "home_pace", "away_pace",
-    "lg_ortg", "lg_pace", "home_rest", "away_rest", "home_b2b", "away_b2b", "home_3in4", "away_3in4", "home_miles",
-    "away_miles", "home_tz", "away_tz", "home_games", "away_games", "neutral",
-    "home_missing_min", "home_missing_pts", "home_missing_starters", "away_missing_min", "away_missing_pts",
-    "away_missing_starters", "missing_pts_diff",
-]  # fmt: skip
+LEGACY_FEATURES = [
+    "elo_diff",
+    "exp_margin",
+    "exp_total",
+    "home_off",
+    "home_def",
+    "away_off",
+    "away_def",
+    "home_pace",
+    "away_pace",
+    "lg_ortg",
+    "lg_pace",
+    "home_rest",
+    "away_rest",
+    "home_b2b",
+    "away_b2b",
+    "home_3in4",
+    "away_3in4",
+    "home_miles",
+    "away_miles",
+    "home_tz",
+    "away_tz",
+    "home_games",
+    "away_games",
+    "neutral",
+    "home_missing_min",
+    "home_missing_pts",
+    "home_missing_starters",
+    "away_missing_min",
+    "away_missing_pts",
+    "away_missing_starters",
+    "missing_pts_diff",
+]  # fmt: skip  (models saved before October 2026)
+LUCK_COLS = ["elo_diff", "exp_margin", "exp_total", "home_off", "home_def", "away_off", "away_def"]
+LUCK = ["lk_" + c for c in LUCK_COLS]
+LINEUP = ["home_p_gs", "away_p_gs", "home_p_pm", "away_p_pm", "p_gs_diff", "p_pm_diff"]
+FEATURES = LEGACY_FEATURES + LUCK + LINEUP
+MARGIN_EXTRA = ["home_wpct", "away_wpct", "progress"]  # helped margins / win % but not totals (2023-24 and 2024-26)
 
 
-def matrix(f: pd.DataFrame) -> pd.DataFrame:
-    return f[FEATURES].astype(float)
+def luck_adjusted(games: pd.DataFrame, threes: pd.DataFrame, halflife: float = 300.0) -> pd.DataFrame:
+    """``games`` with each side's points re-scored as if its 3-pointers had gone in at the league rate (made 3s
+    replaced by attempts × league 3P% from earlier games only): 3-point percentage swings are mostly luck, so ratings
+    built on these scores are steadier. ``threes``: game_key, team, fg3m, fg3a. Upcoming games pass through."""
+    g = games.merge(threes.rename(columns={"team": "home", "fg3m": "h3m", "fg3a": "h3a"}), on=["game_key", "home"],
+                    how="left")  # fmt: skip
+    g = g.merge(threes.rename(columns={"team": "away", "fg3m": "a3m", "fg3a": "a3a"}), on=["game_key", "away"],
+                how="left")  # fmt: skip
+    g = g.sort_values(["tip", "game_key"]).reset_index(drop=True)
+    made, att = (g["h3m"] + g["a3m"]).fillna(0), (g["h3a"] + g["a3a"]).fillna(0)
+    lg3 = (made.ewm(halflife=halflife).mean() / att.ewm(halflife=halflife).mean()).shift(1).fillna(0.36)
+    for s, col in (("h", "home_pts"), ("a", "away_pts")):
+        g[col] = g[col] + (3 * (g[f"{s}3a"] * lg3 - g[f"{s}3m"])).fillna(0)
+    return g[games.columns]
+
+
+def matrix(f: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:
+    return f[cols or FEATURES].astype(float)

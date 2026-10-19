@@ -316,6 +316,8 @@ def update(
     except Exception as e:  # the season's file may not exist before opening night
         out["box_scores"] = {"error": f"{type(e).__name__}: {e}"}
     out["box_scores"]["filled_from_sgo"] = db.fill_box_from_sgo(con)
+    note("Checking the injury report…")
+    out["injuries"] = sync_injuries(s)
     note("Grading logged bets…")
     out["grade"] = grade(s, con)
     note(f"Fetching odds for {day:%a %b %d}…")
@@ -332,6 +334,19 @@ def fetch_odds(s: Settings, con, day: date, max_objects: int = 25) -> dict:
     r = collect_day(s, con, day, max_objects)
     r["locked"] = lock_pregame(s, con)
     return r
+
+
+def sync_injuries(s: Settings) -> dict:
+    """ESPN's injury report -> data/injuries.csv (kept as is when ESPN can't be reached)."""
+    from .stats import injuries
+
+    try:
+        d = injuries.fetch()
+    except Exception as e:  # blocked network, ESPN changes: keep the last report
+        return {"error": f"{type(e).__name__}: {e}"}
+    s.data_dir.mkdir(parents=True, exist_ok=True)
+    d.to_csv(s.data_dir / "injuries.csv", index=False)
+    return {"players": len(d), "out": int(d["status"].map(injuries.is_out).sum())}
 
 
 # --- schedule and pre-game lock --------------------------------------------------------------------------------

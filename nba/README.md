@@ -112,10 +112,17 @@ free 2,500.
 
 ## How the model works
 
-- **Team model**: an Elo rating with margin of victory, home court and back-to-backs, plus opponent-adjusted offensive
-  and defensive ratings per 100 possessions, pace, rest, 3-in-4 nights, travel, and the usual minutes and points of
-  rotation players who are missing. LightGBM and ridge regression (averaged) give the expected home margin and total;
-  the errors are normal with SDs fit on held-out games.
+- **Team model**: an Elo rating with margin of victory, home court and back-to-backs; opponent-adjusted offensive
+  and defensive ratings per 100 possessions (also re-built with 3-point shooting at the league rate, since hot and cold
+  shooting is mostly luck), pace, rest, 3-in-4 nights and travel; **lineup strength** from player ratings (each
+  player's game score and plus-minus per minute, carried across teams, weighted by expected minutes), so trades,
+  signings and injuries count right away; the usual minutes and points of missing rotation players; and, for margins,
+  win % so far and how far into the season it is. LightGBM and ridge regression (averaged) give the expected home
+  margin and total; the errors are normal with SDs fit on held-out games. What's in and what was tried and dropped:
+  `reports/team_model_experiments.md`.
+- **Who's out**: ESPN's injury report (refreshed by Update everything) takes Out / Doubtful / suspended players off
+  the expected lineups; add anyone else on Today's picks. Knowing tonight's lineups is worth more to the model than
+  any other input.
 - **Props**: expected minutes (LightGBM on recent and season minutes, role, rest, blowout risk, missing teammates)
   times per-minute rates (season / recent / career blended toward the position average, opponent's allowance to the
   position, pace, missing teammates' usage). Counts are negative binomial with a shared minutes draw, so
@@ -133,12 +140,16 @@ Bets at DraftKings opening prices, ¼ Kelly, EV >= 2%, closing-line value agains
 
 | Markets | Bets | ROI | Beat the close | Value at the close |
 |---|---|---|---|---|
-| Assists | 643 | -0.9% | 70% | +2.1% |
-| Rebounds | 636 | +10.9% | 72% | +1.8% |
-| Rebounds + assists | 155 | -7.4% | 69% | +4.6% |
-| Points, PRA, P+R, P+A | 2,272 | +0.5% | 60-65% | -0.8% to -3.6% |
-| Moneyline / spread | 474 | -16% / -20% | 51% / 50% | -4.4% / -5.0% |
-| All | 4,180 | -1.9% | 64% | -1.5% |
+| Assists | 680 | -1.0% | 69% | +1.9% |
+| Rebounds | 682 | +10.3% | 72% | +1.9% |
+| Rebounds + assists | 130 | -4.6% | 70% | +5.7% |
+| Points, PRA, P+R, P+A | 2,407 | +0.2% | 59-65% | -0.8% to -3.7% |
+| Moneyline / spread | 485 | -19% / -18% | 49% / 51% | -4.7% / -4.4% |
+| Totals | 43 | -17% | 74% | +3.3% (too few bets to read) |
+| All | 4,427 | -2.0% | 64% | -1.4% |
+
+(Re-run after the October 2026 team-model upgrade. The backtest bets at opening prices with the previous game's lineups,
+so it can't show what the live injury feed adds.)
 
 "Value at the close" is the EV of our price at the closing fair chance, which is the most reliable signal over a
 few months. Only assists, rebounds and reb+ast clear the vig, and their value grows with the model's EV, so `picks`
@@ -152,9 +163,11 @@ before trusting it with money. Team markets showed no edge.
   historical events.
 - **Short, single-season test**: SGO's open/close prices are trustworthy only from about 2026-01-16 (before that the
   "close" is the final in-game line), so every market result is from Jan - Jun 2026: ~700 games and ~50k props.
-- **Availability**: the model learns from who actually played. Live picks only know what you put in
-  `data/expected_out.csv` (default: nobody out besides players without prop lines); the backtest used "who sat the
-  previous game". Late scratches and minutes limits are where the market knows more than the model.
+- **Availability**: the model learns from who actually played. Live picks know ESPN's injury report (Out / Doubtful /
+  suspended) and what you add on Today's picks; the backtest used "who played / sat the previous game". ESPN's report
+  couldn't be checked from where this was built (the host is blocked there) and has no history to backtest; if it
+  can't be reached the manual list is all there is. Late scratches and minutes limits are where the market knows more
+  than the model.
 - **Data sources**: stats.nba.com / cdn.nba.com are blocked on some networks (including where this was built), so box
   scores come from ESPN via the sportsdataverse GitHub releases; nba_api is tried first when reachable.
 - **Season openers** lean on last season's minutes and roles; trades and rotation changes take a few games to show.

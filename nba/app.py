@@ -7,9 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))  # works withou
 
 import streamlit as st  # noqa: E402
 
-APP_VERSION = (
-    "2026-10-19b · scorecard, ratings, season odds"  # bump with visible changes, so a stale copy is easy to spot
-)
+# bump with visible changes, so a stale copy is easy to spot
+APP_VERSION = "2026-10-19c · player-rating team model, injury report"
 
 st.set_page_config(page_title="NBA model", page_icon=":material/sports_basketball:", layout="wide")
 

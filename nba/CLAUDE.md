@@ -22,6 +22,9 @@ src/nbabet/
                          raw JSON cache (data/raw/), object counting + Budget caps, cursor pagination, /account/usage
   sgo/parse.py           oddID parser and event -> rows (events, teams, players, odds snapshots, closing lines,
                          results, box scores); NICKNAMES maps team names -> NBA abbreviations; game_key; grade()
+  stats/injuries.py      ESPN NBA injury report (site.api.espn.com .../basketball/nba/injuries; same layout as the
+                         NFL app's): Out / Doubtful / suspended come off expected lineups (picks.expected_out merges
+                         the manual list); refreshed by Update everything into data/injuries.csv
   stats/espn.py          ESPN schedule (parse_schedule: whole season, NBA Cup "TBD" games skipped) and box scores
                          (sportsdataverse GitHub releases, every season since 2002): players with starter/DNP/position/tip time, and team box scores (possessions) -> team_game_stats
   stats/nba.py           nba_api LeagueGameLog (one call per season); used first by `sync-stats --source auto`
@@ -34,7 +37,12 @@ src/nbabet/
                          2016-23; add_availability joins missing-player features; FEATURES = model inputs
   models/availability.py team_missing: usual minutes/points of rotation players who don't play (ESPN drops long-term
                          absentees from box scores, so absence is judged against the team's last 15 games)
-  models/team_model.py   TeamModel: margin and total = 0.5 LightGBM + 0.5 ridge; sigma_* = held-out RMSE
+  models/team_model.py   TeamModel: margin and total = 0.5 LightGBM + 0.5 ridge; sigma_* = held-out RMSE; `features`
+                         (default team_features.FEATURES) + `extra` per target (margin: MARGIN_EXTRA = win % so far,
+                         season progress); models saved before Oct 2026 load with LEGACY_FEATURES
+  models/player_ratings.py  per-player pre-game ratings (game score / plus-minus per minute, EWMA across seasons and
+                         teams, shrunk to a fringe level) -> lineup strength: finished games = who played, upcoming =
+                         rotation + SGO roster arrivals − out list; lag_lineups for the backtest
   models/team_pipeline.py  features(con) for finished + upcoming SGO games; fit(f, valid_season)
   models/team_pricing.py   price_game: every book price vs model and vs the market's fair chance at the same line
                          (implied mean from SGO fair odds); latest_quotes = latest pre-tip snapshot per book
@@ -113,6 +121,17 @@ uv run nbabet usage | status
 - Against real closing lines (710 games, Jan 16 - Jun 2026): model margin RMSE 14.8 vs market 14.3; totals 18.6 vs
   18.1. Missing-player features cut the margin gap from 0.9 to ~0.45 points.
 
+## Team model experiments (Oct 2026; reports/team_model_experiments.md)
+
+Seven ideas, trained 2016-23, tuned on 2023-24, tested on 2024-26 + Vegas closes Jan-Jun 2026. Kept: player-rating
+lineup strength (the big one: test margin RMSE 14.18 -> 14.12, log loss 0.5960 -> 0.5919), luck-adjusted ratings
+(3-pointers at the league rate, as extra `lk_` features), season stakes for the margin model, league averages from
+regular-season games only, and ESPN's injury report for live lineups (tonight's lineups vs the previous game's is worth
+14.12 vs 14.37 RMSE). Dropped: faster league averages, trend/early-season inputs, game-specific SD, altitude,
+team-specific home edge, playoff flag, roster continuity. Original -> final on 2024-26: margin 14.237 -> 14.124, total
+18.714 -> 18.573, log loss 0.5987 -> 0.5919 (bootstrap CIs exclude 0). Early-season totals miss by a season-specific
+amount (rule/ball changes) that past data can't predict.
+
 ## Props results (Phase 3)
 
 - Model fit on 2016-24, validation 2024-25; graded on ~75k reliable closing prop lines (Jan 16 - Jun 2026).
@@ -134,6 +153,8 @@ the close by a little but not by the vig; team markets have no edge at all (CLV 
 loses log loss to the open market on spreads). `picks` therefore defaults to ast,reb,ra at EV >= 4% — chosen on this
 same window, so treat it as a hypothesis that live CLV (`grade`) must confirm.
 
+- Re-run after the Oct 2026 team-model upgrade: 4,427 bets, ROI -2.0%, value at the close -1.4%; team markets still
+  lose at opening prices (moneyline -18.7%, spread -17.6%, CLV ~0); ast/reb/ra unchanged (+1.9% / +1.9% / +5.7%).
 - The consensus OPEN price is not bettable: ~1 prop in 6 opens at a placeholder +100/+100 and its average vig is
   2.7% vs ~6% at real books (it made an earlier run look +4.8%). Backtests bet one book's own opening pair.
 - Monte Carlo seeds use zlib.crc32 of (game, player); Python's hash() is randomized per process.
@@ -178,4 +199,5 @@ The bet log is matched on odd_id + bookmaker + line, graded with parse.grade at 
   numbers for any date before odds exist. Odds are fetched per Eastern day (ops.day_window: midnight to 6 am next day,
   never before now); "Update everything" fetches the date picked on Today's picks.
 - st.cache_data ignores parameters whose names start with "_": the cache keys in web/common.py are `stamp_`.
+- Team-model changes follow the experiment protocol above: choose on 2023-24, keep only what also helps 2024-26.
 - Lint/format: `uv run ruff check . && uv run ruff format .` (line length 120).
