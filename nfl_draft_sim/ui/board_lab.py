@@ -27,7 +27,8 @@ def render(world) -> None:
                "boards gives a real consensus, and gives each player a rank range that CPU teams disagree within. "
                "Changes apply to the next draft you start.")
 
-    tabs = st.tabs(["📊 Consensus", "📥 Import a board", "⚖️ Sources & weights", "✏️ My board", "🩹 Bios & injuries"])
+    tabs = st.tabs(["📊 Consensus", "📥 Import a board", "⚖️ Sources & weights", "✏️ My board", "🩹 Bios & injuries",
+                    "🗂️ League data"])
     with tabs[0]:
         _consensus(world)
     with tabs[1]:
@@ -38,6 +39,8 @@ def render(world) -> None:
         _my_board(world)
     with tabs[4]:
         _bios(world)
+    with tabs[5]:
+        _league_data()
 
 
 def _consensus(world) -> None:
@@ -57,13 +60,34 @@ def _consensus(world) -> None:
 
 
 def _import() -> None:
-    st.markdown("Copy a big board from any site (ESPN, PFF, The Athletic, NFL Mock Draft Database, Tankathon…) "
-                "and paste it below. One player per line works best, e.g. `1. Jeremiah Smith, WR, Ohio State`. "
-                "Table rows copied from a web page also work.")
-    name = st.text_input("Source name", placeholder="e.g. kiper_nov or pff_week10")
-    text = st.text_area("Paste board", height=260)
+    st.markdown("#### 🌐 From a website")
+    st.caption("Downloads the page on your computer and pulls out the players. Sites change their layouts, so if "
+               "a fetch finds nothing, copy the board from your browser and paste it below instead.")
+    c1, c2 = st.columns([2, 3])
+    preset = c1.selectbox("Preset", ["(custom URL)"] + list(ds.BOARD_PRESETS))
+    url = c2.text_input("URL", value=ds.BOARD_PRESETS.get(preset, ""), key=f"url_{preset}")
+    if st.button("Fetch board", disabled=not url):
+        try:
+            got = ds.fetch_board_url(url)
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"Couldn't fetch that page ({exc.__class__.__name__}). Try pasting the board instead.")
+        else:
+            if got.empty:
+                st.warning("Fetched the page but found no players (the board may be loaded by JavaScript). "
+                           "Paste it instead.")
+            else:
+                st.session_state.fetched_board = got
+                st.session_state.fetched_name = re.sub(r"[^a-z0-9]+", "_", (preset if preset != "(custom URL)"
+                                                                           else url.split("/")[2]).lower()).strip("_")
+    st.markdown("#### 📋 Paste or upload")
+    st.caption("Copy a big board from any site (ESPN, PFF, The Athletic, NFL Mock Draft Database, Tankathon…) and "
+               "paste it below. One player per line works best, e.g. `1. Jeremiah Smith, WR, Ohio State`. Table rows "
+               "copied from a web page also work, in any column order. Heights and weights are picked up if present.")
+    name = st.text_input("Source name", value=st.session_state.get("fetched_name", ""),
+                         placeholder="e.g. kiper_nov or pff_week10")
+    text = st.text_area("Paste board", height=220)
     up = st.file_uploader("…or upload a CSV with columns rank,name,pos,school", type="csv")
-    df = None
+    df = st.session_state.get("fetched_board")
     if up is not None:
         df = pd.read_csv(up)
         missing = {"rank", "name", "pos", "school"} - set(df.columns)
@@ -72,6 +96,7 @@ def _import() -> None:
             df = None
     elif text.strip():
         df = ds.parse_board_text(text)
+        st.session_state.pop("fetched_board", None)
     if df is not None:
         if df.empty:
             st.warning("Couldn't find any players. Each line needs a name and a position (QB, WR, EDGE, …).")
@@ -80,7 +105,9 @@ def _import() -> None:
         st.dataframe(df, hide_index=True, height=300, width="stretch")
         slug = re.sub(r"[^a-z0-9_]+", "_", (name or "").lower()).strip("_")
         if st.button("💾 Save as a source", type="primary", disabled=not slug):
-            df[["rank", "name", "pos", "school"]].to_csv(ds.BOARDS / f"{slug}.csv", index=False)
+            keep = [c for c in ("rank", "name", "pos", "school", "height", "weight") if c in df.columns]
+            df[keep].to_csv(ds.BOARDS / f"{slug}.csv", index=False)
+            st.session_state.pop("fetched_board", None)
             _save_and_reload(f"Saved {len(df)} players as '{slug}'. The consensus has been rebuilt.")
         if not slug:
             st.caption("Give the source a name to save it.")
@@ -145,3 +172,31 @@ def _bios(world) -> None:
     if st.button("💾 Save bios", type="primary"):
         edited.fillna("").to_csv(path, index=False)
         _save_and_reload("Bios saved.")
+
+
+LEAGUE_FILES = {
+    "Traded picks (2027-2029)": ("pick_trades.csv",
+                                 "Already-traded picks. `condition` supports `earlier_of:TEAM;TEAM`. Verify against "
+                                 "a current source (e.g. NFL.com's draft order page) after trade deadlines."),
+    "Projected comp picks": ("comp_picks_2027.csv", "Projected compensatory picks (team, round)."),
+    "Expiring contracts": ("expiring_contracts_2026.csv",
+                           "Veterans who'll be free agents at draft time (not tradable, don't count toward needs). "
+                           "Rookie deals ending after 2026 are detected automatically."),
+    "Star rating overrides": ("rating_overrides.csv",
+                              "Ratings (40-99) for veterans the snap/draft-capital model undersells. They drive "
+                              "needs and player trade value."),
+    "QB situations": ("qb_situations.csv", "Override auto-detected QB status: franchise | young | bridge | open."),
+}
+
+
+def _league_data() -> None:
+    choice = st.selectbox("File", list(LEAGUE_FILES))
+    fname, help_text = LEAGUE_FILES[choice]
+    st.caption(help_text + " Changes apply to the next draft you start.")
+    path = ds.DATA / fname
+    df = pd.read_csv(path, dtype=str).fillna("") if path.exists() else pd.DataFrame()
+    edited = st.data_editor(df, num_rows="dynamic", hide_index=True, width="stretch", height=460,
+                            key=f"league_{fname}")
+    if st.button("💾 Save", type="primary", key=f"save_{fname}"):
+        edited.fillna("").to_csv(path, index=False)
+        _save_and_reload(f"Saved {fname}.")

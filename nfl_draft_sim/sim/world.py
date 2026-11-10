@@ -35,7 +35,7 @@ def load_world(refresh: bool = True) -> World:
     depth, s3 = ds.load_depth(refresh)
     snaps, s4 = ds.load_snaps(refresh)
     qbs, s5 = ds.load_qb_stats(refresh)
-    rosters = build_rosters(roster, depth, ds.load_expiring(), snaps, qbs)
+    rosters = build_rosters(roster, depth, ds.load_expiring(), snaps, qbs, ds.load_rating_overrides())
     board = ds.load_big_board()
     bios, s6 = load_bios(board, refresh)
     board = board.join(bios, on="pid")

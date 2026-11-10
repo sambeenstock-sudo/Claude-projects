@@ -30,9 +30,10 @@ Guidance for AI assistants and contributors working in this repository.
     │   ├── players.py      # roster build, heuristic ratings, player trade value
     │   ├── needs.py        # NeedsModel (incremental per team/position) + QB situations
     │   ├── bios.py         # prospect height/weight/class/injury (ESPN rosters + curated CSV)
-    │   ├── trade_value.py  # pick value chart
+    │   ├── projection.py   # spread-based power ratings + Monte Carlo season/playoffs -> draft order odds
+    │   ├── trade_value.py  # pick value charts (market / analytics)
     │   ├── cpu_drafter.py  # CPU pick scoring + sampling
-    │   ├── trade_ai.py     # proposal evaluation + CPU trade-up offers
+    │   ├── trade_ai.py     # evaluation, counter-offers, shop/what-it-takes, CPU offers, CPU-to-CPU trades
     │   ├── engine.py       # DraftEngine state machine (picks, trades, offers)
     │   ├── grading.py      # pick/trade/class grades
     │   ├── summary_card.py # Pillow PNG card
@@ -64,6 +65,10 @@ Guidance for AI assistants and contributors working in this repository.
   `summary_card.fetch_logo`, caches them in `data/cache/logos/` (gitignored), and skips them if unreachable.
 - CPU teams draft from their own noisy view of the board (`DraftEngine._team_boards`). The noise comes from
   multi-board spread and injury severity. Grades always use the true consensus rank.
+- The pick clock is an `st.fragment(run_every=1)` in `ui/draft_room.py`. Its start time lives in
+  `st.session_state["clock_<pick pid>"]`. When it expires it auto-picks and calls `st.rerun()` for the whole app.
+- `DraftEngine.cpu_pick()` may run `maybe_cpu_trade()` first, which can change the current pick's owner.
+  Read `current_pick().owner` after it, never before.
 - The nav radio owns `st.session_state.page`. Navigate with `ui.common.goto()`, which stages `nav_target`.
 - The draft room uses a keyed horizontal radio rather than `st.tabs`, so the selected view survives reruns.
 - Streamlit hot-reload can keep stale `ui/`/`sim/` modules. Restart the server when verifying changes.

@@ -41,7 +41,10 @@ def render(world) -> None:
                   f"ROUND {pick.round} · PICK {pick.in_round} · #{pick.overall} OVERALL",
                   badge="YOU'RE ON THE CLOCK" if user_turn else "ON THE CLOCK", live=user_turn)
 
+    if user_turn and e.s.clock > 0:
+        _clock(world)
     _flash(world)
+    _trade_alerts(world, e)
     common.ticker(world, e)
     if not user_turn:
         _sim_controls(world, e)
@@ -63,6 +66,46 @@ def render(world) -> None:
         _draft_log(world, e)
     else:
         _needs(world, e)
+
+
+@st.fragment(run_every=1)
+def _clock(world) -> None:
+    """Live countdown for the user's pick. On expiry, auto-pick and rerun the whole app."""
+    e = common.engine()
+    pick = e.current_pick() if e else None
+    if pick is None or not e.is_user_turn() or e.s.clock <= 0:
+        return
+    key = f"clock_{pick.pid}"
+    start = st.session_state.setdefault(key, time.time())
+    left = e.s.clock - (time.time() - start)
+    if left <= 0:
+        sel = e.auto_pick_for_user()
+        _celebrate(e, sel)
+        st.session_state.flash = ("warning", f"⏰ Time expired! Auto-picked {sel.name} ({sel.pos}, {sel.school}).")
+        st.rerun()
+    m, sec = divmod(int(left + 0.999), 60)
+    frac = max(0.0, left / e.s.clock)
+    cls = "urgent" if left <= 10 else ("low" if left <= 30 else "")
+    st.markdown(
+        f'<div class="clock {cls}"><div class="t">⏱ {m}:{sec:02d}</div><div class="bar"><div style="width:'
+        f'{frac * 100:.1f}%"></div></div><div class="l">on the clock · auto-pick at 0:00</div></div>',
+        unsafe_allow_html=True)
+
+
+def _trade_alerts(world, e) -> None:
+    """Announce CPU-to-CPU trades made since the last screen."""
+    seen = st.session_state.get("seen_trades", 0)
+    new = [t for t in e.trades[seen:] if t.initiated_by == "cpu-cpu"]
+    st.session_state.seen_trades = len(e.trades)
+    for t in new[-3:]:
+        p, _ = common.colors(world, t.team_b)
+        up = t.a_gives[0] if t.a_gives else ""
+        st.markdown(
+            f'<div class="offer" style="--tc:{p}"><div class="hd">'
+            f'<img src="{common.esc(common.team_logo(world, t.team_b))}">🚨 TRADE: the '
+            f'{common.esc(world.meta.set_index("team").at[t.team_b, "name"])} move up to {common.esc(up)}</div>'
+            f'<div style="margin-top:6px">{common.esc(t.team_a)} receives {common.esc(", ".join(t.b_gives))}</div></div>',
+            unsafe_allow_html=True)
 
 
 def _flash(world) -> None:
@@ -237,6 +280,139 @@ def _offers(world, e) -> None:
 
 # ---------------------------------------------------------------------------------------------- trades
 def _trade_center(world, e) -> None:
+    mode = st.radio("Trade tool", ["🛠️ Build a trade", "🛒 Shop a pick", "🎯 What would it take?"],
+                    horizontal=True, key="trade_mode", label_visibility="collapsed")
+    if mode.endswith("Build a trade"):
+        _trade_builder(world, e)
+    elif mode.endswith("Shop a pick"):
+        _shop(world, e)
+    else:
+        _what_it_takes(world, e)
+    if e.trades:
+        st.divider()
+        st.markdown("#### Trade log")
+        for t in reversed(e.trades):
+            when = f"before #{t.at_overall}" if t.at_overall else "after the draft"
+            tag = {"cpu-cpu": "🔁 CPU deal", "cpu": "📞 CPU offer", "user": "🤝 Your offer"}.get(t.initiated_by, "")
+            st.write(f"- {tag} · {when}: **{t.team_a}** sent {', '.join(t.a_gives)} → **{t.team_b}** sent "
+                     f"{', '.join(t.b_gives)}")
+
+
+def _my_team(e) -> str:
+    cur = e.current_pick()
+    return cur.owner if cur is not None and cur.owner in e.user_teams else e.user_teams[0]
+
+
+def _counter(world, e) -> None:
+    c = st.session_state.get("counter")
+    if not c:
+        return
+    try:
+        e._validate(c)
+    except ValueError:
+        st.session_state.counter = None
+        return
+    name = world.meta.set_index("team").at[c.cpu_team, "name"]
+    p, _ = common.colors(world, c.cpu_team)
+    st.markdown(
+        f'<div class="offer" style="--tc:{p}"><div class="hd"><img src="{common.esc(common.team_logo(world, c.cpu_team))}">'
+        f'Counter-offer from the {common.esc(name)}</div><div style="margin-top:8px">'
+        f'➡️ <b>You give:</b> {common.esc(", ".join(e.asset_label(a) for a in c.user_gives))}<br>'
+        f'✅ <b>You get:</b> {common.esc(", ".join(e.asset_label(a) for a in c.cpu_gives))}</div></div>',
+        unsafe_allow_html=True)
+    a, b = st.columns(2)
+    if a.button("Accept counter", type="primary", key="acc_counter"):
+        e.execute(c, initiated_by="user")
+        st.session_state.counter = None
+        st.session_state.trade_nonce = st.session_state.get("trade_nonce", 0) + 1
+        st.session_state.flash = ("success", f"Deal done with the {name}.")
+        st.session_state.toast = f"🤝 Counter accepted with {c.cpu_team}!"
+        st.rerun()
+    if b.button("No thanks", key="dec_counter"):
+        st.session_state.counter = None
+        st.rerun()
+
+
+def _offer_card(world, e, team, gives, gets, extra="") -> None:
+    p, _ = common.colors(world, team)
+    st.markdown(
+        f'<div class="offer" style="--tc:{p}"><div class="hd"><img src="{common.esc(common.team_logo(world, team))}">'
+        f'{common.esc(world.meta.set_index("team").at[team, "name"])}{extra}</div><div style="margin-top:8px">'
+        f'✅ <b>You get:</b> {common.esc(", ".join(e.asset_label(a) for a in gets))}<br>'
+        f'➡️ <b>You give:</b> {common.esc(", ".join(e.asset_label(a) for a in gives))}</div></div>',
+        unsafe_allow_html=True)
+
+
+def _shop(world, e) -> None:
+    me = st.selectbox("Your team", e.user_teams, index=e.user_teams.index(_my_team(e)),
+                      format_func=lambda t: common.team_label(world, t), key="shop_team")
+    picks = {p.pid: p.label() for p in e.team_picks(me)}
+    if not picks:
+        st.info("No picks left to shop.")
+        return
+    pid = st.selectbox("Pick to shop", list(picks), format_func=picks.get, key="shop_pick")
+    st.caption("Calls all 31 teams. Teams that want a player likely to be there pay a premium (🔥). Everyone else "
+               "offers a bit under chart value, which is what they'd accept themselves.")
+    if st.button("📞 Call all 31 teams", type="primary"):
+        st.session_state.shop = (pid, e.shop_pick(me, pid))
+    res = st.session_state.get("shop")
+    if not res or res[0] != pid:
+        return
+    offers = res[1]
+    mine = e.pick_by_id[pid].value(e.s.chart)
+    if not offers:
+        st.warning("Nobody bit.")
+        return
+    for i, o in enumerate(offers[:8]):
+        try:
+            e._validate(o.proposal)
+        except ValueError:
+            continue
+        pct = (o.value / mine - 1) * 100
+        _offer_card(world, e, o.proposal.cpu_team, o.proposal.user_gives, o.proposal.cpu_gives,
+                    (" 🔥" if o.motivated else "") + f" · {pct:+.0f}% vs chart")
+        if st.button("Accept this offer", key=f"shop_acc_{i}"):
+            e.execute(o.proposal, initiated_by="user")
+            st.session_state.shop = None
+            st.session_state.trade_nonce = st.session_state.get("trade_nonce", 0) + 1
+            st.session_state.toast = f"🤝 Traded {e.pick_by_id[pid].label()} to {o.proposal.cpu_team}!"
+            st.rerun()
+
+
+def _what_it_takes(world, e) -> None:
+    me = st.selectbox("Your team", e.user_teams, index=e.user_teams.index(_my_team(e)),
+                      format_func=lambda t: common.team_label(world, t), key="wit_team")
+    targets = {p.pid: f"{p.label()} — {p.owner}" for p in sorted(
+        (p for p in e.picks if not p.used and p.owner not in e.user_teams and p.year == e.order[0].year),
+        key=lambda p: p.overall or 999)[:64]}
+    if not targets:
+        st.info("No CPU-owned picks left this year.")
+        return
+    tid = st.selectbox("Pick you want", list(targets), format_func=targets.get, key="wit_pick")
+    if st.button("🎯 Find the cheapest deal", type="primary"):
+        st.session_state.wit = (tid, e.what_it_takes(me, tid))
+    res = st.session_state.get("wit")
+    if not res or res[0] != tid:
+        return
+    prop = res[1]
+    if prop is None:
+        st.warning("Even your best package of picks won't get it done.")
+        return
+    try:
+        e._validate(prop)
+    except ValueError:
+        st.session_state.wit = None
+        return
+    _offer_card(world, e, prop.cpu_team, prop.user_gives, prop.cpu_gives, " would accept")
+    if st.button("Make this trade", key="wit_go"):
+        e.execute(prop, initiated_by="user")
+        st.session_state.wit = None
+        st.session_state.trade_nonce = st.session_state.get("trade_nonce", 0) + 1
+        st.session_state.toast = f"🤝 Moved up to {e.pick_by_id[tid].label()}!"
+        st.rerun()
+
+
+def _trade_builder(world, e) -> None:
     cur = e.current_pick()
     default_user = cur.owner if cur.owner in e.user_teams else e.user_teams[0]
     c1, c2 = st.columns(2)
@@ -291,18 +467,13 @@ def _trade_center(world, e) -> None:
             st.session_state.flash = ("error", str(exc))
         else:
             st.session_state.flash = ("success" if verdict.accepted else "warning", verdict.message)
+            st.session_state.counter = verdict.counter
             if verdict.accepted:
                 st.session_state.trade_nonce = n + 1
                 st.session_state.toast = f"🤝 Trade completed with {them}!"
         st.rerun()
+    _counter(world, e)
 
-    if e.trades:
-        st.divider()
-        st.markdown("**Completed trades**")
-        for t in e.trades:
-            when = f"before #{t.at_overall}" if t.at_overall else "after the draft"
-            st.write(f"- {when}: **{t.team_a}** sent {', '.join(t.a_gives)} → **{t.team_b}** sent "
-                     f"{', '.join(t.b_gives)}")
 
 
 # ---------------------------------------------------------------------------------------------- log / needs

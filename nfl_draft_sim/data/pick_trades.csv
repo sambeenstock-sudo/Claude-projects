@@ -1,13 +1,23 @@
 year,round,original_team,new_owner,condition,note
-2027,1,IND,NYJ,,Sauce Gardner trade
-2027,1,GB,DAL,,Micah Parsons trade
-2027,1,DAL,NYJ,earlier_of:DAL;GB,Quinnen Williams trade - Jets receive the earlier of the two firsts Dallas holds
+2027,1,IND,NYJ,,Sauce Gardner trade (2025)
+2027,1,GB,DAL,,Micah Parsons trade (2025)
+2027,1,DAL,NYJ,earlier_of:DAL;GB,Quinnen Williams trade (2025) - Jets get the earlier of the two firsts Dallas holds
 2027,1,LA,CLE,,Myles Garrett trade
-2027,1,CHI,TEN,,Jeffery Simmons trade
-2027,4,CHI,TEN,,Jeffery Simmons trade
-2028,1,CHI,TEN,,Jeffery Simmons trade
-2027,1,JAX,PHI,,Jordan Davis trade
+2027,1,CHI,TEN,,Jeffery Simmons trade (Oct 2026)
+2027,4,CHI,TEN,,Jeffery Simmons trade (Oct 2026)
+2028,1,CHI,TEN,,Jeffery Simmons trade (Oct 2026)
+2028,5,TEN,CHI,,Jeffery Simmons trade (Oct 2026)
+2027,1,JAX,PHI,,Jordan Davis trade (Nov 2026 deadline)
+2029,2,JAX,PHI,,Jordan Davis trade (Nov 2026 deadline)
+2027,2,JAX,ATL,,Jessie Bates III trade (Nov 2026 deadline)
 2027,2,HOU,ARI,,Marvin Harrison Jr. trade
+2027,6,HOU,ARI,,Marvin Harrison Jr. trade
+2027,7,ARI,HOU,,Marvin Harrison Jr. trade
+2027,3,SEA,IND,,Quenton Nelson trade (Nov 2026 deadline)
+2028,5,SEA,IND,,Quenton Nelson trade (Nov 2026 deadline)
+2027,4,SF,IND,,DeForest Buckner trade (Nov 2026 deadline)
+2028,6,DET,NYJ,,Andre Cisco trade (Nov 2026 deadline)
+2028,6,JAX,NO,,Davon Godchaux trade (conditional)
 2027,3,PHI,MIN,,
 2027,3,DAL,PIT,,
 2027,3,LA,KC,,

@@ -98,6 +98,15 @@ div[data-testid="stMetric"] { background:#171e30; border:1px solid #26304a; bord
 .inj.moderate { background:rgba(245,166,35,.15); border:1px solid #F5A623; color:#ffd89a; }
 .inj.minor { background:rgba(245,197,24,.10); border:1px solid #8a7a2a; color:#f3e3a0; }
 .inj.none { background:rgba(6,214,160,.08); border:1px solid #1f6b58; color:#9fe8cf; }
+.clock { display:flex; align-items:center; gap:16px; background:#171e30; border:1px solid #2a3550;
+  border-radius:14px; padding:10px 18px; margin-bottom:10px; }
+.clock .t { font-family:'Oswald',sans-serif; font-size:2rem; font-weight:700; color:#fff; min-width:120px; }
+.clock .bar { flex:1; height:10px; background:#0f1524; border-radius:6px; overflow:hidden; }
+.clock .bar div { height:100%; background:linear-gradient(90deg,#06D6A0,#F5C518); transition:width 1s linear; }
+.clock .l { color:#8a96b4; font-size:.8rem; }
+.clock.low .bar div { background:#F5A623; } .clock.low .t { color:#F5C518; }
+.clock.urgent { border-color:#E03A3E; animation: pulse 1s infinite; } .clock.urgent .t { color:#ff6b6e; }
+.clock.urgent .bar div { background:#E03A3E; }
 </style>
 """
 
@@ -109,6 +118,28 @@ def inject_css() -> None:
 @st.cache_data(ttl=6 * 3600, show_spinner="Loading live NFL data (standings, rosters, snaps)…")
 def _cached_world(refresh: bool) -> World:
     return load_world(refresh=refresh)
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Simulating the rest of the season 4,000 times…")
+def get_projection(games, meta):
+    from sim.projection import project_season
+    return project_season(games, meta)
+
+
+ORDER_MODES = {
+    "current": "Current standings (as of today, NFL tiebreakers)",
+    "projected": "Projected final order (most likely, from 4,000 season sims)",
+    "simulated": "Simulate the rest of the season (one random outcome)",
+    "current_playoffs": "Current standings, playoff teams moved to 19–32",
+}
+
+
+def draft_order_for(world: World, mode: str, seed: int = 2027) -> list[str]:
+    if mode in ("projected", "simulated"):
+        proj = get_projection(world.games, world.meta)
+        return proj.expected_order() if mode == "projected" else proj.simulated_order(seed)
+    order, _ = world.standings().draft_order(mode == "current_playoffs")
+    return order
 
 
 def get_world() -> World:

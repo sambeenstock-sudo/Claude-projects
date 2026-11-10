@@ -90,7 +90,8 @@ def qb_efficiency(stats: pd.DataFrame | None) -> pd.DataFrame:
 
 
 def build_rosters(roster: pd.DataFrame, depth: pd.DataFrame, expiring: pd.DataFrame,
-                  snaps: pd.DataFrame | None = None, qb_stats: pd.DataFrame | None = None) -> pd.DataFrame:
+                  snaps: pd.DataFrame | None = None, qb_stats: pd.DataFrame | None = None,
+                  overrides: pd.DataFrame | None = None) -> pd.DataFrame:
     r = roster[roster["status"].isin(["ACT", "RES", "INA"])].copy()
     r = r.drop_duplicates("gsis_id")
     dm = _depth_map(depth)
@@ -109,13 +110,27 @@ def build_rosters(roster: pd.DataFrame, depth: pd.DataFrame, expiring: pd.DataFr
 
     # contract status at draft time
     r["rookie_end"] = [rookie_contract_end(dn, ry) for dn, ry in zip(r["draft_number"], r["rookie_year"])]
-    exp_names = set(expiring["player"].str.lower())
-    r["expiring"] = r["full_name"].str.lower().isin(exp_names) | (r["rookie_end"] == SEASON)
+    from .data_sources import board_key
+    keys = r["full_name"].map(board_key)
+    exp_names = set(expiring["player"].map(board_key))
+    r["expiring"] = keys.isin(exp_names) | (r["rookie_end"] == SEASON)
     r["rookie_deal"] = r["rookie_end"].fillna(0) >= DRAFT_YEAR
     r["rating"] = [rate(row) for row in r.itertuples()]
+    if overrides is not None and len(overrides):
+        ov = dict(zip(overrides["player"].map(board_key), overrides["rating"].astype(float)))
+        hit = keys.map(ov)
+        # a name shared by several players applies only to the best-rated of them
+        dup = hit.notna() & keys.duplicated(keep=False)
+        if dup.any():
+            best = r[dup].assign(_k=keys[dup]).sort_values("rating", ascending=False).drop_duplicates("_k").index
+            hit[dup & ~r.index.isin(best)] = float("nan")
+        r["rating"] = hit.fillna(r["rating"])
+        r["rated_by"] = hit.notna().map({True: "override", False: "model"})
+    else:
+        r["rated_by"] = "model"
     out = r.rename(columns={"full_name": "name"})[
         ["gsis_id", "name", "team", "group", "depth", "age", "years_exp", "college", "draft_number",
-         "rookie_deal", "expiring", "rating", "headshot_url"]].copy()
+         "rookie_deal", "expiring", "rating", "rated_by", "headshot_url"]].copy()
     out["pid"] = "N" + out["gsis_id"].astype(str)
     out["drafted_2027"] = False
     return out.reset_index(drop=True)

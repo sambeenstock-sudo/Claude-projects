@@ -49,6 +49,8 @@ class Settings:
     randomness: float = 0.35
     seed: int = 2027
     chart: str = "market"   # trade market chart: "market" (Jimmy Johnson-style) or "analytics"
+    cpu_trades: bool = True  # CPU teams trade with each other during the draft
+    clock: int = 0           # seconds on the clock for user picks (0 = no clock)
 
 
 class DraftEngine:
@@ -200,11 +202,23 @@ class DraftEngine:
         return sel
 
     def cpu_pick(self) -> Selection:
+        if self.s.cpu_trades:
+            self.maybe_cpu_trade()
         pick = self.current_pick()
         avail = self._team_view(pick.owner, self.available_board())
         pid = cpu_drafter.choose(avail, self.needs.team_needs(pick.owner), self.pos_value,
                                  pick.overall, self.s.randomness, self.rng)
         return self.make_pick(pid, by_user=False)
+
+    def maybe_cpu_trade(self) -> TradeRecord | None:
+        """Before a CPU pick, a team picking a bit later may trade up for a player it covets.
+
+        About 2-4 deals in round 1 and fewer later, which is typical of real drafts.
+        """
+        prop = trade_ai.cpu_trade_up(self, seed=self.s.seed)
+        if prop is None:
+            return None
+        return self.execute(prop, initiated_by="cpu-cpu")
 
     def step(self) -> Selection | None:
         """Make one CPU pick if a CPU team is on the clock."""
@@ -231,7 +245,19 @@ class DraftEngine:
         verdict = self.evaluate(prop)
         if verdict.accepted:
             self.execute(prop, initiated_by="user")
+        else:
+            verdict.counter = trade_ai.counter_offer(self, prop)
+            if verdict.counter is None:
+                verdict.message += " They won't counter: adding up to three of your picks wouldn't close the gap."
+            else:
+                verdict.message += " They've sent back a counter-offer below."
         return verdict
+
+    def shop_pick(self, user_team: str, pick_pid: str) -> list[trade_ai.ShopOffer]:
+        return trade_ai.shop_pick(self, user_team, pick_pid)
+
+    def what_it_takes(self, user_team: str, target_pid: str) -> trade_ai.TradeProposal | None:
+        return trade_ai.what_it_takes(self, user_team, target_pid)
 
     def _validate(self, prop: trade_ai.TradeProposal) -> None:
         for a in prop.user_gives:

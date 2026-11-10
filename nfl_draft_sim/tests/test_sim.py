@@ -347,3 +347,122 @@ def test_injured_players_slide_on_cpu_boards():
     import numpy as np
     perceived = np.mean([e.team_ranks[t][pid] for t in e.team_ranks])
     assert perceived > e.board.at[pid, "rank"] * 1.15
+
+
+# ------------------------------------------------------------------------------------------------ projection
+def _season_games():
+    """Each team plays 4 games; first two weeks are final, last two remain with spreads."""
+    rows = []
+    for wk in range(1, 5):
+        for i in range(0, 32, 2):
+            a, h = TEAMS[(i + wk) % 32], TEAMS[(i + wk + 1) % 32]
+            if a == h:
+                continue
+            g = _game(wk, a, None, h, None) if wk > 2 else _game(wk, a, 10, h, 20 if i % 4 else 3)
+            g["location"] = "Home"
+            g["spread_line"] = 3.0 if wk > 2 else 1.0 + (i % 5)
+            rows.append(g)
+    return pd.DataFrame(rows)
+
+
+def test_projection_probabilities_are_consistent():
+    from sim.projection import project_season
+    p = project_season(_season_games(), META, n_sims=400, seed=1)
+    probs = p.pick_probs.to_numpy()
+    assert abs(probs.sum(axis=0) - 1).max() < 1e-9      # each pick goes to exactly one team
+    assert abs(probs.sum(axis=1) - 1).max() < 1e-9      # each team gets exactly one pick
+    assert abs(p.playoff_prob.sum() - 14) < 1e-9        # 14 playoff teams every season
+    order = p.expected_order()
+    assert sorted(order) == sorted(TEAMS)
+    assert p.simulated_order(5) == p.simulated_order(5)
+
+
+def test_power_ratings_recover_spreads():
+    from sim.projection import power_ratings
+    true = {t: (i % 7) - 3.0 for i, t in enumerate(TEAMS)}
+    rows = []
+    for i in range(400):
+        h, a = TEAMS[i % 32], TEAMS[(i * 7 + 3) % 32]
+        if h == a:
+            continue
+        rows.append({"home_team": h, "away_team": a, "spread_line": true[h] - true[a] + 1.5, "location": "Home",
+                     "home_score": None, "away_score": None})
+    r, hfa = power_ratings(pd.DataFrame(rows), TEAMS, ridge=0.01)
+    assert abs(hfa - 1.5) < 0.1
+    centered = pd.Series(true) - pd.Series(true).mean()
+    assert (r - centered).abs().max() < 0.2
+
+
+# ------------------------------------------------------------------------------------------------ board import
+def test_extract_board_from_html_table_and_cards():
+    html = """<script>x</script><table><tr><th>Rk</th><th>Player</th><th>School</th><th>Pos</th><th>Ht</th></tr>
+    <tr><td>1</td><td>Jeremiah Smith</td><td>Ohio State</td><td>WR</td><td>6-4</td><td>222</td></tr>
+    <tr><td>2</td><td>Colin Simmons</td><td>Texas</td><td>EDGE</td><td>6'3"</td><td>246 lbs</td></tr></table>"""
+    df = ds.extract_board_from_lines(ds.html_to_lines(html))
+    assert list(df["name"]) == ["Jeremiah Smith", "Colin Simmons"]
+    assert list(df["height"]) == ["6-4", "6-3"] and list(df["weight"]) == ["222", "246"]
+    cards = "".join(f"<div><div>{i}</div><div>{n}</div><div>{p} | {s}</div></div>" for i, n, p, s in
+                    [(1, "Jeremiah Smith", "WR", "Ohio State"), (2, "Colin Simmons", "EDGE", "Texas"),
+                     (3, "Leonard Moore", "CB", "Notre Dame")])
+    df = ds.extract_board_from_lines(ds.html_to_lines(cards))
+    assert list(df["name"]) == ["Jeremiah Smith", "Colin Simmons", "Leonard Moore"]
+    assert list(df["pos"]) == ["WR", "EDGE", "CB"]
+
+
+# ------------------------------------------------------------------------------------------------ trades
+def test_cpu_to_cpu_trades_are_valid_and_occasional():
+    e = _tiny_engine(user=())
+    e.s.randomness = 0.35
+    e.sim_to_user()
+    assert len({s.pid for s in e.selections}) == len(e.selections) == len(e.order)
+    for t in e.trades:
+        assert t.initiated_by == "cpu-cpu" and t.b_value >= t.a_value  # the team moving up pays
+    assert len(e.trades) <= 10
+
+
+def test_no_cpu_trades_when_disabled():
+    e = _tiny_engine(user=())
+    e.s.cpu_trades = False
+    e.sim_to_user()
+    assert e.trades == []
+
+
+def test_counter_offer_is_acceptable():
+    e = _tiny_engine(difficulty=0.4)
+    mine = next(p for p in e.team_picks("NYJ") if p.year == 2027 and p.round == 2)
+    theirs = next(p for p in e.team_picks("JAX") if p.year == 2027 and p.round == 1)  # #15
+    v = e.propose(TradeProposal("NYJ", "JAX", [mine.pid], [theirs.pid]))
+    assert not v.accepted and v.counter is not None
+    assert set(v.counter.user_gives) > {mine.pid}
+    assert e.evaluate(v.counter).accepted
+
+
+def test_what_it_takes_and_shop():
+    e = _tiny_engine(difficulty=0.4)
+    theirs = next(p for p in e.team_picks("DAL") if p.year == 2027 and p.round == 1)  # #9
+    prop = e.what_it_takes("NYJ", theirs.pid)
+    assert prop is not None and e.evaluate(prop).accepted
+    mine = next(p for p in e.team_picks("NYJ") if p.year == 2027 and p.round == 1)
+    offers = e.shop_pick("NYJ", mine.pid)
+    assert offers and len({o.proposal.cpu_team for o in offers}) == len(offers)
+    for o in offers:
+        assert all(e.asset_owner(a) == o.proposal.cpu_team for a in o.proposal.cpu_gives)
+        if not o.motivated:
+            assert e.evaluate(o.proposal).accepted
+
+
+def test_rating_overrides_and_expiring_match_suffixes():
+    from sim.players import build_rosters
+    roster = pd.DataFrame([
+        {"team": "ATL", "position": "SS", "depth_chart_position": "SS", "status": "ACT", "full_name": "Jessie Bates",
+         "birth_date": "1997-02-26", "college": "Wake Forest", "gsis_id": "g1", "pfr_id": "p1", "years_exp": 8,
+         "entry_year": 2018, "rookie_year": 2018, "draft_club": "CIN", "draft_number": 54, "headshot_url": None},
+        {"team": "DET", "position": "T", "depth_chart_position": "RT", "status": "ACT", "full_name": "Penei Sewell",
+         "birth_date": "2000-10-09", "college": "Oregon", "gsis_id": "g2", "pfr_id": "p2", "years_exp": 5,
+         "entry_year": 2021, "rookie_year": 2021, "draft_club": "DET", "draft_number": 7, "headshot_url": None}])
+    depth = pd.DataFrame(columns=["gsis_id", "pos_grp", "pos_abb", "pos_rank"])
+    expiring = pd.DataFrame({"player": ["Jessie Bates III"]})
+    ov = pd.DataFrame({"player": ["Penei Sewell"], "rating": [95]})
+    r = build_rosters(roster, depth, expiring, overrides=ov).set_index("name")
+    assert bool(r.at["Jessie Bates", "expiring"])
+    assert r.at["Penei Sewell", "rating"] == 95 and r.at["Penei Sewell", "rated_by"] == "override"

@@ -13,6 +13,20 @@ A local mock-draft simulator for the 2027 NFL Draft:
 - **Summary:** pick-by-pick grades from board value and need fit, trade grades, an overall grade, copyable
   text, and a downloadable PNG card.
 
+## Highlights added later
+- **Draft order odds:** 4,000 simulations of the rest of the 2026 season and playoffs give each team's
+  probability for every pick. Remaining games use Vegas spreads where posted, otherwise power ratings fit to
+  every 2026 spread. Setup offers four orders: current standings, projected (most likely), one simulated
+  season, or current standings with playoff teams moved to 19–32.
+- **CPU-to-CPU trades:** about 2–4 trade-ups in round 1 and fewer later, priced like real deals, with a 🚨
+  alert in the draft room. They can be turned off on the Setup page.
+- **Trade tools:** counter-offers when the CPU rejects you, **Shop a pick** (all 31 teams bid; 🔥 marks
+  teams that covet a player at that slot) and **What would it take?** (the cheapest package the owner accepts).
+- **Pick clock:** optional (30s–10:00) for your picks, with a live countdown. At 0:00 the best available
+  player for your needs is auto-picked.
+- **League data editors** (Big Board Lab → League data): traded picks, comp picks, expiring contracts, star
+  rating overrides and QB situations.
+
 ## Run it
 
 ```bash
@@ -32,6 +46,8 @@ Run the tests with `pytest tests`.
 | Depth charts | nflverse `depth_charts_2026.csv` | Latest snapshot per team |
 | Snap counts | nflverse `snap_counts_2025/2026` | Drives player role and rating |
 | QB stats | nflverse `stats_player_reg_2025/2026` | EPA/play adjusts QB ratings |
+| Vegas spreads | nflverse `games.csv` `spread_line` | Power ratings for the season projection |
+| Star ratings | `data/rating_overrides.csv` | ~85 elite veterans the heuristic undersells |
 | Big board | `data/boards/*.csv` | **Every CSV here is averaged into a consensus** (`rank,name,pos,school`) |
 | Traded picks | `data/pick_trades.csv` | Supports conditions like `earlier_of:DAL;GB` |
 | Comp picks | `data/comp_picks_2027.csv` | Projected, editable |

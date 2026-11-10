@@ -119,6 +119,19 @@ def load_bios(board: pd.DataFrame, refresh: bool = True) -> tuple[pd.DataFrame, 
             if r is not None:
                 for c in BIO_COLS:
                     out.at[pid, c] = str(getattr(r, c, "") or "").replace(".0", "")
+    # Heights/weights carried by imported boards fill whatever is still missing.
+    for f in sorted((DATA / "boards").glob("*.csv")):
+        b = pd.read_csv(f, dtype=str).fillna("")
+        if not {"height", "weight"} & set(b.columns):
+            continue
+        hw = {name_key(r["name"]): r for _, r in b.iterrows()}
+        for pid, k in keys.iterrows():
+            r = hw.get(k["key"])
+            if r is None:
+                continue
+            for c in ("height", "weight"):
+                if c in b.columns and r[c] and not out.at[pid, c]:
+                    out.at[pid, c] = r[c]
     seed = seeded.set_index("key")
     for pid, k in keys.iterrows():
         if k["key"] in seed.index:

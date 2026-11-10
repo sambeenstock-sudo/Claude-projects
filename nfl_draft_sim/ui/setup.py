@@ -15,7 +15,6 @@ def render(world) -> None:
     common.hero("2027 NFL Draft · Mock Draft Simulator",
                 "Take the GM chair. Run the board, work the phones, and grade your class.")
 
-    standings = world.standings()
     teams = sorted(world.meta["team"])
 
     c1, c2 = st.columns([3, 2])
@@ -25,10 +24,11 @@ def render(world) -> None:
                                     format_func=lambda t: common.team_label(world, t),
                                     placeholder="Choose one or more teams")
         rounds = st.slider("Rounds", 1, 7, st.session_state.get("cfg_rounds", 3))
-        order_mode = st.radio("Draft order", ["Current standings", "Project playoff teams to picks 19-32"],
-                              horizontal=True,
-                              help="Current standings ranks all 32 teams by record (worst picks first). "
-                                   "The projection moves teams currently in playoff position to the back.")
+        order_mode = st.selectbox("Draft order", list(common.ORDER_MODES), format_func=common.ORDER_MODES.get,
+                                  help="Projected: each team's average draft slot across 4,000 simulations of the "
+                                       "rest of the season and playoffs (Vegas-spread power ratings). Simulated: one "
+                                       "random season outcome, so the order changes with the seed. Current: today's "
+                                       "standings with NFL tiebreakers.")
     with c2:
         difficulty = st.select_slider("Trade difficulty", options=["Easy", "Realistic", "Hard", "Brutal"],
                                       value="Realistic",
@@ -41,9 +41,15 @@ def render(world) -> None:
         randomness = st.slider("CPU draft randomness", 0.0, 1.0, 0.35, 0.05,
                                help="0 = CPU always takes its top-scored player. Higher = more surprises.")
         speed = st.radio("Sim speed", ["Instant", "Fast", "Pick-by-pick"], horizontal=True, index=1)
+        clock = st.select_slider("Pick clock (your picks)", options=[0, 30, 60, 120, 300, 600], value=0,
+                                 format_func=lambda v: "Off" if v == 0 else (f"{v}s" if v < 60 else f"{v // 60}:00"),
+                                 help="When it hits zero, the best available player for your needs is auto-picked. "
+                                      "The real draft gives 10:00 in round 1.")
+        cpu_trades = st.toggle("CPU teams trade with each other", value=True,
+                               help="About 2-4 trade-ups in round 1 and fewer later, priced like real deals.")
         seed = st.number_input("Random seed", 1, 99999, 2027, help="Same seed + same settings = same draft.")
 
-    order, _ = standings.draft_order(order_mode != "Current standings")
+    order = common.draft_order_for(world, order_mode, int(seed))
     picks = build_picks(order, world.pick_trades, world.comp)
     r1 = sorted((p for p in picks if p.year == 2027 and p.round == 1), key=lambda p: p.overall)
     st.markdown("#### Round 1 order")
@@ -61,10 +67,12 @@ def render(world) -> None:
         st.session_state.cfg_rounds = rounds
         st.session_state.speed = speed
         st.session_state.celebrated = False
+        for k in [k for k in st.session_state if str(k).startswith("clock_")] + ["seen_trades", "counter", "shop", "wit"]:
+            st.session_state.pop(k, None)
         st.session_state.engine = new_engine(
             world, user_teams, Settings(rounds=rounds, difficulty=diff_val, randomness=randomness, seed=int(seed),
-                                        chart=chart),
-            project_playoffs=order_mode != "Current standings", order=order)
+                                        chart=chart, clock=int(clock), cpu_trades=cpu_trades),
+            order=order)
         common.goto("Draft Room")
     if not user_teams:
         st.info("Select at least one team to start.")

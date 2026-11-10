@@ -69,7 +69,8 @@ def _load(name: str, slim, refresh: bool = True) -> tuple[pd.DataFrame, str]:
 
 def _slim_games(df: pd.DataFrame) -> pd.DataFrame:
     df = df[(df["season"] == SEASON) & (df["game_type"] == "REG")]
-    cols = ["game_id", "season", "week", "gameday", "away_team", "away_score", "home_team", "home_score"]
+    cols = ["game_id", "season", "week", "gameday", "away_team", "away_score", "home_team", "home_score",
+            "location", "spread_line"]
     return df[cols].reset_index(drop=True)
 
 
@@ -156,6 +157,12 @@ def load_qb_overrides() -> pd.DataFrame:
     return pd.read_csv(path, dtype=str).fillna("") if path.exists() else pd.DataFrame(columns=["team", "status", "note"])
 
 
+def load_rating_overrides() -> pd.DataFrame:
+    """Hand-set ratings for star veterans the snap/draft heuristic undersells (player,rating,note)."""
+    path = DATA / "rating_overrides.csv"
+    return pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["player", "rating", "note"])
+
+
 def load_expiring() -> pd.DataFrame:
     return pd.read_csv(DATA / "expiring_contracts_2026.csv")
 
@@ -224,43 +231,159 @@ def combine_boards(boards: dict[str, pd.DataFrame], missing_penalty: int = 1,
 _RANK_RE = re.compile(r"^\s*#?(\d{1,3})[.):\-\s]+")
 
 
+_HT_RE = re.compile(r"^(\d)\s*(?:-|'|’|ft\.?)\s*(\d{1,2})(?:\s*(?:\"|”|in\.?))?$")
+_WT_RE = re.compile(r"^(1[5-9]\d|[23]\d\d)(?:\s*(?:lbs?\.?|pounds))?$", re.I)
+_CLASS = {"FR", "SO", "JR", "SR", "RS", "RS-FR", "RS-SO", "RS-JR", "RS-SR", "RSFR", "RSSO", "RSJR", "RSSR",
+          "FRESHMAN", "SOPHOMORE", "JUNIOR", "SENIOR", "GR", "GRAD", "5TH"}
+_known_schools: set[str] | None = None
+
+
+def known_schools() -> set[str]:
+    global _known_schools
+    if _known_schools is None:
+        _known_schools = set(pd.read_csv(DATA / "school_logos.csv")["school"]) | set(SCHOOL_ALIASES)
+    return _known_schools
+
+
+def _norm_height(tok: str) -> str:
+    m = _HT_RE.match(tok.strip())
+    return f"{m.group(1)}-{m.group(2)}" if m else ""
+
+
+def _parse_record(line: str) -> dict | None:
+    """Parse one player record. Fields can come in any order: rank, name, position, school,
+    and optionally height/weight/class."""
+    m = _RANK_RE.match(line)
+    rank = int(m.group(1)) if m else None
+    if m:
+        line = line[m.end():]
+    parts = [p.strip() for p in re.split(r"\s*[,|\t]\s*|\s+-\s+|\s+[–—]\s+|\s{2,}", line) if p.strip()]
+    schools = known_schools()
+    pos = school = name = height = weight = ""
+    rest = []
+    for t in parts:
+        up = t.upper().strip(".")
+        if not pos and up in POSITIONS:
+            pos = up
+        elif not school and t in schools:
+            school = t
+        elif not height and _norm_height(t):
+            height = _norm_height(t)
+        elif not weight and _WT_RE.match(t):
+            weight = _WT_RE.match(t).group(1)
+        elif up.replace(".", "") in _CLASS or re.fullmatch(r"[\d#.\-–]+|--", t):
+            continue
+        else:
+            rest.append(t)
+    if pos and rest:
+        name = next((t for t in rest if len(t.split()) >= 2 and not any(c.isdigit() for c in t)), "")
+        if not school:
+            others = [t for t in rest if t != name]
+            school = others[0] if others else ""
+    if not (pos and name):
+        # whitespace-only line: "Jeremiah Smith WR Ohio State"
+        words = line.replace(",", " ").split()
+        wi = next((i for i, t in enumerate(words) if t.upper().strip(".") in POSITIONS and i > 0), None)
+        if wi is None:
+            return None
+        name, pos = " ".join(words[:wi]), words[wi].upper().strip(".")
+        tail = [w for w in words[wi + 1:] if w.upper().strip(".") not in _CLASS]
+        school = " ".join(tail)
+    school = school.strip()
+    return {"rank": rank, "name": name.strip(), "pos": POS_MAP.get(pos, pos),
+            "school": SCHOOL_ALIASES.get(school, school) or "Unknown", "height": height, "weight": weight}
+
+
 def parse_board_text(text: str) -> pd.DataFrame:
     """Parse a big board pasted from almost any site.
 
     Handles lines like ``1. Jeremiah Smith, WR, Ohio State``, ``1 Jeremiah Smith WR Ohio State``,
-    ``Jeremiah Smith | WR | Ohio State`` or tab-separated table rows. Lines without a
-    recognizable position are skipped. Ranks come from leading numbers or line order.
+    ``Jeremiah Smith | WR | Ohio State`` or table rows in any column order (rank, name,
+    school, position, height, weight). Lines without a recognizable position are skipped.
+    Ranks come from leading numbers or line order.
     """
-    rows = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        m = _RANK_RE.match(line)
-        rank = int(m.group(1)) if m else None
-        if m:
-            line = line[m.end():]
-        parts = [p.strip() for p in re.split(r"\s*[,|\t]\s*|\s+-\s+|\s+[–—]\s+", line) if p.strip()]
-        tokens = parts
-        pos_i = next((i for i, t in enumerate(tokens) if t.upper().strip(".") in POSITIONS), None)
-        if pos_i is not None and pos_i > 0:
-            name, pos, school = " ".join(tokens[:pos_i]), tokens[pos_i], " ".join(tokens[pos_i + 1:])
-        else:
-            words = line.replace(",", " ").split()
-            wi = next((i for i, t in enumerate(words) if t.upper().strip(".") in POSITIONS and i > 0), None)
-            if wi is None:
-                continue
-            name, pos, school = " ".join(words[:wi]), words[wi], " ".join(words[wi + 1:])
-        pos = pos.upper().strip(".")
-        rows.append({"rank": rank, "name": name.strip(), "pos": POS_MAP.get(pos, pos),
-                     "school": SCHOOL_ALIASES.get(school.strip(), school.strip()) or "Unknown"})
-    df = pd.DataFrame(rows, columns=["rank", "name", "pos", "school"])
+    rows = [r for r in (_parse_record(l.strip()) for l in text.splitlines() if l.strip()) if r]
+    return _finish_board(rows)
+
+
+def _finish_board(rows: list[dict]) -> pd.DataFrame:
+    cols = ["rank", "name", "pos", "school", "height", "weight"]
+    df = pd.DataFrame(rows, columns=cols)
     if len(df):
+        df = df[df["name"].str.len() > 3].drop_duplicates("name").reset_index(drop=True)
         if df["rank"].isna().any() or df["rank"].duplicated().any():
             df["rank"] = range(1, len(df) + 1)
         df = df.sort_values("rank").reset_index(drop=True)
         df["rank"] = df["rank"].astype(int)
+    if not df["height"].astype(bool).any() and not df["weight"].astype(bool).any():
+        df = df.drop(columns=["height", "weight"])
     return df
+
+
+def html_to_lines(html: str) -> list[str]:
+    """Flatten HTML to text lines: table cells joined with ' | ', blocks on their own lines."""
+    import html as htmllib
+    h = re.sub(r"(?is)<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", html)
+    h = re.sub(r"(?i)</t[dh]\s*>", " | ", h)
+    h = re.sub(r"(?i)<br\s*/?>|</(tr|li|div|p|h\d|section|article|ul|ol|table)\s*>", "\n", h)
+    h = re.sub(r"(?s)<[^>]+>", " ", h)
+    h = htmllib.unescape(h)
+    lines = []
+    for l in h.splitlines():
+        l = re.sub(r"[ \t\xa0]+", " ", l).strip(" |")
+        if l:
+            lines.append(l)
+    return lines
+
+
+def extract_board_from_lines(lines: list[str]) -> pd.DataFrame:
+    """Try single-line records first; if that finds little, merge multi-line player cards
+    (e.g. rank / name / 'WR | Ohio State' on separate lines)."""
+    single = [r for r in (_parse_record(l) for l in lines) if r]
+    best = single
+    merged, cur = [], []
+    for l in lines:
+        if re.fullmatch(r"#?\d{1,3}\.?", l):          # a bare rank starts a new card
+            if cur:
+                merged.append(" | ".join(cur))
+            cur = [l.strip("#.") + "."]
+        elif cur:
+            cur.append(l)
+            if len(cur) > 8:
+                merged.append(" | ".join(cur))
+                cur = []
+    if cur:
+        merged.append(" | ".join(cur))
+    multi = [r for r in (_parse_record(m) for m in merged) if r]
+    if len(multi) > len(best):
+        best = multi
+    # cards without rank lines: 'Name' followed by 'POS | School'
+    pairs = []
+    for a, b in zip(lines, lines[1:]):
+        first = re.split(r"[\s|,]+", b.strip())[0].upper().strip(".")
+        if first in POSITIONS and len(a.split()) in (2, 3, 4) and not any(c.isdigit() for c in a):
+            r = _parse_record(f"{a} | {b}")
+            if r:
+                pairs.append(r)
+    if len(pairs) > len(best):
+        best = pairs
+    return _finish_board(best)
+
+
+BOARD_PRESETS = {
+    "Tankathon big board": "https://www.tankathon.com/nfl/big_board",
+    "NFL Mock Draft Database consensus": "https://www.nflmockdraftdatabase.com/big-boards/2027/consensus-big-board-2027",
+    "DraftTek top 150 (page 1)": "https://www.drafttek.com/2027-NFL-Draft-Big-Board/Top-NFL-Draft-Prospects-2027-Page-1.asp",
+}
+
+
+def fetch_board_url(url: str, timeout: int = 20) -> pd.DataFrame:
+    """Download a big-board page and extract players. Raises on network errors."""
+    headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
+    r = requests.get(url, headers=headers, timeout=timeout)
+    r.raise_for_status()
+    return extract_board_from_lines(html_to_lines(r.text))
 
 
 # Board school names that differ from the CFBD-style names in school_logos.csv
