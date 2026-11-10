@@ -1,54 +1,65 @@
 # CLAUDE.md
 
-This file gives AI assistants (and future contributors) guidance for working in this repository.
-
-## Status: empty repository
-
-This repository currently has no commits, source files, or configuration beyond this file. There is
-no existing codebase structure, build system, or convention set to document yet. This file is a
-starter template — replace each placeholder section below as real content is added, rather than
-leaving it as-is once the project has code.
+Guidance for AI assistants and contributors working in this repository.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
-- **Status:** newly initialized, pre-first-commit.
+- **Purpose:** a collection of projects. The current one is `nfl_draft_sim/`, a local Streamlit 2027 NFL mock
+  draft simulator. It has a live draft order with tiebreakers, CPU drafting driven by needs and a big board, a
+  trade engine, and grades with a shareable PNG summary.
+- **Language/runtime:** Python 3.11+ (developed on 3.13), Streamlit ≥ 1.50, pandas, numpy, Pillow.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
 /
-├── src/          # ...
-├── tests/        # ...
-└── ...
+├── CLAUDE.md
+└── nfl_draft_sim/
+    ├── app.py              # Streamlit entry: sidebar nav -> ui/* pages
+    ├── requirements.txt
+    ├── README.md           # user-facing docs, data sources, model explanations
+    ├── data/
+    │   ├── boards/*.csv    # big boards (rank,name,pos,school); all are averaged into a consensus
+    │   ├── cache/*.csv     # slimmed nflverse snapshots (offline fallback; refreshed on live fetch)
+    │   ├── team_meta.csv, positional_value.json
+    │   ├── pick_trades.csv, comp_picks_2027.csv, expiring_contracts_2026.csv   # hand-maintained
+    ├── sim/                # pure Python, no Streamlit imports
+    │   ├── data_sources.py # nflverse fetch + cache, seeded CSV loaders, combine_boards()
+    │   ├── standings.py    # records, NFL tiebreakers, seeds, draft order (+ explanations)
+    │   ├── picks.py        # Pick dataclass, build_picks() incl. comp picks, trades, conditions
+    │   ├── players.py      # roster build, heuristic ratings, player trade value
+    │   ├── needs.py        # NeedsModel (incremental per team/position)
+    │   ├── trade_value.py  # pick value chart
+    │   ├── cpu_drafter.py  # CPU pick scoring + sampling
+    │   ├── trade_ai.py     # proposal evaluation + CPU trade-up offers
+    │   ├── engine.py       # DraftEngine state machine (picks, trades, offers)
+    │   ├── grading.py      # pick/trade/class grades
+    │   ├── summary_card.py # Pillow PNG card
+    │   └── world.py        # load_world() + new_engine()
+    ├── ui/                 # Streamlit pages: setup, standings_view, draft_room, summary_view, common
+    └── tests/test_sim.py   # pytest, synthetic fixtures + cached-snapshot integration test
 ```
 
-## Development setup
+## Common commands (run from `nfl_draft_sim/`)
 
-TODO — document how to get a working environment, e.g.:
-- Language/runtime and version
-- Install command (`npm install`, `pip install -r requirements.txt`, etc.)
-- How to run the project locally
-
-## Common commands
-
-TODO — fill in once tooling exists:
-- Build: `TODO`
-- Test: `TODO`
-- Lint / format: `TODO`
+- Install: `pip install -r requirements.txt`
+- Run: `streamlit run app.py`
+- Test: `pytest tests`
 
 ## Conventions
 
-TODO — capture project-specific conventions as they're established:
-- Code style / formatting rules
-- Naming conventions
-- Directory/module organization patterns
-- Commit message or branching conventions
+- Keep `sim/` free of Streamlit so it stays testable. The UI holds one `DraftEngine` in `st.session_state.engine`.
+- Team abbreviations follow nflverse (`LA` for the Rams, `LV`, `LAC`, `JAX`, `WAS`). Normalize them with `data_sources.norm_team`.
+- Position groups: QB, RB, WR, TE, OT, IOL, EDGE, IDL, LB, CB, S (+ K, P).
+- Values are in pick-chart points everywhere (picks and players), so trades compare like with like.
+- The nav radio owns `st.session_state.page`. Navigate with `ui.common.goto()`, which stages `nav_target`.
+- The draft room uses a keyed horizontal radio rather than `st.tabs`, so the selected view survives reruns.
+- Streamlit hot-reload can keep stale `ui/`/`sim/` modules. Restart the server when verifying changes.
 
 ## Notes for AI assistants
 
-- This repo has no established patterns yet — don't assume a framework, language, or structure;
-  confirm with the user or infer from newly added files.
-- Update this file as the codebase takes shape so it stays an accurate, comprehensive reference.
+- The nflverse GitHub release assets are the only live sources reachable from cloud sessions. Other sites
+  (ESPN, OTC, NFLMDD) are blocked there, which is why traded picks, comp picks and expiring contracts are
+  hand-maintained CSVs.
+- The seeded big board has real names in the top ~170 and labeled `Depth Prospect` filler below that.
+  Don't present filler as real players.

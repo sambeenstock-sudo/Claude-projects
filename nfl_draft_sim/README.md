@@ -1,0 +1,68 @@
+# 2027 NFL Draft Simulator (Streamlit)
+
+A local mock-draft simulator for the 2027 NFL Draft:
+
+- **Live draft order** from 2026 results (nflverse), with NFL tiebreakers: strength of schedule, then
+  division/conference tiebreakers, then a coin toss. A standings page explains every tiebreak.
+- **You're the GM** for one or more teams. You pick 1–7 rounds.
+- **CPU teams** draft from a consensus big board, weighted by their roster needs and positional value, with
+  adjustable randomness.
+- **Trades:** you can trade picks (2027–2029) and any player under contract through 2027. CPU teams evaluate
+  each offer and accept or decline it. Difficulty is adjustable. CPU teams also call you with trade-up offers.
+- **Draft room** with the board in big-board order, filters for position and school, and name search.
+- **Summary:** pick-by-pick grades from board value and need fit, trade grades, an overall grade, copyable
+  text, and a downloadable PNG card.
+
+## Run it
+
+```bash
+cd nfl_draft_sim
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Run the tests with `pytest tests`.
+
+## Data
+
+| What | Source | Notes |
+|---|---|---|
+| Results / schedule | nflverse `schedules/games.csv` | Live, cached 6h; falls back to `data/cache/` offline |
+| Rosters | nflverse `rosters/roster_2026.csv` | Each player's latest weekly row |
+| Depth charts | nflverse `depth_charts_2026.csv` | Latest snapshot per team |
+| Snap counts | nflverse `snap_counts_2025/2026` | Drives player role and rating |
+| QB stats | nflverse `stats_player_reg_2025/2026` | EPA/play adjusts QB ratings |
+| Big board | `data/boards/*.csv` | **Every CSV here is averaged into a consensus** (`rank,name,pos,school`) |
+| Traded picks | `data/pick_trades.csv` | Supports conditions like `earlier_of:DAL;GB` |
+| Comp picks | `data/comp_picks_2027.csv` | Projected, editable |
+| Expiring deals | `data/expiring_contracts_2026.csv` | Veterans not under contract for 2027 |
+
+### Improving the big board
+`data/boards/seed_consensus.csv` was seeded in November 2026. The top tier follows public consensus boards
+(NFL Mock Draft Database consensus, Kiper, Tice, Draft Countdown). Below the top ~170 names it is filled
+with clearly labeled `Depth Prospect` placeholders, so that 7-round drafts never run out of players. To get
+a true multi-source consensus, export or copy other boards (PFF, The Athletic, NFL.com, ...) into
+`data/boards/<source>.csv` with columns `rank,name,pos,school`. The app averages them. A player missing from
+a board is ranked at that board's length + 25.
+
+## How the models work
+
+- **Player ratings (40–97):** a heuristic. Snap share over the last two seasons (or depth-chart role)
+  sets the base, then draft capital, experience, an age curve by position, and EPA/play for QBs adjust it.
+  Rookie contracts come from draft year and round. Veterans are assumed under contract unless they're
+  listed as expiring.
+- **Needs (0–1):** compare each team's projected 2027 starters to the league at that position.
+  Starters past their peak age add need, as do expiring contracts. QB need is absolute. Every rookie
+  drafted at a position this draft sharply lowers that need.
+- **CPU picks:** `board value × (0.75 + 0.5·need) × posValue^0.3`, with penalties for reaches and for QBs
+  when the team already has a starter. The pick is sampled from the top 6 using a softmax whose temperature
+  is the randomness setting.
+- **Trade value:** a Fitzgerald–Spielberger-shaped pick chart. Future picks are projected from current
+  standings and discounted 15% per year. Players are converted to pick-equivalent value from rating,
+  position, age and contract.
+- **CPU acceptance:** a CPU team accepts when what it receives beats what it gives by a margin set by
+  difficulty (about 1% on Easy, about 18% on Brutal), with small deterministic noise. Players at its need
+  positions are worth more to it. Piles of lesser assets have diminishing returns, and teams protect
+  their starting QB.
+- **Grades:** each pick is graded on chart value at the player's board rank versus the slot used, plus need
+  fit. Trades are graded on value received versus value given.
