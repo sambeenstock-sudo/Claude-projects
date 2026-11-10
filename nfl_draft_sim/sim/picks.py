@@ -38,10 +38,10 @@ class Pick:
             s += f" (via {self.original})" if self.original != self.owner else f" ({self.owner})"
         return s
 
-    def value(self) -> float:
+    def value(self, chart: str = "analytics") -> float:
         if self.overall is not None:
-            return pick_value(self.overall)
-        return future_pick_value(self.round, self.proj_slot, self.year - DRAFT_YEAR)
+            return pick_value(self.overall, chart)
+        return future_pick_value(self.round, self.proj_slot, self.year - DRAFT_YEAR, chart)
 
 
 def build_picks(order: list[str], trades: pd.DataFrame, comp: pd.DataFrame,

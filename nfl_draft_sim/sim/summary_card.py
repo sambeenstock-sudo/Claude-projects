@@ -1,11 +1,36 @@
 """Render a shareable PNG summary card for a team's draft."""
 from __future__ import annotations
 
+import hashlib
 import io
+from pathlib import Path
 
+import requests
 from PIL import Image, ImageDraw, ImageFont
 
 from .grading import TeamReport
+
+LOGO_CACHE = Path(__file__).resolve().parent.parent / "data" / "cache" / "logos"
+_failed: set[str] = set()
+
+
+def fetch_logo(url: str | None, size: int) -> Image.Image | None:
+    """Download (and disk-cache) a logo, returned as an RGBA thumbnail; None if unavailable."""
+    if not url or str(url) == "nan" or url in _failed:
+        return None
+    path = LOGO_CACHE / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".png")
+    try:
+        if not path.exists():
+            r = requests.get(url, timeout=4)
+            r.raise_for_status()
+            LOGO_CACHE.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(r.content)
+        img = Image.open(path).convert("RGBA")
+        img.thumbnail((size, size))
+        return img
+    except Exception:  # noqa: BLE001 - offline, blocked, or bad image: card renders without it
+        _failed.add(url)
+        return None
 
 W = 1200
 _FONT_CANDIDATES = {
@@ -42,7 +67,8 @@ def _fit(draw, text, font, max_w):
     return text + "…"
 
 
-def render_card(report: TeamReport, team_name: str, primary: str, secondary: str, year: int = 2027) -> bytes:
+def render_card(report: TeamReport, team_name: str, primary: str, secondary: str, year: int = 2027,
+                team_logo: str | None = None, school_logos: dict[str, str] | None = None, fetch=fetch_logo) -> bytes:
     trade_lines = sum(1 + (len(t["gave"]) + len(t["got"]) > 2) for t in report.trades)
     h = 250 + 64 * max(1, len(report.picks)) + (70 + 52 * trade_lines if report.trades else 0) + 70
     img = Image.new("RGB", (W, h), (18, 20, 26))
@@ -54,8 +80,14 @@ def render_card(report: TeamReport, team_name: str, primary: str, secondary: str
     # header band
     d.rectangle([0, 0, W, 170], fill=p)
     d.rectangle([0, 170, W, 178], fill=s)
-    d.text((40, 30), f"{year} NFL DRAFT", font=_font(26, True), fill=(255, 255, 255))
-    d.text((40, 66), team_name.upper(), font=_font(54, True), fill=(255, 255, 255))
+    x0 = 40
+    tl = fetch(team_logo, 130)
+    if tl is not None:
+        img.paste(tl, (30, 20 + (130 - tl.height) // 2), tl)
+        x0 = 180
+    d.text((x0, 30), f"{year} NFL DRAFT", font=_font(26, True), fill=(255, 255, 255))
+    d.text((x0, 66), _fit(d, team_name.upper(), _font(54, True), W - x0 - 240), font=_font(54, True),
+           fill=(255, 255, 255))
     # overall grade badge
     gc = _grade_color(report.grade)
     d.rounded_rectangle([W - 210, 25, W - 40, 150], radius=18, fill=(255, 255, 255))
@@ -79,7 +111,12 @@ def render_card(report: TeamReport, team_name: str, primary: str, secondary: str
         d.text((100, y + 8), f"#{pk['pick']}", font=body, fill=(220, 220, 220))
         d.text((190, y + 8), _fit(d, pk["name"], bold, 430), font=bold, fill=(255, 255, 255))
         d.text((630, y + 8), pk["pos"], font=body, fill=s if sum(s) > 200 else (220, 220, 220))
-        d.text((730, y + 8), _fit(d, pk["school"], body, 235), font=body, fill=(200, 200, 210))
+        sl = fetch((school_logos or {}).get(pk["school"]), 36)
+        sx = 730
+        if sl is not None:
+            img.paste(sl, (730, y + 4 + (36 - sl.height) // 2), sl)
+            sx = 774
+        d.text((sx, y + 8), _fit(d, pk["school"], body, 965 - sx), font=body, fill=(200, 200, 210))
         d.text((980, y + 8), f"#{pk['rank']}", font=body, fill=(200, 200, 210))
         d.text((1090, y + 8), pk["grade"], font=bold, fill=_grade_color(pk["grade"]))
         y += 64

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+from itertools import combinations
 from dataclasses import dataclass, field
 
 from .trade_value import pick_value, value_to_pick
@@ -85,18 +86,44 @@ def evaluate(engine, prop: TradeProposal, difficulty: float, seed: int = 0) -> T
         msg = f"The {name} decline. They'd need significantly more value."
     else:
         msg = f"The {name} decline, but it's close."
-    if short >= pick_value(1):
+    chart = engine.s.chart
+    if short >= pick_value(1, chart):
         msg += f" Gap is roughly {short:,.0f} points (more than the No. 1 overall pick is worth)."
     else:
-        msg += f" Gap is roughly {short:,.0f} points (about the value of pick #{value_to_pick(short)})."
+        msg += f" Gap is roughly {short:,.0f} points (about the value of pick #{value_to_pick(short, chart)})."
     return TradeVerdict(False, msg, v_in, v_out, required)
 
 
+def _package(pool, need_val: float, chart: str, current_year: int):
+    """Pick the 1-3 pick package that covers ``need_val`` with the least overshoot.
+
+    Current-year picks are preferred over future ones (teams trading up usually spend
+    this year's capital first), and future firsts are only used when nothing else fits.
+    """
+    best, best_key = None, None
+    for size in (1, 2, 3):
+        for combo in combinations(pool, size):
+            total = sum(p.value(chart) for p in combo)
+            if total < need_val:
+                continue
+            future = sum(p.year > current_year for p in combo)
+            future_firsts = sum(p.year > current_year and p.round == 1 for p in combo)
+            key = (future_firsts, total / need_val - 1 + 0.06 * future + 0.03 * size)
+            if best_key is None or key < best_key:
+                best, best_key = combo, key
+    return list(best) if best else None
+
+
 def generate_offers(engine, max_offers: int = 2, seed: int = 0) -> list[TradeProposal]:
-    """CPU teams picking soon after the user's current pick offer to trade up for it."""
+    """CPU teams picking soon after the user's current pick offer to trade up for it.
+
+    Offers are priced on the market (Jimmy Johnson-style) chart by default, plus the
+    premium teams typically pay to move up, which is how real trade-ups are priced.
+    """
     pick = engine.current_pick()
     if pick is None or not engine.is_user_turn():
         return []
+    chart = engine.s.chart
     rng = random.Random(f"{seed}-{pick.overall}")
     user = pick.owner
     upcoming = engine.upcoming_picks(20)
@@ -113,24 +140,18 @@ def generate_offers(engine, max_offers: int = 2, seed: int = 0) -> list[TradePro
         # motivated if a valued player is there now and might not last
         if rank > pick.overall + 4 or need < 0.45 or rng.random() > 0.45:
             continue
-        gap = pick.value() - q.value()
-        premium = 1.0 + rng.uniform(0.03, 0.12)
-        need_val = gap * premium
-        extras, got = [], 0.0
+        # Real trade-ups pay ~1.02-1.10x the market value of the pick they get in total;
+        # QB-hungry teams pay up more (2021 SF -> #3 was ~1.18x).
+        premium = 1.0 + rng.uniform(0.02, 0.10)
+        if target["pos"] == "QB" and need > 0.7:
+            premium += 0.10
+        need_val = pick.value(chart) * premium - q.value(chart)
         pool = [p for p in engine.team_picks(t) if p.pid != q.pid]
         pool.sort(key=lambda p: (p.year, p.overall or 999, p.round))
-        # add the smallest set of picks that covers the gap: try single picks first, then accumulate
-        singles = sorted((p for p in pool if p.value() >= need_val), key=lambda p: p.value())
-        if singles:
-            extras = [singles[0]]
-        else:
-            for p in sorted(pool, key=lambda p: -p.value()):
-                if got >= need_val:
-                    break
-                extras.append(p)
-                got += p.value()
-            if got < need_val:
-                continue
+        pool = pool[:16]
+        extras = _package(pool, need_val, chart, q.year)
+        if not extras:
+            continue
         offers.append(TradeProposal(user_team=user, cpu_team=t, user_gives=[pick.pid],
                                     cpu_gives=[q.pid] + [p.pid for p in extras]))
         if len(offers) >= max_offers:

@@ -182,6 +182,23 @@ def combine_boards(boards: dict[str, pd.DataFrame], missing_penalty: int = 25) -
     return out.reset_index(drop=True)
 
 
+# Board school names that differ from the CFBD-style names in school_logos.csv
+SCHOOL_ALIASES = {"Miami (FL)": "Miami", "Miami FL": "Miami", "Mississippi": "Ole Miss", "Pitt": "Pittsburgh",
+                  "USF": "South Florida", "Southern California": "USC", "Louisiana State": "LSU",
+                  "Texas Christian": "TCU", "Southern Methodist": "SMU", "UCF": "UCF", "Central Florida": "UCF",
+                  "NC State": "NC State", "North Carolina State": "NC State", "Miami (OH)": "Miami (OH)"}
+
+
+def load_school_logos() -> dict[str, str]:
+    """School name -> ESPN logo URL (all FBS programs)."""
+    df = pd.read_csv(DATA / "school_logos.csv")
+    logos = dict(zip(df["school"], df["logo"]))
+    for alias, canon in SCHOOL_ALIASES.items():
+        if canon in logos:
+            logos.setdefault(alias, logos[canon])
+    return logos
+
+
 def load_big_board() -> pd.DataFrame:
     """Combine every CSV in data/boards/ into the consensus board used by the sim."""
     boards = {p.stem: pd.read_csv(p) for p in sorted(BOARDS.glob("*.csv"))}
@@ -192,4 +209,6 @@ def load_big_board() -> pd.DataFrame:
                                                      "C": "IOL", "T": "OT", "DE": "EDGE", "OLB": "EDGE",
                                                      "ILB": "LB", "DB": "CB", "FS": "S", "SS": "S"})
     board["pid"] = board["rank"].map(lambda r: f"P{r:03d}")
+    logos = load_school_logos()
+    board["logo"] = board["school"].map(logos)
     return board

@@ -22,6 +22,8 @@ if "page" not in st.session_state:
 if "nav_target" in st.session_state:
     st.session_state.page = st.session_state.pop("nav_target")
 
+common.inject_css()
+
 with st.sidebar:
     st.title("🏈 2027 Draft Sim")
     st.radio("Navigate", list(PAGES), key="page", label_visibility="collapsed")

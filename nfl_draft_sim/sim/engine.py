@@ -47,6 +47,7 @@ class Settings:
     difficulty: float = 0.5
     randomness: float = 0.35
     seed: int = 2027
+    chart: str = "market"   # trade market chart: "market" (Jimmy Johnson-style) or "analytics"
 
 
 class DraftEngine:
@@ -116,9 +117,10 @@ class DraftEngine:
         return qbs["rating"].idxmax() == pid
 
     def asset_value(self, asset: str) -> float:
+        """Trade value in the active chart's points."""
         if asset in self.pick_by_id:
-            return self.pick_by_id[asset].value()
-        return player_trade_value(self.player(asset), self.pos_value)
+            return self.pick_by_id[asset].value(self.s.chart)
+        return player_trade_value(self.player(asset), self.pos_value, self.s.chart)
 
     def asset_label(self, asset: str) -> str:
         if asset in self.pick_by_id:

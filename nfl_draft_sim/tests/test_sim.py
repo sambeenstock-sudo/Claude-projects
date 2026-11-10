@@ -107,9 +107,28 @@ def test_build_picks_trades_and_comp():
 
 
 def test_pick_chart_monotonic_and_inverse():
-    vals = [pick_value(p) for p in range(1, 263)]
-    assert all(a > b for a, b in zip(vals, vals[1:]))
-    assert value_to_pick(pick_value(40)) == 40
+    for chart in ("market", "analytics"):
+        vals = [pick_value(p, chart) for p in range(1, 263)]
+        assert all(a >= b for a, b in zip(vals, vals[1:]))
+        assert value_to_pick(pick_value(40, chart), chart) == 40
+
+
+def test_market_chart_matches_real_trade_ups():
+    """Recent real trade-ups land within ~10-20% of the market chart (QB deals at the high end)."""
+    from sim.trade_value import future_pick_value as fv
+    m = "market"
+    deals = [  # (value received by team moving up, value it paid)
+        (pick_value(10, m), pick_value(12, m) + pick_value(84, m)),                       # 2021 PHI 12->10
+        (pick_value(3, m), pick_value(12, m) + pick_value(102, m) + fv(1, 16, 1, m) + fv(1, 16, 2, m)),  # 2021 SF
+        (pick_value(3, m) + pick_value(105, m),
+         pick_value(12, m) + pick_value(33, m) + fv(1, 16, 1, m) + fv(3, 16, 1, m)),       # 2023 HOU 12->3
+        (pick_value(11, m), pick_value(16, m) + pick_value(98, m) + pick_value(120, m)),  # 2022 NO 16->11
+    ]
+    for got, paid in deals:
+        assert 0.85 <= paid / got <= 1.25
+    # The flatter analytics chart would call the 2022 NO deal a big overpay by the team moving up.
+    a = "analytics"
+    assert (pick_value(16, a) + pick_value(98, a) + pick_value(120, a)) / pick_value(11, a) > 1.25
 
 
 # ------------------------------------------------------------------------------------------------ engine
@@ -165,15 +184,15 @@ def test_need_drives_cpu_qb_pick():
 def test_trade_fair_vs_lopsided():
     e = _tiny_engine(difficulty=0.4)
     my = next(p for p in e.team_picks("NYJ") if p.year == 2027 and p.round == 1)
-    theirs = next(p for p in e.team_picks("ARI") if p.year == 2027 and p.round == 1)  # ARI picks 1st
-    # Lopsided: my mid first for the #1 pick -> rejected
-    v = e.evaluate(TradeProposal("NYJ", "ARI", [my.pid], [theirs.pid]))
+    theirs = next(p for p in e.team_picks("CHI") if p.year == 2027 and p.round == 1)  # CHI picks 6th
+    # Lopsided: my mid first for a top-6 pick -> rejected
+    v = e.evaluate(TradeProposal("NYJ", "CHI", [my.pid], [theirs.pid]))
     assert not v.accepted
-    # Overpay: add a lot -> accepted and ownership swaps
-    extra = [p.pid for p in e.team_picks("NYJ") if p.year in (2028, 2029) and p.round == 1]
-    v = e.propose(TradeProposal("NYJ", "ARI", [my.pid] + extra, [theirs.pid]))
+    # Overpay: add future firsts and seconds -> accepted and ownership swaps
+    extra = [p.pid for p in e.team_picks("NYJ") if p.round <= 2 and p.pid != my.pid]
+    v = e.propose(TradeProposal("NYJ", "CHI", [my.pid] + extra, [theirs.pid]))
     assert v.accepted
-    assert e.pick_by_id[theirs.pid].owner == "NYJ" and e.pick_by_id[my.pid].owner == "ARI"
+    assert e.pick_by_id[theirs.pid].owner == "NYJ" and e.pick_by_id[my.pid].owner == "CHI"
     assert len(e.trades) == 1
 
 
@@ -202,7 +221,8 @@ def test_offers_are_valid_when_on_clock():
         assert o.user_gives == [e.current_pick().pid]
         assert all(e.asset_owner(a) == o.cpu_team for a in o.cpu_gives)
         got = sum(e.asset_value(a) for a in o.cpu_gives)
-        assert got >= e.current_pick().value()
+        mine = e.current_pick().value(e.s.chart)
+        assert 1.0 <= got / mine <= 1.4  # real trade-ups pay a modest premium over the market chart
 
 
 # ------------------------------------------------------------------------------------------------ grading
@@ -230,3 +250,27 @@ def test_combine_boards_average():
     c = ds.combine_boards({"a": a, "b": b}, missing_penalty=10)
     assert list(c["name"][:2]) in (["A", "B"], ["B", "A"])
     assert c.set_index("name").at["C", "avg_rank"] == (3 + 12) / 2
+
+
+def test_card_with_logos_and_without():
+    from PIL import Image
+
+    from sim.summary_card import render_card
+    e = _tiny_engine()
+    while not e.is_complete():
+        e.sim_to_user()
+        if e.is_user_turn():
+            e.auto_pick_for_user()
+    rep = team_report(e, "NYJ")
+    calls = []
+
+    def fake_fetch(url, size):
+        calls.append(url)
+        return Image.new("RGBA", (size, size), (255, 0, 0, 255)) if url else None
+
+    png = render_card(rep, "New York Jets", "#125740", "#FFFFFF", team_logo="team.png",
+                      school_logos={"State": "school.png"}, fetch=fake_fetch)
+    assert png[:4] == b"\x89PNG" and "team.png" in calls and "school.png" in calls
+    # unreachable logos must not break the card
+    png = render_card(rep, "New York Jets", "#125740", "#FFFFFF", team_logo="x", fetch=lambda u, s: None)
+    assert png[:4] == b"\x89PNG"

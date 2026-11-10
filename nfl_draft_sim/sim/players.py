@@ -161,9 +161,9 @@ def rating_to_pick(rating: float) -> float:
                            [2, 6, 14, 26, 42, 64, 95, 130, 180, 240, 400]))
 
 
-def player_trade_value(p, pos_value: dict[str, float]) -> float:
+def player_trade_value(p, pos_value: dict[str, float], chart: str = "analytics") -> float:
     """Trade value of a rostered player, in pick-chart points."""
-    v = pick_value(rating_to_pick(p["rating"]))
+    v = pick_value(rating_to_pick(p["rating"]), chart)
     v *= pos_value.get(p["group"], 1.0)
     peak = PEAK_AGE.get(p["group"], 27)
     age = p["age"]

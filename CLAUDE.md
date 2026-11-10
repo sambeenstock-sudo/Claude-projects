@@ -52,6 +52,15 @@ Guidance for AI assistants and contributors working in this repository.
 - Team abbreviations follow nflverse (`LA` for the Rams, `LV`, `LAC`, `JAX`, `WAS`). Normalize them with `data_sources.norm_team`.
 - Position groups: QB, RB, WR, TE, OT, IOL, EDGE, IDL, LB, CB, S (+ K, P).
 - Values are in pick-chart points everywhere (picks and players), so trades compare like with like.
+  `trade_value.pick_value(overall, chart)` has two charts. `"market"` (Jimmy Johnson-style) is the default
+  for trades via `Settings.chart`. `"analytics"` is the default for grading and CPU board value. Pass the
+  engine's chart (`Pick.value(e.s.chart)` / `engine.asset_value`) in any trade logic.
+- UI styling lives in `ui/common.py` (`CSS`, `banner`, `ticker`, `big_pick_html`, `logo_strip`). The dark
+  theme is in `.streamlit/config.toml`. Queue effects (`flash`, `toast`, `balloons`, `big_pick` in session
+  state) before `st.rerun()`. Calling them directly before a rerun drops them.
+- Logos are ESPN CDN URLs. They load in the user's browser, but the cloud sandbox can't reach that CDN, so
+  e2e checks stub `espncdn.com` with Playwright routes. The PNG card downloads logos via
+  `summary_card.fetch_logo`, caches them in `data/cache/logos/` (gitignored), and skips them if unreachable.
 - The nav radio owns `st.session_state.page`. Navigate with `ui.common.goto()`, which stages `nav_target`.
 - The draft room uses a keyed horizontal radio rather than `st.tabs`, so the selected view survives reruns.
 - Streamlit hot-reload can keep stale `ui/`/`sim/` modules. Restart the server when verifying changes.
@@ -61,5 +70,5 @@ Guidance for AI assistants and contributors working in this repository.
 - The nflverse GitHub release assets are the only live sources reachable from cloud sessions. Other sites
   (ESPN, OTC, NFLMDD) are blocked there, which is why traded picks, comp picks and expiring contracts are
   hand-maintained CSVs.
-- The seeded big board has real names in the top ~170 and labeled `Depth Prospect` filler below that.
+- The seeded big board has real names in the top ~200 and labeled `Depth Prospect` filler below that.
   Don't present filler as real players.

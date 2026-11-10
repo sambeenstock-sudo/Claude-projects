@@ -23,9 +23,14 @@ def render(world) -> None:
         return
 
     if e.is_complete():
-        st.success("The draft is complete!")
-        if st.button("See your draft summary →", type="primary"):
+        if not st.session_state.get("celebrated"):
+            st.session_state.celebrated = True
+            st.balloons()
+        _flash(world)
+        st.markdown("## 🏁 That's a wrap on the 2027 NFL Draft")
+        if st.button("See your draft grades →", type="primary"):
             common.goto("Summary")
+        common.ticker(world, e)
         _draft_log(world, e)
         return
 
@@ -33,10 +38,11 @@ def render(world) -> None:
     user_turn = e.is_user_turn()
     via = f" (via {pick.original})" if pick.original != pick.owner else ""
     common.banner(world, pick.owner, f"{world.meta.set_index('team').at[pick.owner, 'name']}{via}",
-                  f"Round {pick.round}, pick {pick.in_round} · #{pick.overall} overall"
-                  + (" · YOU ARE ON THE CLOCK" if user_turn else " · CPU on the clock"))
+                  f"ROUND {pick.round} · PICK {pick.in_round} · #{pick.overall} OVERALL",
+                  badge="YOU'RE ON THE CLOCK" if user_turn else "ON THE CLOCK", live=user_turn)
 
-    _flash()
+    _flash(world)
+    common.ticker(world, e)
     if not user_turn:
         _sim_controls(world, e)
 
@@ -59,11 +65,21 @@ def render(world) -> None:
         _needs(world, e)
 
 
-def _flash() -> None:
+def _flash(world) -> None:
+    """Show messages/effects queued before the last st.rerun()."""
     msg = st.session_state.pop("flash", None)
     if msg:
         kind, text = msg
         getattr(st, kind)(text)
+    toast = st.session_state.pop("toast", None)
+    if toast:
+        st.toast(toast)
+    if st.session_state.pop("balloons", False):
+        st.balloons()
+    big = st.session_state.pop("big_pick", None)
+    if big is not None:
+        sel, logo = big
+        st.markdown(common.big_pick_html(world, sel, logo), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------------------------- sim
@@ -77,21 +93,23 @@ def _sim_controls(world, e) -> None:
     if run_one:
         sel = e.step()
         if sel:
-            st.session_state.flash = ("info", f"#{sel.overall} {sel.team}: {sel.name}, {sel.pos}, {sel.school}")
+            st.session_state.big_pick = (sel, e.board.at[sel.pid, "logo"])
         st.rerun()
     if run_to_user:
         delay = SPEED_DELAY.get(speed, 0.0)
+        last = None
         if delay == 0:
-            e.sim_to_user()
+            made = e.sim_to_user()
+            last = made[-1] if made else None
         else:
-            ticker = st.empty()
-            recent: list[str] = []
+            stage = st.empty()
             while not e.is_complete() and not e.is_user_turn():
-                sel = e.step()
-                recent.insert(0, f"**#{sel.overall} {sel.team}** — {sel.name}, {sel.pos}, {sel.school} "
-                                 f"(board #{sel.rank})")
-                ticker.markdown("\n\n".join(recent[:8]))
+                last = e.step()
+                stage.markdown(common.big_pick_html(world, last, e.board.at[last.pid, "logo"]),
+                               unsafe_allow_html=True)
                 time.sleep(delay)
+        if last is not None:
+            st.session_state.big_pick = (last, e.board.at[last.pid, "logo"])
         st.rerun()
 
 
@@ -116,6 +134,7 @@ def _board(world, e, user_turn: bool) -> None:
 
     table = pd.DataFrame({
         "Rank": view["rank"].astype(int),
+        " ": view["logo"],
         "Player": view["name"],
         "Pos": view["pos"],
         "School": view["school"],
@@ -129,11 +148,17 @@ def _board(world, e, user_turn: bool) -> None:
             on_select="rerun" if user_turn else "ignore", selection_mode="single-row",
             key=f"board_{e.idx}",
             column_config={f"{team} need": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.2f"),
-                           "Rank": st.column_config.NumberColumn(width="small")})
+                           "Rank": st.column_config.NumberColumn(width="small"),
+                           " ": st.column_config.ImageColumn(width="small")})
     with right:
-        st.markdown(f"**{team} top needs**")
+        st.markdown(f"#### {team} top needs")
         for g, v in sorted(needs.items(), key=lambda kv: -kv[1])[:6]:
             st.progress(v, text=f"{g} · {v:.2f}")
+        mine = [s for s in e.selections if s.team == team]
+        if mine:
+            st.markdown(f"#### {team} class so far")
+            st.markdown("".join(common.pick_card_html(world, s, e.board.at[s.pid, "logo"]) for s in mine)
+                        .replace('class="pc', 'style="margin-bottom:8px" class="pc'), unsafe_allow_html=True)
     if not user_turn:
         return
 
@@ -146,15 +171,20 @@ def _board(world, e, user_turn: bool) -> None:
         if c1.button(f"✅ Draft {chosen['name']} ({chosen['pos']}, {chosen['school']})", type="primary",
                      width="stretch"):
             sel = e.make_pick(chosen["pid"], by_user=True)
-            st.session_state.flash = ("success", f"{sel.team} select {sel.name}, {sel.pos}, {sel.school} "
-                                                 f"at #{sel.overall} (board #{sel.rank}).")
+            _celebrate(e, sel)
             st.rerun()
     else:
         c1.info("Click a row in the board to select a player.")
     if c2.button("🤖 Auto-pick for me", width="stretch"):
         sel = e.auto_pick_for_user()
-        st.session_state.flash = ("success", f"Auto-pick: {sel.name}, {sel.pos} at #{sel.overall}.")
+        _celebrate(e, sel)
         st.rerun()
+
+
+def _celebrate(e, sel) -> None:
+    st.session_state.big_pick = (sel, e.board.at[sel.pid, "logo"])
+    st.session_state.toast = f"🏈 {sel.team} select {sel.name} ({sel.pos}, {sel.school}) at #{sel.overall}"
+    st.session_state.balloons = sel.round == 1
 
 
 # ---------------------------------------------------------------------------------------------- offers
@@ -162,22 +192,28 @@ def _offers(world, e) -> None:
     offers = e.current_offers()
     if not offers:
         return
-    st.markdown("#### 📞 Incoming trade offers")
+    st.markdown("#### 📞 The phone is ringing")
     for i, o in enumerate(offers):
         name = world.meta.set_index("team").at[o.cpu_team, "name"]
         got = sum(e.asset_value(a) for a in o.cpu_gives)
         gave = sum(e.asset_value(a) for a in o.user_gives)
-        with st.container(border=True):
-            st.markdown(f"**{name}** want to move up.  \nYou get: " +
-                        ", ".join(e.asset_label(a) for a in o.cpu_gives) +
-                        "  \nYou give: " + ", ".join(e.asset_label(a) for a in o.user_gives))
-            st.caption(f"Chart value: you receive {got:,.0f} vs. give {gave:,.0f} "
-                       f"({(got / gave - 1) * 100:+.0f}%)")
+        p, _ = common.colors(world, o.cpu_team)
+        st.markdown(
+            f'<div class="offer" style="--tc:{p}"><div class="hd">'
+            f'<img src="{common.esc(common.team_logo(world, o.cpu_team))}">'
+            f'The {common.esc(name)} want to move up<span class="ring">📞</span></div>'
+            f'<div style="margin-top:8px">✅ <b>You get:</b> {common.esc(", ".join(e.asset_label(a) for a in o.cpu_gives))}'
+            f'<br>➡️ <b>You give:</b> {common.esc(", ".join(e.asset_label(a) for a in o.user_gives))}</div>'
+            f'<div style="margin-top:6px;color:#9aa6c4;font-size:.85rem">Trade-chart value: you receive '
+            f'{got:,.0f} vs. give {gave:,.0f} ({(got / gave - 1) * 100:+.0f}%)</div></div>',
+            unsafe_allow_html=True)
+        with st.container():
             a, b = st.columns(2)
             if a.button("Accept", key=f"acc_{e.idx}_{i}", type="primary"):
                 e.accept_offer(o)
                 st.session_state.flash = ("success", f"Trade accepted with the {name}. "
                                                      "The CPU now picks at your old slot.")
+                st.session_state.toast = f"🤝 Deal done with the {name}!"
                 st.rerun()
             if b.button("Decline", key=f"dec_{e.idx}_{i}"):
                 e.decline_offer(o)
@@ -229,8 +265,9 @@ def _trade_center(world, e) -> None:
     m1, m2, m3 = st.columns(3)
     m1.metric("You send (chart pts)", f"{sv:,.0f}")
     m2.metric("You receive (chart pts)", f"{rv:,.0f}")
-    m3.metric("Net for you", f"{rv - sv:+,.0f}")
-    st.caption("Chart points are a neutral estimate. The CPU team values players by its own needs and wants a "
+    m3.metric("Net for you", f"{rv - sv:+,.0f}", delta=f"{(rv / sv - 1) * 100:+.0f}%" if sv else None)
+    chart = "market (Jimmy Johnson-style)" if e.s.chart == "market" else "analytics (Fitzgerald–Spielberger-style)"
+    st.caption(f"Values use the {chart} trade chart. The CPU team values players by its own needs and wants a "
                "premium depending on difficulty, so an even trade on paper usually gets turned down.")
     if st.button("📨 Propose trade", type="primary", disabled=not (send or recv)):
         try:
@@ -241,6 +278,7 @@ def _trade_center(world, e) -> None:
             st.session_state.flash = ("success" if verdict.accepted else "warning", verdict.message)
             if verdict.accepted:
                 st.session_state.trade_nonce = n + 1
+                st.session_state.toast = f"🤝 Trade completed with {them}!"
         st.rerun()
 
     if e.trades:
@@ -257,11 +295,14 @@ def _draft_log(world, e) -> None:
     if not e.selections:
         st.caption("No picks yet.")
         return
-    rows = [{"#": s.overall, "Rd": s.round, "Team": s.team + (f" (via {s.original})" if s.original != s.team else ""),
-             "Player": s.name, "Pos": s.pos, "School": s.school, "Board": s.rank, "Diff": s.overall - s.rank,
-             "You": "⭐" if s.by_user else ""} for s in reversed(e.selections)]
+    rows = [{"#": s.overall, "Rd": s.round, "  ": common.team_logo(world, s.team),
+             "Team": s.team + (f" (via {s.original})" if s.original != s.team else ""),
+             " ": e.board.at[s.pid, "logo"], "Player": s.name, "Pos": s.pos, "School": s.school, "Board": s.rank,
+             "Diff": s.overall - s.rank, "You": "⭐" if s.by_user else ""} for s in reversed(e.selections)]
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=520,
-                 column_config={"Diff": st.column_config.NumberColumn(help="Pick # minus board rank (+ = value)")})
+                 column_config={"Diff": st.column_config.NumberColumn(help="Pick # minus board rank (+ = value)"),
+                                " ": st.column_config.ImageColumn(width="small"),
+                                "  ": st.column_config.ImageColumn(width="small")})
 
 
 def _needs(world, e) -> None:

@@ -6,9 +6,11 @@ import streamlit as st
 
 from sim.picks import build_picks
 
+from . import common
+
 
 def render(world) -> None:
-    st.header("Standings & Draft Order")
+    st.header("🏆 Standings & Draft Order")
     s = world.standings()
     st.caption(f"Through week {s.last_week} of the 2026 regular season ({s.games_played} games played).")
     project = st.toggle("Project current playoff teams to picks 19–32", value=False)
@@ -23,11 +25,12 @@ def render(world) -> None:
         for i, t in enumerate(order, 1):
             r = table.loc[t]
             owner = r1[t].owner
-            rows.append({"Pick": i, "Team": t, "Record": f"{r.W}-{r.L}" + (f"-{r['T']}" if r["T"] else ""),
+            rows.append({"Pick": i, " ": common.team_logo(world, t), "Team": t, "Record": f"{r.W}-{r.L}" + (f"-{r['T']}" if r["T"] else ""),
                          "Win %": r.pct, "SOS": r.SOS, "Owned by": owner if owner != t else "",
                          "Tiebreak": expl.get(t, "")})
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=1160,
-                     column_config={"Win %": st.column_config.NumberColumn(format="%.3f"),
+                     column_config={" ": st.column_config.ImageColumn(width="small"),
+                                    "Win %": st.column_config.NumberColumn(format="%.3f"),
                                     "SOS": st.column_config.NumberColumn(format="%.3f"),
                                     "Tiebreak": st.column_config.TextColumn(width="large")})
         comp = [p for p in picks if p.comp]
@@ -44,7 +47,9 @@ def render(world) -> None:
                     st.markdown(f"**{d}**")
                     dt = table[table.division == d].sort_values("div_rank")
                     show = dt[["W", "L", "T", "div_rec", "seed"]].rename(columns={"div_rec": "Div", "seed": "Seed"})
-                    st.dataframe(show, width="stretch")
+                    show.insert(0, "logo", [common.team_logo(world, t) for t in show.index])
+                    st.dataframe(show, width="stretch",
+                                 column_config={"logo": st.column_config.ImageColumn(" ", width="small")})
             seeds = table[(table.conference == conf) & (table.seed <= 7)].sort_values("seed")
             st.caption("Playoff seeds: " + ", ".join(f"{int(r.seed)}. {t}" for t, r in seeds.iterrows()))
     with tab3:

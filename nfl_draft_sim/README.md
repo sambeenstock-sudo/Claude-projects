@@ -36,10 +36,13 @@ Run the tests with `pytest tests`.
 | Traded picks | `data/pick_trades.csv` | Supports conditions like `earlier_of:DAL;GB` |
 | Comp picks | `data/comp_picks_2027.csv` | Projected, editable |
 | Expiring deals | `data/expiring_contracts_2026.csv` | Veterans not under contract for 2027 |
+| School logos | `data/school_logos.csv` | All FBS programs → ESPN logo URLs (CFBD-style names; aliases in `data_sources.SCHOOL_ALIASES`) |
+| NFL logos | `team_meta.csv` `logo` column | From nflverse `teams_colors_logos.csv` |
 
 ### Improving the big board
-`data/boards/seed_consensus.csv` was seeded in November 2026. The top tier follows public consensus boards
-(NFL Mock Draft Database consensus, Kiper, Tice, Draft Countdown). Below the top ~170 names it is filled
+`data/boards/seed_consensus.csv` was seeded in November 2026. The top ~60 follow public consensus boards
+(NFL Mock Draft Database consensus, Tankathon, Kiper, Jordan Reid, Tice, Draft Countdown, PFF and
+position rankings). Below the top ~170 names it is filled
 with clearly labeled `Depth Prospect` placeholders, so that 7-round drafts never run out of players. To get
 a true multi-source consensus, export or copy other boards (PFF, The Athletic, NFL.com, ...) into
 `data/boards/<source>.csv` with columns `rank,name,pos,school`. The app averages them. A player missing from
@@ -57,9 +60,15 @@ a board is ranked at that board's length + 25.
 - **CPU picks:** `board value × (0.75 + 0.5·need) × posValue^0.3`, with penalties for reaches and for QBs
   when the team already has a starter. The pick is sampled from the top 6 using a softmax whose temperature
   is the randomness setting.
-- **Trade value:** a Fitzgerald–Spielberger-shaped pick chart. Future picks are projected from current
-  standings and discounted 15% per year. Players are converted to pick-equivalent value from rating,
-  position, age and contract.
+- **Trade value:** two charts, selectable on the Setup page. **Market** (the default) is a Jimmy Johnson-style
+  chart. Real draft-day trades are still priced close to it, and the test suite checks it against the
+  2021 PHI 12→10, 2021 SF 12→3, 2022 NO 16→11 and 2023 HOU 12→3 deals. **Analytics** is a flatter
+  Fitzgerald–Spielberger-shaped chart. Future picks are projected from current standings and discounted
+  25% per year (market) or 15% per year (analytics). Players are converted to pick-equivalent value from
+  rating, position, age and contract.
+- **CPU trade-up offers:** the CPU team's pick plus the 1–3-pick package that best covers about 1.02–1.10×
+  the market value of your pick (+10% when a QB-needy team is chasing a QB). Current-year picks are
+  preferred, and future firsts are a last resort.
 - **CPU acceptance:** a CPU team accepts when what it receives beats what it gives by a margin set by
   difficulty (about 1% on Easy, about 18% on Brutal), with small deterministic noise. Players at its need
   positions are worth more to it. Piles of lesser assets have diminishing returns, and teams protect
