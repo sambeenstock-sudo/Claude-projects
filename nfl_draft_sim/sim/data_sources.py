@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -149,37 +150,117 @@ def load_comp_picks() -> pd.DataFrame:
     return pd.read_csv(DATA / "comp_picks_2027.csv")
 
 
+def load_qb_overrides() -> pd.DataFrame:
+    """Manual QB-situation overrides (team,status,note); status: franchise|young|bridge|open."""
+    path = DATA / "qb_situations.csv"
+    return pd.read_csv(path, dtype=str).fillna("") if path.exists() else pd.DataFrame(columns=["team", "status", "note"])
+
+
 def load_expiring() -> pd.DataFrame:
     return pd.read_csv(DATA / "expiring_contracts_2026.csv")
 
 
-def combine_boards(boards: dict[str, pd.DataFrame], missing_penalty: int = 25) -> pd.DataFrame:
-    """Average several big boards into one consensus board.
+POSITIONS = {"QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "IDL", "LB", "CB", "S", "K", "P",
+             "T", "OL", "G", "C", "DE", "DL", "DT", "NT", "ILB", "OLB", "MLB", "DB", "FS", "SS", "SAF", "HB", "FB", "ATH"}
+POS_MAP = {"DL": "IDL", "DT": "IDL", "NT": "IDL", "OL": "IOL", "G": "IOL", "C": "IOL", "T": "OT", "DE": "EDGE",
+           "OLB": "EDGE", "ILB": "LB", "MLB": "LB", "DB": "CB", "FS": "S", "SS": "S", "SAF": "S", "HB": "RB",
+           "FB": "RB", "ATH": "WR"}
 
-    Each board needs ``rank,name,pos,school``. A player missing from a board is
-    assigned that board's length + ``missing_penalty``. Players are matched on a
-    normalized name. Ties break on how many boards list the player.
+
+def board_key(n: str) -> str:
+    n = str(n).lower()
+    n = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", n)
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def load_board_weights() -> dict[str, float]:
+    path = BOARDS / "weights.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def combine_boards(boards: dict[str, pd.DataFrame], missing_penalty: int = 1,
+                   weights: dict[str, float] | None = None) -> pd.DataFrame:
+    """Weighted average of several big boards into one consensus board.
+
+    Each board needs ``rank,name,pos,school``. Players are matched on a normalized
+    name. A player missing from a board is treated as ranked just past that board's
+    end (``len + missing_penalty``), but never better than his average elsewhere, so
+    a partial top-25 list neither buries the players it left off nor pulls up players
+    it simply didn't cover. Each
+    board's weight comes from ``weights`` (default 1). The output includes each
+    player's best/worst rank across boards and the spread, which the CPU uses for
+    team-to-team disagreement.
     """
-    def key(n: str) -> str:
-        return "".join(ch for ch in str(n).lower() if ch.isalnum()).replace("jr", "").replace("iii", "").replace("ii", "")
-
+    weights = weights or {}
     info: dict[str, dict] = {}
     ranks: dict[str, dict[str, float]] = {}
     for src, b in boards.items():
         b = b.dropna(subset=["name"])
         for _, r in b.iterrows():
-            k = key(r["name"])
-            info.setdefault(k, {"name": r["name"], "pos": r["pos"], "school": r["school"]})
+            k = board_key(r["name"])
+            if k not in info or (str(info[k].get("source")) == "filler" and r.get("source") != "filler"):
+                info[k] = {"name": r["name"], "pos": r["pos"], "school": r["school"],
+                           "source": r.get("source", src)}
             ranks.setdefault(k, {})[src] = float(r["rank"])
     sizes = {src: len(b) for src, b in boards.items()}
     rows = []
     for k, per in ranks.items():
-        vals = [per.get(src, sizes[src] + missing_penalty) for src in boards]
-        rows.append({**info[k], "avg_rank": sum(vals) / len(vals), "n_boards": len(per),
+        listed_avg = sum(per.values()) / len(per)
+        num = den = 0.0
+        for src in boards:
+            w = float(weights.get(src, 1.0))
+            v = per.get(src, max(sizes[src] + missing_penalty, listed_avg))
+            num += w * v
+            den += w
+        vals = list(per.values())
+        rows.append({**info[k], "avg_rank": num / den, "n_boards": len(per), "best": min(vals), "worst": max(vals),
+                     "spread": float(pd.Series(vals).std()) if len(vals) > 1 else float("nan"),
                      **{f"rank_{src}": per.get(src) for src in boards}})
     out = pd.DataFrame(rows).sort_values(["avg_rank", "n_boards"], ascending=[True, False])
     out.insert(0, "rank", range(1, len(out) + 1))
     return out.reset_index(drop=True)
+
+
+_RANK_RE = re.compile(r"^\s*#?(\d{1,3})[.):\-\s]+")
+
+
+def parse_board_text(text: str) -> pd.DataFrame:
+    """Parse a big board pasted from almost any site.
+
+    Handles lines like ``1. Jeremiah Smith, WR, Ohio State``, ``1 Jeremiah Smith WR Ohio State``,
+    ``Jeremiah Smith | WR | Ohio State`` or tab-separated table rows. Lines without a
+    recognizable position are skipped. Ranks come from leading numbers or line order.
+    """
+    rows = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        m = _RANK_RE.match(line)
+        rank = int(m.group(1)) if m else None
+        if m:
+            line = line[m.end():]
+        parts = [p.strip() for p in re.split(r"\s*[,|\t]\s*|\s+-\s+|\s+[–—]\s+", line) if p.strip()]
+        tokens = parts
+        pos_i = next((i for i, t in enumerate(tokens) if t.upper().strip(".") in POSITIONS), None)
+        if pos_i is not None and pos_i > 0:
+            name, pos, school = " ".join(tokens[:pos_i]), tokens[pos_i], " ".join(tokens[pos_i + 1:])
+        else:
+            words = line.replace(",", " ").split()
+            wi = next((i for i, t in enumerate(words) if t.upper().strip(".") in POSITIONS and i > 0), None)
+            if wi is None:
+                continue
+            name, pos, school = " ".join(words[:wi]), words[wi], " ".join(words[wi + 1:])
+        pos = pos.upper().strip(".")
+        rows.append({"rank": rank, "name": name.strip(), "pos": POS_MAP.get(pos, pos),
+                     "school": SCHOOL_ALIASES.get(school.strip(), school.strip()) or "Unknown"})
+    df = pd.DataFrame(rows, columns=["rank", "name", "pos", "school"])
+    if len(df):
+        if df["rank"].isna().any() or df["rank"].duplicated().any():
+            df["rank"] = range(1, len(df) + 1)
+        df = df.sort_values("rank").reset_index(drop=True)
+        df["rank"] = df["rank"].astype(int)
+    return df
 
 
 # Board school names that differ from the CFBD-style names in school_logos.csv
@@ -204,10 +285,9 @@ def load_big_board() -> pd.DataFrame:
     boards = {p.stem: pd.read_csv(p) for p in sorted(BOARDS.glob("*.csv"))}
     if not boards:
         raise RuntimeError("No big boards found in data/boards/")
-    board = combine_boards(boards)
-    board["pos"] = board["pos"].str.upper().replace({"DL": "IDL", "DT": "IDL", "OL": "IOL", "G": "IOL",
-                                                     "C": "IOL", "T": "OT", "DE": "EDGE", "OLB": "EDGE",
-                                                     "ILB": "LB", "DB": "CB", "FS": "S", "SS": "S"})
+    board = combine_boards(boards, weights=load_board_weights())
+    board["pos"] = board["pos"].str.upper().replace(POS_MAP)
+    board["filler"] = board["source"].astype(str).eq("filler")
     board["pid"] = board["rank"].map(lambda r: f"P{r:03d}")
     logos = load_school_logos()
     board["logo"] = board["school"].map(logos)

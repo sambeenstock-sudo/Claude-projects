@@ -119,11 +119,13 @@ def _board(world, e, user_turn: bool) -> None:
     team = e.current_pick().owner
     needs = e.needs.team_needs(team)
 
-    f1, f2, f3 = st.columns([3, 3, 2])
+    f1, f2, f3, f4 = st.columns([3, 3, 2, 2])
     positions = sorted(avail["pos"].unique(), key=lambda p: list(STARTERS).index(p) if p in STARTERS else 99)
     pos_f = f1.multiselect("Position", positions, placeholder="All positions")
     school_f = f2.multiselect("School", sorted(avail["school"].unique()), placeholder="All schools")
     search = f3.text_input("Search name", placeholder="e.g. Smith")
+    hide_inj = f4.toggle("Hide injured", help="Hide prospects with a reported injury")
+    hide_fill = f4.toggle("Hide placeholders", help="Hide 'Depth Prospect' filler entries")
     view = avail
     if pos_f:
         view = view[view["pos"].isin(pos_f)]
@@ -131,6 +133,10 @@ def _board(world, e, user_turn: bool) -> None:
         view = view[view["school"].isin(school_f)]
     if search:
         view = view[view["name"].str.contains(search, case=False)]
+    if hide_inj and "injury_note" in view:
+        view = view[view["injury_note"].fillna("") == ""]
+    if hide_fill and "filler" in view:
+        view = view[~view["filler"].astype(bool)]
 
     table = pd.DataFrame({
         "Rank": view["rank"].astype(int),
@@ -138,18 +144,25 @@ def _board(world, e, user_turn: bool) -> None:
         "Player": view["name"],
         "Pos": view["pos"],
         "School": view["school"],
+        "Ht": view.get("height", ""),
+        "Wt": view.get("weight", ""),
+        "Inj": view.get("injury_severity", pd.Series("", index=view.index)).fillna("").map(
+            lambda v: common.INJURY_ICON.get(v, "")),
         f"{team} need": view["pos"].map(lambda p: needs.get(p, 0.05)),
-        "Boards": view["n_boards"],
+        "Range": [f"{int(b)}–{int(w)}" if n > 1 else "" for b, w, n in
+                  zip(view["best"], view["worst"], view["n_boards"])] if "best" in view else "",
     })
     left, right = st.columns([5, 2])
     with left:
         event = st.dataframe(
             table, hide_index=True, width="stretch", height=520,
-            on_select="rerun" if user_turn else "ignore", selection_mode="single-row",
+            on_select="rerun", selection_mode="single-row",
             key=f"board_{e.idx}",
             column_config={f"{team} need": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.2f"),
                            "Rank": st.column_config.NumberColumn(width="small"),
-                           " ": st.column_config.ImageColumn(width="small")})
+                           " ": st.column_config.ImageColumn(width="small"),
+                           "Inj": st.column_config.TextColumn(width="small", help="🚑 major · 🩹 moderate · ⚠️ minor"),
+                           "Range": st.column_config.TextColumn(help="Best–worst rank across imported boards")})
     with right:
         st.markdown(f"#### {team} top needs")
         for g, v in sorted(needs.items(), key=lambda kv: -kv[1])[:6]:
@@ -159,13 +172,15 @@ def _board(world, e, user_turn: bool) -> None:
             st.markdown(f"#### {team} class so far")
             st.markdown("".join(common.pick_card_html(world, s, e.board.at[s.pid, "logo"]) for s in mine)
                         .replace('class="pc', 'style="margin-bottom:8px" class="pc'), unsafe_allow_html=True)
-    if not user_turn:
-        return
-
     chosen = None
     rows = event.selection.rows if event and hasattr(event, "selection") else []
     if rows:
         chosen = view.iloc[rows[0]]
+        st.markdown(common.prospect_card_html(chosen), unsafe_allow_html=True)
+    if not user_turn:
+        if chosen is None:
+            st.caption("Click any row to scout a prospect.")
+        return
     c1, c2 = st.columns([3, 2])
     if chosen is not None:
         if c1.button(f"✅ Draft {chosen['name']} ({chosen['pos']}, {chosen['school']})", type="primary",
@@ -311,6 +326,10 @@ def _needs(world, e) -> None:
                         format_func=lambda t: common.team_label(world, t), key="needs_team")
     needs = e.needs.team_needs(team)
     start = e.starting_needs[team]
+    status, note = e.needs.qb_status.get(team, ("open", ""))
+    icon = {"franchise": "🔒", "young": "🌱", "bridge": "🌉", "open": "🔎"}.get(status, "")
+    st.info(f"{icon} **QB situation: {status}** · {note}. "
+            "Override in `data/qb_situations.csv` (team,status,note).")
     df = pd.DataFrame({"Position": list(needs), "Need now": list(needs.values()),
                        "Need at start": [start[g] for g in needs]}).sort_values("Need now", ascending=False)
     st.dataframe(df, hide_index=True, width="stretch",

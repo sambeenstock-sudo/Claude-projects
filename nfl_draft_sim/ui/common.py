@@ -85,6 +85,19 @@ div[data-testid="stMetric"] { background:#171e30; border:1px solid #26304a; bord
 .logostrip img { height:30px; width:30px; object-fit:contain; display:block; margin:0 auto 2px auto; }
 .grade { font-family:'Oswald',sans-serif; font-weight:700; font-size:3.2rem; line-height:1; padding:10px 22px;
   border-radius:16px; background:#fff; display:inline-block; animation: pop .6s cubic-bezier(.2,1.4,.4,1); }
+.prospect { display:flex; gap:20px; align-items:flex-start; background:#171e30; border:1px solid #2a3550;
+  border-radius:16px; padding:16px 20px; margin:6px 0 10px 0; animation: fadein .35s ease; }
+.prospect img.s { height:84px; width:84px; object-fit:contain; background:rgba(255,255,255,.92); border-radius:14px; padding:8px; }
+.prospect .nm { font-family:'Oswald',sans-serif; font-size:1.9rem; font-weight:700; color:#fff; line-height:1.05; }
+.prospect .sub { color:#9aa6c4; margin-top:2px; display:flex; gap:8px; align-items:center; }
+.prospect .stats { display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+.prospect .stat { background:#0f1524; border:1px solid #26304a; border-radius:10px; padding:6px 12px; min-width:74px; }
+.prospect .stat b { display:block; font-size:1.15rem; color:#fff; } .prospect .stat span { font-size:.72rem; color:#8a96b4; text-transform:uppercase; letter-spacing:.5px; }
+.inj { margin-top:10px; border-radius:10px; padding:8px 12px; font-size:.9rem; }
+.inj.major { background:rgba(224,58,62,.18); border:1px solid #E03A3E; color:#ffb3b5; }
+.inj.moderate { background:rgba(245,166,35,.15); border:1px solid #F5A623; color:#ffd89a; }
+.inj.minor { background:rgba(245,197,24,.10); border:1px solid #8a7a2a; color:#f3e3a0; }
+.inj.none { background:rgba(6,214,160,.08); border:1px solid #1f6b58; color:#9fe8cf; }
 </style>
 """
 
@@ -192,6 +205,39 @@ def big_pick_html(world: World, sel, logo: str | None) -> str:
             f'<div><div class="k">THE PICK IS IN · ROUND {sel.round} · #{sel.overall}</div>'
             f'<div class="nm">{esc(sel.name)}</div><div class="meta">{pos_chip(sel.pos)} {esc(sel.school)}'
             f' · board #{sel.rank}</div></div>{_img(logo, "s")}</div>')
+
+
+INJURY_ICON = {"major": "🚑", "moderate": "🩹", "minor": "⚠️"}
+
+
+def projected_round(rank: int) -> str:
+    for cut, label in ((12, "Top 12"), (32, "Round 1"), (64, "Round 2"), (100, "Round 3"), (180, "Day 3 (R4–5)")):
+        if rank <= cut:
+            return label
+    return "Day 3 (R6–7)"
+
+
+def prospect_card_html(row) -> str:
+    def val(c):
+        v = row.get(c, "") if hasattr(row, "get") else ""
+        return "" if v is None or str(v) in ("nan", "None") else str(v)
+    ht, wt, cls = val("height"), val("weight"), val("class_year")
+    n = int(row.get("n_boards", 1) or 1)
+    rng = (f"range #{int(row['best'])}–#{int(row['worst'])} across {n} boards" if n > 1
+           else "1 board (add more in Big Board Lab)")
+    stats = "".join(f'<div class="stat"><b>{esc(v or "—")}</b><span>{k}</span></div>' for k, v in (
+        ("Height", ht), ("Weight", f"{wt} lbs" if wt else ""), ("Class", cls),
+        ("Consensus", f"#{int(row['rank'])}"), ("Projection", projected_round(int(row["rank"])))))
+    sev, note = val("injury_severity"), val("injury_note")
+    if note:
+        inj = f'<div class="inj {esc(sev or "moderate")}">{INJURY_ICON.get(sev, "🩹")} <b>Injury:</b> {esc(note)}</div>'
+    else:
+        inj = '<div class="inj none">✅ No injuries reported in our sources</div>'
+    filler = ('<div class="inj minor">Placeholder prospect (no real player data). Import more boards to replace '
+              'these.</div>') if bool(row.get("filler", False)) else ""
+    return (f'<div class="prospect">{_img(row.get("logo"), "s")}<div style="flex:1"><div class="nm">{esc(row["name"])}</div>'
+            f'<div class="sub">{pos_chip(row["pos"])} {esc(row["school"])} · {esc(rng)}</div>'
+            f'<div class="stats">{stats}</div>{inj}{filler}</div></div>')
 
 
 def logo_strip(world: World, teams: list[str], mine: set[str] | None = None, labels: list[str] | None = None) -> None:

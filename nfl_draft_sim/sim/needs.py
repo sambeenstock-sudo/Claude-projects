@@ -15,9 +15,44 @@ from .players import PEAK_AGE, STARTERS
 FILL_RATING = 45.0  # rating used for an empty starting slot
 DRAFTABLE = list(STARTERS)
 
+# QB need caps by situation. Teams that just spent a premium pick on a QB, or have an
+# established starter, almost never draft another one early, whatever his rating says.
+QB_CAPS = {"franchise": 0.08, "young": 0.12, "bridge": None, "open": None}
+YOUNG_QB_MAX_PICK = 64       # 1st/2nd-round investment
+YOUNG_QB_MAX_EXP = 3         # still on (or just finishing) the rookie deal
+FRANCHISE_QB_RATING = 81.0
+FRANCHISE_QB_MAX_AGE = 34
+
+
+def qb_situations(rosters: pd.DataFrame, overrides: pd.DataFrame | None = None) -> dict[str, tuple[str, str]]:
+    """team -> (status, explanation). status in franchise | young | bridge | open."""
+    r = rosters[(rosters["group"] == "QB") & ~rosters["expiring"]]
+    out: dict[str, tuple[str, str]] = {}
+    for t in sorted(rosters["team"].unique()):
+        qbs = r[r["team"] == t].sort_values("rating", ascending=False)
+        young = qbs[(qbs["draft_number"].fillna(999) <= YOUNG_QB_MAX_PICK)
+                    & (qbs["years_exp"] <= YOUNG_QB_MAX_EXP)]
+        best = qbs.iloc[0] if len(qbs) else None
+        if len(young):
+            y = young.sort_values("draft_number").iloc[0]
+            out[t] = ("young", f"Invested the No. {int(y['draft_number'])} pick in {y['name']} "
+                               f"({int(y['years_exp'])} yrs in)")
+        elif best is not None and best["rating"] >= FRANCHISE_QB_RATING and best["age"] <= FRANCHISE_QB_MAX_AGE:
+            out[t] = ("franchise", f"Established starter: {best['name']}")
+        elif best is not None and best["rating"] >= 76:
+            out[t] = ("bridge", f"Bridge/veteran starter: {best['name']}")
+        else:
+            out[t] = ("open", "No long-term answer at QB")
+    if overrides is not None:
+        for row in overrides.itertuples():
+            if row.team in out and row.status in QB_CAPS:
+                out[row.team] = (row.status, str(row.note) if str(row.note) != "nan" else row.status)
+    return out
+
 
 class NeedsModel:
-    def __init__(self, rosters: pd.DataFrame):
+    def __init__(self, rosters: pd.DataFrame, qb_overrides: pd.DataFrame | None = None):
+        self.qb_status = qb_situations(rosters, qb_overrides)
         r = rosters[~rosters["expiring"]]  # players gone by the draft don't count
         self.teams = sorted(rosters["team"].unique())
         self.players: dict[tuple[str, str], list[tuple[float, float, str]]] = {
@@ -47,6 +82,9 @@ class NeedsModel:
             need = (86.0 - q) / 12.0
             if starters and starters[0][1] >= 35:
                 need += 0.3
+            cap = QB_CAPS.get(self.qb_status.get(team, ("open", ""))[0])
+            if cap is not None:
+                need = min(need, cap)
         else:
             avg, sd = self.base[group]
             need = 1 / (1 + np.exp(-1.3 * (avg - q) / sd))

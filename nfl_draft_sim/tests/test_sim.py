@@ -274,3 +274,76 @@ def test_card_with_logos_and_without():
     # unreachable logos must not break the card
     png = render_card(rep, "New York Jets", "#125740", "#FFFFFF", team_logo="x", fetch=lambda u, s: None)
     assert png[:4] == b"\x89PNG"
+
+
+# ------------------------------------------------------------------------------------------------ board / bios / QB
+def test_parse_board_text_formats():
+    text = """1. Jeremiah Smith, WR, Ohio State
+2 Colin Simmons EDGE Texas
+#3 Leonard Moore | CB | Notre Dame
+4)\tDrew Mestemaker\tQB\tOklahoma State
+Random heading
+5. Darian Mensah QB, Miami (FL)
+6. Will Echoles DT Ole Miss"""
+    df = ds.parse_board_text(text)
+    assert list(df["name"]) == ["Jeremiah Smith", "Colin Simmons", "Leonard Moore", "Drew Mestemaker",
+                                "Darian Mensah", "Will Echoles"]
+    assert list(df["pos"]) == ["WR", "EDGE", "CB", "QB", "QB", "IDL"]
+    assert df.set_index("name").at["Darian Mensah", "school"] == "Miami"
+
+
+def test_partial_board_does_not_promote_uncovered_players():
+    full = pd.DataFrame({"rank": range(1, 61), "name": [f"P{i}" for i in range(1, 61)], "pos": "WR",
+                         "school": "X"})
+    top25 = full.head(25).copy()
+    c = ds.combine_boards({"full": full, "top25": top25}).set_index("name")
+    # P60 isn't on the top-25 list; he must not be pulled up toward 25+penalty.
+    assert c.at["P60", "avg_rank"] >= 60
+    assert list(c.sort_values("rank").index[:30]) == [f"P{i}" for i in range(1, 31)]
+
+
+def test_board_weights_and_range():
+    a = pd.DataFrame({"rank": [1, 2], "name": ["A", "B"], "pos": "QB", "school": "X"})
+    b = pd.DataFrame({"rank": [1, 2], "name": ["B", "A"], "pos": "QB", "school": "X"})
+    c = ds.combine_boards({"a": a, "b": b}, weights={"a": 3.0}).set_index("name")
+    assert c.at["A", "rank"] == 1 and c.at["A", "best"] == 1 and c.at["A", "worst"] == 2
+
+
+def test_qb_situations_cap_need_for_young_and_franchise_qbs():
+    from sim.needs import NeedsModel
+    e = _tiny_engine()
+    r = e.rosters.reset_index(drop=True)
+    # CAR: young QB drafted #1 two years ago, but rated low -> still capped.
+    car = (r.team == "CAR") & (r.group == "QB") & (r.depth == 1)
+    r.loc[car, ["rating", "draft_number", "years_exp"]] = [70.0, 1, 2]
+    # PIT: poor QB with no investment -> open, high need.
+    r.loc[(r.team == "PIT") & (r.group == "QB"), "rating"] = 55.0
+    n = NeedsModel(r)
+    assert n.qb_status["CAR"][0] == "young" and n.need("CAR", "QB") <= 0.12
+    assert n.qb_status["PIT"][0] == "open" and n.need("PIT", "QB") > 0.9
+    ov = pd.DataFrame([{"team": "CAR", "status": "open", "note": "benched"}])
+    assert NeedsModel(r, ov).need("CAR", "QB") > 0.9
+
+
+def test_parse_espn_roster_grouped_and_injury():
+    from sim.bios import parse_espn_roster
+    payload = {"athletes": [{"position": "offense", "items": [
+        {"fullName": "Charlie Becker", "height": 76.0, "weight": 208.0, "experience": {"displayValue": "Junior"},
+         "injuries": []},
+        {"fullName": "Trevor Goosby", "height": 79, "weight": 312,
+         "injuries": [{"status": "Out", "details": {"type": "Knee"}, "shortComment": "out for season"}]}]}]}
+    rows = {r["name"]: r for r in parse_espn_roster(payload, "Indiana")}
+    assert rows["Charlie Becker"]["height"] == "6-4" and rows["Charlie Becker"]["weight"] == 208
+    assert rows["Charlie Becker"]["class_year"] == "Junior"
+    assert rows["Trevor Goosby"]["injury_note"].startswith("Out") and rows["Trevor Goosby"]["injury_severity"] == "major"
+
+
+def test_injured_players_slide_on_cpu_boards():
+    e = _tiny_engine(user=())
+    pid = e.board.index[4]
+    e.board["injury_severity"] = ""
+    e.board.loc[pid, "injury_severity"] = "major"
+    e.team_ranks = e._team_boards()
+    import numpy as np
+    perceived = np.mean([e.team_ranks[t][pid] for t in e.team_ranks])
+    assert perceived > e.board.at[pid, "rank"] * 1.15

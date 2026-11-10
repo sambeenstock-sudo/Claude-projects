@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ui import common, draft_room, setup, standings_view, summary_view
+from ui import board_lab, common, draft_room, setup, standings_view, summary_view
 
 st.set_page_config(page_title="NFL Draft Simulator 2027", page_icon="🏈", layout="wide")
 
@@ -15,6 +15,7 @@ PAGES = {
     "Standings & Order": standings_view.render,
     "Draft Room": draft_room.render,
     "Summary": summary_view.render,
+    "Big Board Lab": board_lab.render,
 }
 
 if "page" not in st.session_state:

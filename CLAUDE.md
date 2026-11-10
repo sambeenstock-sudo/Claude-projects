@@ -28,7 +28,8 @@ Guidance for AI assistants and contributors working in this repository.
     │   ├── standings.py    # records, NFL tiebreakers, seeds, draft order (+ explanations)
     │   ├── picks.py        # Pick dataclass, build_picks() incl. comp picks, trades, conditions
     │   ├── players.py      # roster build, heuristic ratings, player trade value
-    │   ├── needs.py        # NeedsModel (incremental per team/position)
+    │   ├── needs.py        # NeedsModel (incremental per team/position) + QB situations
+    │   ├── bios.py         # prospect height/weight/class/injury (ESPN rosters + curated CSV)
     │   ├── trade_value.py  # pick value chart
     │   ├── cpu_drafter.py  # CPU pick scoring + sampling
     │   ├── trade_ai.py     # proposal evaluation + CPU trade-up offers
@@ -36,7 +37,7 @@ Guidance for AI assistants and contributors working in this repository.
     │   ├── grading.py      # pick/trade/class grades
     │   ├── summary_card.py # Pillow PNG card
     │   └── world.py        # load_world() + new_engine()
-    ├── ui/                 # Streamlit pages: setup, standings_view, draft_room, summary_view, common
+    ├── ui/                 # Streamlit pages: setup, standings_view, draft_room, summary_view, board_lab, common
     └── tests/test_sim.py   # pytest, synthetic fixtures + cached-snapshot integration test
 ```
 
@@ -61,6 +62,8 @@ Guidance for AI assistants and contributors working in this repository.
 - Logos are ESPN CDN URLs. They load in the user's browser, but the cloud sandbox can't reach that CDN, so
   e2e checks stub `espncdn.com` with Playwright routes. The PNG card downloads logos via
   `summary_card.fetch_logo`, caches them in `data/cache/logos/` (gitignored), and skips them if unreachable.
+- CPU teams draft from their own noisy view of the board (`DraftEngine._team_boards`). The noise comes from
+  multi-board spread and injury severity. Grades always use the true consensus rank.
 - The nav radio owns `st.session_state.page`. Navigate with `ui.common.goto()`, which stages `nav_target`.
 - The draft room uses a keyed horizontal radio rather than `st.tabs`, so the selected view survives reruns.
 - Streamlit hot-reload can keep stale `ui/`/`sim/` modules. Restart the server when verifying changes.

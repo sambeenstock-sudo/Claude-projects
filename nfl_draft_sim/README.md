@@ -36,8 +36,22 @@ Run the tests with `pytest tests`.
 | Traded picks | `data/pick_trades.csv` | Supports conditions like `earlier_of:DAL;GB` |
 | Comp picks | `data/comp_picks_2027.csv` | Projected, editable |
 | Expiring deals | `data/expiring_contracts_2026.csv` | Veterans not under contract for 2027 |
+| Prospect bios | ESPN college rosters (live) + `data/prospect_bios.csv` | Height/weight/class; curated injury notes with severity always win |
+| QB situations | `data/qb_situations.csv` | Optional overrides of the auto-detected QB status (franchise/young/bridge/open) |
 | School logos | `data/school_logos.csv` | All FBS programs → ESPN logo URLs (CFBD-style names; aliases in `data_sources.SCHOOL_ALIASES`) |
 | NFL logos | `team_meta.csv` `logo` column | From nflverse `teams_colors_logos.csv` |
+
+### Big Board Lab (in the app)
+- **Import a board:** paste a board copied from any site (one player per line, or table rows) or upload a CSV.
+  It's saved to `data/boards/` as a new source.
+- **Sources & weights:** weight trusted or recent boards higher (`data/boards/weights.json`). A player missing
+  from a shorter board is placed just past its end, never better than his average elsewhere.
+- **My board:** edit, re-rank or add players and save as the `my_board` source.
+- **Bios & injuries:** edit heights, weights and injury notes. Severity changes how far CPU teams slide a player.
+
+With several sources, every player gets a best–worst rank range. Each CPU team then sees its own version of the
+board, with noise sized to that disagreement (about 12% when only one board lists a player). Injured players
+slide on some teams' boards.
 
 ### Improving the big board
 `data/boards/seed_consensus.csv` was seeded in November 2026. The top ~60 follow public consensus boards
@@ -54,6 +68,10 @@ a board is ranked at that board's length + 25.
   sets the base, then draft capital, experience, an age curve by position, and EPA/play for QBs adjust it.
   Rookie contracts come from draft year and round. Veterans are assumed under contract unless they're
   listed as expiring.
+- **QB situations:** a team is `young` if it has a 1st/2nd-round QB within his first 3 seasons, and
+  `franchise` if its starter is rated 81+ and 34 or younger. Either caps QB need near zero, so teams like
+  Carolina (Young), New Orleans (Shough) or Tennessee (Ward) don't draft QBs early. Otherwise the team is
+  `bridge` or `open`.
 - **Needs (0–1):** compare each team's projected 2027 starters to the league at that position.
   Starters past their peak age add need, as do expiring contracts. QB need is absolute. Every rookie
   drafted at a position this draft sharply lowers that need.

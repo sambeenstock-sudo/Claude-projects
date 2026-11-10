@@ -4,6 +4,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
+import numpy as np
 import pandas as pd
 
 from . import cpu_drafter, trade_ai
@@ -52,7 +53,8 @@ class Settings:
 
 class DraftEngine:
     def __init__(self, board: pd.DataFrame, rosters: pd.DataFrame, picks: list[Pick], meta: pd.DataFrame,
-                 pos_value: dict[str, float], user_teams: list[str], settings: Settings):
+                 pos_value: dict[str, float], user_teams: list[str], settings: Settings,
+                 qb_overrides: pd.DataFrame | None = None):
         self.board = board.set_index("pid", drop=False)
         self.rosters = rosters.set_index("pid", drop=False)
         self.picks = picks
@@ -62,7 +64,8 @@ class DraftEngine:
         self.user_teams = list(user_teams)
         self.s = settings
         self.rng = random.Random(settings.seed)
-        self.needs = NeedsModel(rosters)
+        self.needs = NeedsModel(rosters, qb_overrides)
+        self.team_ranks = self._team_boards()
         self.order = sorted((p for p in picks if p.year == DRAFT_YEAR and p.round <= settings.rounds),
                             key=lambda p: p.overall)
         self.idx = 0
@@ -134,12 +137,42 @@ class DraftEngine:
         return self.player(asset)["team"]
 
     # ------------------------------------------------------------------ drafting
+    def _team_boards(self) -> dict[str, pd.Series]:
+        """Each CPU team's own view of the board: consensus rank with team-specific noise.
+
+        Noise scales with how much the source boards disagree on a player (default ~12% when
+        only one board lists him); injured prospects slide on some teams' boards.
+        """
+        rng = np.random.default_rng(self.s.seed)
+        b = self.board
+        rank = b["rank"].astype(float)
+        spread = b["spread"] if "spread" in b else pd.Series(np.nan, index=b.index)
+        sigma = (spread / rank).clip(0.05, 0.45).fillna(0.12)
+        sev = b["injury_severity"].fillna("") if "injury_severity" in b else pd.Series("", index=b.index)
+        shift = sev.map({"major": 0.30, "moderate": 0.08, "minor": 0.02}).fillna(0.0)
+        sigma = sigma + sev.map({"major": 0.15, "moderate": 0.05}).fillna(0.0)
+        if "filler" in b:
+            sigma = sigma.where(~b["filler"].astype(bool), 0.0)
+        out = {}
+        for t in self.meta.index:
+            z = rng.standard_normal(len(b))
+            out[t] = rank * np.exp(shift + sigma * z)
+        return out
+
+    def _team_view(self, team: str, avail: pd.DataFrame) -> pd.DataFrame:
+        view = avail.copy()
+        view["rank"] = self.team_ranks[team].reindex(view.index).values
+        return view
+
     def cpu_target(self, team: str, overall: int):
         avail = self.available_board()
         if avail.empty:
             return None
-        scored = cpu_drafter.score_players(avail, self.needs.team_needs(team), self.pos_value, overall)
-        return scored.iloc[0]
+        scored = cpu_drafter.score_players(self._team_view(team, avail), self.needs.team_needs(team),
+                                           self.pos_value, overall)
+        top = scored.iloc[0].copy()
+        top["rank"] = self.board.at[top["pid"], "rank"]  # report the consensus rank
+        return top
 
     def make_pick(self, pid: str, by_user: bool) -> Selection:
         pick = self.current_pick()
@@ -168,7 +201,8 @@ class DraftEngine:
 
     def cpu_pick(self) -> Selection:
         pick = self.current_pick()
-        pid = cpu_drafter.choose(self.available_board(), self.needs.team_needs(pick.owner), self.pos_value,
+        avail = self._team_view(pick.owner, self.available_board())
+        pid = cpu_drafter.choose(avail, self.needs.team_needs(pick.owner), self.pos_value,
                                  pick.overall, self.s.randomness, self.rng)
         return self.make_pick(pid, by_user=False)
 
