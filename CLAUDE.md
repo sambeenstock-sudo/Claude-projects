@@ -1,54 +1,53 @@
 # CLAUDE.md
 
-This file gives AI assistants (and future contributors) guidance for working in this repository.
-
-## Status: empty repository
-
-This repository currently has no commits, source files, or configuration beyond this file. There is
-no existing codebase structure, build system, or convention set to document yet. This file is a
-starter template — replace each placeholder section below as real content is added, rather than
-leaving it as-is once the project has code.
+Guidance for AI assistants and contributors working in this repository.
 
 ## Project overview
 
-- **Purpose:** TODO — describe what this project is/does.
-- **Status:** newly initialized, pre-first-commit.
+A Python project that predicts fantasy football "league winners": players drafted at positional ADP rank
+24+ who finish top 12 at their position (season-total full PPR). It includes a walk-forward backtest on
+2015–2024 historical drafts. See README.md for the method and current results.
 
 ## Repository structure
 
-TODO — once files exist, document the top-level layout here, e.g.:
-
 ```
-/
-├── src/          # ...
-├── tests/        # ...
-└── ...
+src/leaguewinner/
+  config.py          # constants: thresholds (TOP_N, ADP bands), data URLs, paths
+  data/download.py   # cached HTTP downloads into data/raw/
+  data/adp.py        # FantasyPros ADP CSV parser (repairs malformed rows)
+  data/ids.py        # ADP name -> nflverse gsis_id matching
+  data/stats.py      # nflverse weekly stats, PPR scoring, season totals, week-1 rosters
+  features.py        # FEATURES list + build_dataset() (features from <= t-1, label from t)
+  pipeline.py        # build_historical_dataset() (cached), build_prediction_rows()
+  model.py           # LeagueWinnerModel: logistic + bagged LightGBM average
+  backtest.py        # walk_forward(), summarize() with bootstrap CIs, baselines
+scripts/run_backtest.py     # writes reports/
+scripts/predict_season.py   # score an upcoming season's ADP CSV
+tests/                      # parser/ID unit tests + real-data integrity and no-leakage tests
+reports/                    # committed backtest outputs
+data/raw/                   # download cache (gitignored)
 ```
 
 ## Development setup
 
-TODO — document how to get a working environment, e.g.:
-- Language/runtime and version
-- Install command (`npm install`, `pip install -r requirements.txt`, etc.)
-- How to run the project locally
+- Python >= 3.10. Install with `pip install -e ".[dev]"`.
+- The first run downloads about 150 MB from github.com / raw.githubusercontent.com (nflverse releases and
+  the ADP mirror) and caches it as parquet under `data/raw/`.
+- `data/raw/dataset.parquet` caches the modelling table. Pass `--refresh` to `run_backtest.py` (or
+  delete the file) after changing data or feature code.
 
 ## Common commands
 
-TODO — fill in once tooling exists:
-- Build: `TODO`
-- Test: `TODO`
-- Lint / format: `TODO`
+- Test: `pytest` (about 30s; uses real cached data)
+- Backtest: `python scripts/run_backtest.py [--refresh]`
+- Predict: `python scripts/predict_season.py --season 2026 --adp <FantasyPros ADP csv>`
 
 ## Conventions
 
-TODO — capture project-specific conventions as they're established:
-- Code style / formatting rules
-- Naming conventions
-- Directory/module organization patterns
-- Commit message or branching conventions
-
-## Notes for AI assistants
-
-- This repo has no established patterns yet — don't assume a framework, language, or structure;
-  confirm with the user or infer from newly added files.
-- Update this file as the codebase takes shape so it stays an accurate, comprehensive reference.
+- **No leakage:** features for season t may use only ADP, stats through t-1, bio/draft data, and
+  early-season rosters. `tests/test_data_integrity.py::test_no_future_leakage` enforces this. Keep
+  it passing when adding features, and add new features to `FEATURES` in `features.py`.
+- **No tuning on backtest seasons:** model hyperparameters in `model.py` are fixed up front. Any tuning
+  must happen inside each walk-forward training window (nested), or the reported results become
+  optimistic.
+- Report lift versus the ADP-order baseline with bootstrap CIs, not single numbers.
