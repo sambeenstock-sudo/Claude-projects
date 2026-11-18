@@ -1,0 +1,9 @@
+season,ensemble,logit,gbm,reg_gbm,reg_ridge
+2017,logit+gbm+reg,{'C': 0.1},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 7, 'n_estimators': 500, 'min_child_samples': 40}",{'alpha': 30.0}
+2018,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 15, 'n_estimators': 300, 'min_child_samples': 30}",{'alpha': 300.0}
+2019,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 7, 'n_estimators': 500, 'min_child_samples': 40}",{'alpha': 3.0}
+2020,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 25}",{'alpha': 3.0}
+2021,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}",{'alpha': 30.0}
+2022,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}",{'alpha': 3.0}
+2023,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 25}",{'alpha': 3.0}
+2024,logit+gbm+reg,{'C': 0.03},"{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}","{'num_leaves': 3, 'n_estimators': 200, 'min_child_samples': 20}",{'alpha': 3.0}

@@ -97,6 +97,41 @@ def parse_adp_text(text: str, season: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+FFC_URL = "https://fantasyfootballcalculator.com/api/v1/adp/{fmt}?teams=12&year={year}&position=all"
+FFC_POS = {"QB": "QB", "RB": "RB", "WR": "WR", "TE": "TE", "PK": "K", "DEF": "DST"}
+
+
+def parse_ffc_json(payload: dict, season: int) -> pd.DataFrame:
+    """Convert a Fantasy Football Calculator ADP response into the same schema as
+    :func:`parse_adp_text`. (Written against FFC's documented response format; not exercised
+    against the live API from this environment, where the host is blocked.)"""
+    players = pd.DataFrame(payload["players"])
+    df = pd.DataFrame({
+        "season": season,
+        "adp_name": players["name"],
+        "stray": "",
+        "pos": players["position"].map(FFC_POS),
+        "adp": players["adp"].astype(float),
+        "adp_std": players.get("stdev", pd.Series(np.nan, index=players.index)).astype(float),
+        "adp_n_sources": 1,
+    }).dropna(subset=["pos"])
+    df = df.sort_values("adp").reset_index(drop=True)
+    df["overall_rank"] = np.arange(1, len(df) + 1)
+    df["pos_adp_rank"] = df.groupby("pos")["adp"].rank(method="first").astype(int)
+    return df[["season", "adp_name", "stray", "pos", "pos_adp_rank", "overall_rank", "adp",
+               "adp_std", "adp_n_sources"]]
+
+
+def load_ffc_season(season: int, fmt: str = "ppr") -> pd.DataFrame:
+    """PPR-specific ADP from Fantasy Football Calculator (2010+). Needs network access to
+    fantasyfootballcalculator.com. Enable with ``ADP_SOURCE=ffc``."""
+    import json
+
+    path = raw_path("adp_ffc", f"ffc_{fmt}_{season}.json")
+    cached_download(FFC_URL.format(fmt=fmt, year=season), path)
+    return parse_ffc_json(json.loads(path.read_text()), season)
+
+
 def adp_csv_path(season: int) -> Path:
     return raw_path("adp", f"FantasyPros_{season}_Overall_ADP_Rankings.csv")
 

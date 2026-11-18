@@ -20,6 +20,16 @@ WEEKLY_COLS = [
 ]
 
 
+# nflverse sources disagree on team codes (rosters use ARZ/BLT/CLV/HST/SL in 2015, schedules
+# use SD/OAK/STL, player stats use current codes). Normalize to current franchise codes.
+TEAM_MAP = {"ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU", "SL": "LA", "STL": "LA",
+            "LAR": "LA", "SD": "LAC", "OAK": "LV", "JAC": "JAX", "WSH": "WAS"}
+
+
+def norm_team(s: pd.Series) -> pd.Series:
+    return s.replace(TEAM_MAP)
+
+
 def ppr_points(df: pd.DataFrame) -> pd.Series:
     """Standard full-PPR scoring (4-pt pass TD, -2 INT, -2 fumble lost)."""
     f = lambda c: df[c].fillna(0)  # noqa: E731
@@ -46,6 +56,7 @@ def load_weekly_season(season: int) -> pd.DataFrame:
         df.to_parquet(pq, index=False)
         csv.unlink()
     df = pd.read_parquet(pq)
+    df["team"] = norm_team(df["team"])
     df["ppr"] = ppr_points(df)
     return df
 
@@ -63,7 +74,7 @@ def load_players() -> pd.DataFrame:
         keep = [
             "gsis_id", "display_name", "common_first_name", "first_name", "last_name",
             "football_name", "suffix", "birth_date", "position", "rookie_season",
-            "last_season", "draft_year", "draft_round", "draft_pick", "latest_team",
+            "last_season", "draft_year", "draft_round", "draft_pick", "latest_team", "pfr_id",
         ]
         df[keep].to_parquet(pq, index=False)
         csv.unlink()
@@ -96,7 +107,9 @@ def load_week1_rosters(season: int) -> pd.DataFrame | None:
         first = first.drop_duplicates("gsis_id")[["season", "gsis_id", "team", "position"]]
         first.to_parquet(pq, index=False)
         csv.unlink()
-    return pd.read_parquet(pq)
+    out = pd.read_parquet(pq)
+    out["team"] = norm_team(out["team"])
+    return out
 
 
 def season_totals(weekly: pd.DataFrame) -> pd.DataFrame:

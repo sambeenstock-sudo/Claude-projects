@@ -15,9 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from leaguewinner.backtest import in_band
-from leaguewinner.config import (
-    MAX_POS_ADP_RANK, MIN_POS_ADP_RANK, REPORTS_DIR, TRAIN_MAX_POS_ADP_RANK, TRAIN_MIN_POS_ADP_RANK,
-)
+from leaguewinner.config import MAX_POS_ADP_RANK, MIN_POS_ADP_RANK, REPORTS_DIR
 from leaguewinner.model import LeagueWinnerModel
 from leaguewinner.pipeline import build_historical_dataset, build_prediction_rows
 
@@ -32,12 +30,10 @@ def main() -> None:
     args = ap.parse_args()
 
     hist = build_historical_dataset()
-    train = hist[
-        (hist["season"] < args.season)
-        & hist["league_winner"].notna()
-        & in_band(hist, TRAIN_MIN_POS_ADP_RANK, TRAIN_MAX_POS_ADP_RANK)
-    ]
-    model = LeagueWinnerModel().fit(train, train["league_winner"])
+    # the model applies its own training bands (classifier vs points-over-slot regression)
+    train = hist[(hist["season"] < args.season) & hist["league_winner"].notna()]
+    model = LeagueWinnerModel().fit(train)
+    print("Chosen hyperparameters:", model.params)
 
     rows = build_prediction_rows(args.season, args.adp)
     rows = rows[in_band(rows, MIN_POS_ADP_RANK, MAX_POS_ADP_RANK)].copy()
@@ -46,7 +42,8 @@ def main() -> None:
 
     out = REPORTS_DIR / f"predictions_{args.season}.csv"
     REPORTS_DIR.mkdir(exist_ok=True)
-    cols = ["pos", "adp_name", "team_t", "adp", "pos_adp_rank", "p_model", "p_logit", "p_gbm"]
+    cols = ["pos", "adp_name", "team_t", "adp", "pos_adp_rank", "p_model", "p_logit", "p_gbm",
+            "p_reg", "slot_ppr", "pred_ppr"]
     rows[cols].to_csv(out, index=False)
     pd.set_option("display.width", 200)
     for pos, g in rows.groupby("pos"):

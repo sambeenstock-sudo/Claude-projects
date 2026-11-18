@@ -21,9 +21,13 @@ MAX_POS_ADP_RANK = 60
 TRAIN_MIN_POS_ADP_RANK = 13
 TRAIN_MAX_POS_ADP_RANK = 72
 
-# Historical consensus ADP (FantasyPros overall ADP, 2015-2024), mirrored on GitHub.
-# Pinned to a commit so the backtest is reproducible.
-ADP_YEARS = list(range(2015, 2025))
+import os
+
+# ADP source: "fantasypros" (default; consensus overall ADP 2015-2024 mirrored on GitHub,
+# pinned to a commit so the backtest is reproducible) or "ffc" (Fantasy Football Calculator
+# PPR ADP 2010+, needs network access to fantasyfootballcalculator.com).
+ADP_SOURCE = os.environ.get("ADP_SOURCE", "fantasypros")
+ADP_YEARS = list(range(2015, 2025)) if ADP_SOURCE == "fantasypros" else list(range(2010, 2026))
 ADP_URL = (
     "https://raw.githubusercontent.com/jughkoop/fantasy-football-adps/"
     "62009bf51773d37427da4e07c99d90339ff6e152/FantasyPros_{year}_Overall_ADP_Rankings.csv"
@@ -31,5 +35,5 @@ ADP_URL = (
 
 NFLVERSE_URL = "https://github.com/nflverse/nflverse-data/releases/download"
 
-# First season with stats we pull (one year before the first ADP season, for lag features).
-FIRST_STATS_SEASON = 2013
+# First season with stats we pull (two years before the first ADP season, for lag features).
+FIRST_STATS_SEASON = min(ADP_YEARS) - 2

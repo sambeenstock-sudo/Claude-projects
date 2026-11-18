@@ -2,95 +2,126 @@
 
 Predicts which **late-drafted** players are most likely to become league winners: players drafted at
 **positional ADP rank 24 or later** (e.g. RB24+, WR24+) who finish **top 12 at their position in
-season-total full-PPR points**. Backtested walk-forward on 10 seasons of historical drafts.
+season-total full-PPR points**. Backtested walk-forward on 2015–2024 drafts, both as a ranking problem and
+as full simulated drafts.
 
 ## Approach
 
 - **Unit:** one row per (player, season) in the draft market. The evaluated candidates are positional ADP
-  ranks 24–60 at QB/RB/WR/TE (about 34 per position per season). About 6% of them become league winners,
-  roughly 2 per position per year.
-- **Label:** season-total regular-season PPR ≥ the 12th-best total at the player's ADP position.
-- **Features** (all known before week 1; a test enforces this):
-  - draft market: ADP, positional ADP rank, how much sites disagree
-  - age, experience, draft capital
-  - last season's production and usage: PPR/game, target/carry/air-yards share, WOPR, efficiency (EPA)
-  - in-season role growth: second-half vs first-half PPR/game and opportunity
-  - career-best PPR/game
-  - team change
-  - **vacated targets and carries** on the player's week-1 team
-  - QB change
-  - **same-team, same-position competition as priced by ADP** (how many teammates are drafted ahead,
-    and their age)
-- **Model:** the average of an L2-regularized logistic regression and a seed-bagged shallow LightGBM.
-  Hyperparameters were fixed up front, not tuned on the backtest years.
+  ranks 24–60 at QB/RB/WR/TE. About 7% of them become league winners, roughly 2 per position per year.
+- **Model:** three components, averaged:
+  - `logit`: a regularized logistic regression on the yes/no label (top 12 or not).
+  - `gbm`: a seed-bagged shallow LightGBM classifier on the same label.
+  - `reg`: **points above draft slot**. The target is season PPR minus what the player's ADP slot
+    historically scores (an isotonic curve per position). It trains on *every* drafted player, not just
+    the ~7% who became league winners. Predicted points become P(top 12) through a per-position error
+    model whose spread comes from out-of-fold residuals.
+- **Nested tuning:** each component's hyperparameters are picked by leave-one-season-out CV *inside*
+  each training window. I also tried learning which components to average, but the choice swung from
+  year to year, so the default is a fixed equal average (`select_ensemble=True` enables it).
+- **Features** (all known before week 1; `test_no_future_leakage` enforces this):
+  - **Draft market:** ADP, positional rank, how much sites disagree.
+  - **Bio:** age, experience, draft capital.
+  - **Athletic and college profile:** combine size and speed score, plus college dominator (share of
+    team yards and TDs) and age in the final college season, from cfbfastR play-level data.
+  - **Last season:** PPR/game, usage shares, snap share, efficiency (EPA), second-half role growth, and
+    career-best PPR/game.
+  - **Team context:** vacated targets and carries, QB change, head-coach change, prior pass rate, and
+    **week-1 Vegas implied team points**.
+  - **Role and injury upside:** **week-1 depth-chart rank**, plus the same-position teammate drafted
+    just ahead: how far ahead (ADP gap), his age, his games missed over the last 2 years, and his
+    prior PPR/game.
 - **Backtest:** walk-forward. To score season *Y*, train only on seasons before *Y*, then predict 2017–2024.
-  The model trains on positional ranks 13–72, for more positive examples, and is evaluated on 24–60.
-- **Baselines:** ADP order (the earliest-drafted late player first), last season's PPR/game, and random.
 
 ## Data
 
 - **ADP:** FantasyPros consensus overall ADP 2015–2024, from a GitHub mirror
-  (`jughkoop/fantasy-football-adps`, pinned commit). The files are partly malformed: split apostrophe
-  names, and letters shifted into the Team column. The parser repairs both; see `data/adp.py` and
-  `data/ids.py`. Over 97% of QB/RB/WR/TE in range are matched to nflverse IDs, including every RB and WR
-  in the evaluation band.
-- **Stats, players, rosters:** [nflverse](https://github.com/nflverse/nflverse-data) release files.
-- Stale ADP listings of players who were on no NFL roster in weeks 1–4 (e.g. Tom Brady in 2023 drafts)
-  are excluded from training and evaluation.
+  (`jughkoop/fantasy-football-adps`, pinned commit). The parser repairs malformed rows (split
+  apostrophes, letters shifted into the Team column).
+  - A **Fantasy Football Calculator** loader (PPR-specific ADP, 2010+) is included: set `ADP_SOURCE=ffc`.
+  - That host is blocked in the cloud environment this was built in, so the loader is written against
+    FFC's documented format but untested against the live API.
+- **nflverse:** weekly stats, players, weekly rosters, depth charts, snap counts, schedules (Vegas lines and
+  coaches), combine, and draft picks.
+- **College:** `sportsdataverse/cfbfastR-data` play-level player stats (2014+).
+- **Team codes:** normalized across sources (OAK→LV, SD→LAC, STL→LA, and 2015's ARZ/BLT/CLV/HST/SL).
+- **Stale listings:** ADP entries for players who were on no NFL roster in weeks 1–4 (e.g. Tom Brady in
+  2023 drafts) are excluded.
 
-All downloads are cached under `data/raw/` (gitignored).
+## Results (out-of-sample, 2017–2024, 32 season×position groups, 71 league winners)
 
-## Results (out-of-sample, 2017–2024, 32 season×position groups)
+**Ranking the late-round pool** (top-k per position per season):
 
-| Method | Hits in top-3/pos | Precision@3 | Hits in top-5/pos | Mean avg. precision |
+| Method | Hits@1 | Hits@3 | vs ADP @3 (95% CI) | Mean avg. precision |
 |---|---|---|---|---|
-| **Model** | **16** | **16.7%** | 21 | **0.337** |
-| Logistic only | 17 | 17.7% | 20 | 0.352 |
-| ADP order | 12 | 12.5% | 22 | 0.256 |
-| Last-year PPR/game | 8 | 8.3% | 13 | 0.196 |
-| Random | 4 | 4.2% | 12 | 0.169 |
+| **Ensemble** | 8 | 16 | +4 (−1, +10) | 0.310 |
+| Points-over-slot regression | 7 | **19** | **+7 (0, +14)** | 0.318 |
+| Logistic | **9** | 15 | +3 (−3, +8) | **0.322** |
+| ADP order | 5 | 12 | — | 0.256 |
+| Last-year PPR/game | 1 | 7 | −5 | 0.187 |
+| Random (expected) | 2.1 | 6.2 | −5.8 | 0.165 |
+
+**Equal-cost picking:** within each ADP tier (24–36, 37–48, 49–60) every method picks one player per
+position, so no method can win by taking pricier or cheaper players. The model found 12 league winners
+in 93 picks; ADP order found 7 (+5, CI −1 to +12). Its picks also averaged 117 vs 97 PPR.
+
+**Full draft simulation** (12 teams, 15 rounds, 300 drafts per season; the test team's policy applies
+from round 8):
+
+| Test team's late-round policy | Title rate | Playoff rate |
+|---|---|---|
+| Drafts like everyone else (noisy ADP) | 7.1% | 31% |
+| Disciplined best-available by ADP | **11.4%** | 42% |
+| Model as tiebreaker among 3 best-ADP available | 11.0% | 42% |
+| Model, reaching up to 30 picks | 9.6% | 40% |
+| Model policy chosen walk-forward | 10.1% | 43% |
 
 ![precision at k](reports/precision_at_k.png)
 
-**Reading the results honestly:**
-- The model's **#1 pick per position per year hit 25% of the time, vs 16% for ADP order**. Its edge is
-  concentrated in its top 1–3 picks. By the top 4–5 it is no better than ADP order.
-- Versus ADP: +4 league winners at top-3 (95% bootstrap CI −1 to +9) and an average-precision gain of
-  +0.08 (CI −0.003 to +0.18). The edge is consistent with being real, but with ~70 league winners in
-  the test set it is **not statistically conclusive**.
-- ADP is a strong baseline: the market already prices most of the signal. Naive "last year's
-  production" does much worse than ADP.
-- Probabilities are reasonably calibrated (Brier 0.058), except in the top bin: it predicts about 20%,
-  and about 12% happened.
-- The top features are positional ADP rank, team vacated carries, second-half PPR/game last season,
-  ADP, career-best PPR/game, and ADP disagreement between sites (`reports/feature_importance.csv`).
+### What the evidence says
+
+1. **The model ranks late-round players better than ADP does.** This holds for its top picks, for
+   average precision, and in the equal-cost test. Individual comparisons are borderline significant,
+   because there are only about 70 league winners to test on.
+2. **Predicting points above draft slot is the most useful change.** Across every ablation
+   (`reports/ablation.csv`) the regression component is the best top-3 picker (18–19 hits vs 13–16).
+3. **The new features and nested tuning did not measurably help.** Ablations land within about ±2 hits of
+   each other, which is noise at this sample size. Week-1 depth-chart rank did become the
+   second-most-important feature, after positional ADP rank.
+4. **In a full draft, most of the edge comes from discipline, not the model.** Every policy that sticks
+   to value beats a typical drafter by 3–4 points of title odds. Using the model as a tiebreaker among
+   similarly priced players matches pure best-available-by-ADP but doesn't beat it. Reaching for
+   high-probability players is worse.
+   - Practical use: **draft by value, and use the model to break ties among players at about the same
+     ADP**, not to justify reaches.
 
 ## Usage
 
 ```bash
 pip install -e ".[dev]"
-python scripts/run_backtest.py            # walk-forward backtest -> reports/
+python scripts/run_backtest.py            # walk-forward backtest + draft simulation -> reports/
+python scripts/run_backtest.py --sims 0   # skip the simulation (faster)
 python scripts/predict_season.py --season 2026 --adp FantasyPros_2026_Overall_ADP_Rankings.csv
-pytest                                    # parsing, scoring, labels, and no-leakage tests
+ADP_SOURCE=ffc python scripts/run_backtest.py --refresh   # PPR ADP 2010+ (needs fantasyfootballcalculator.com)
+pytest
 ```
-
-`predict_season.py` takes a FantasyPros "Overall ADP Rankings" CSV export for the upcoming season. It
-trains on all historical seasons and writes `reports/predictions_<season>.csv`.
 
 ## Reports (`reports/`)
 
-- `backtest_summary.csv`: pooled metrics with bootstrap CIs
-- `backtest_by_season.csv`: top-3 hits by season
-- `model_top3_picks_by_season.csv`: the model's picks each year and how they finished
-- `league_winners_and_model_rank.csv`: every actual league winner and where the model ranked them
-- `calibration.csv`, `feature_importance.csv`, `backtest_predictions.csv`, `precision_at_k.png`
+- `BACKTEST.md`: everything below in one readable file
+- `backtest_summary.csv`, `tier_equal_cost.csv`, `backtest_by_season.csv`
+- `draft_simulation.csv`, `draft_simulation_selected_policy.csv`
+- `ablation.csv`: original vs new features, fixed vs tuned hyperparameters
+- `model_top3_picks_by_season.csv`, `league_winners_and_model_rank.csv`, `backtest_predictions.csv`
+- `calibration.csv`, `feature_importance.csv`, `chosen_hyperparameters.csv`, `precision_at_k.png`
 
-## Known limitations / next steps
+## Not done / blocked
 
-- The ADP is a multi-site consensus, not PPR-specific, and the Team column in the source files is stale.
-  A PPR-specific ADP feed (e.g. Fantasy Football Calculator, which this environment can't reach) would
-  be an upgrade.
-- No 2025 ADP in the mirror, so 2025 is not backtested yet. nflverse 2025 stats are already available
-  for 2026 predictions.
-- Ideas: depth-chart and injury data, offensive coordinator changes, Vegas win totals and implied team
-  points, and rookie college production / NFL Combine metrics.
+- **More ADP seasons, PPR-specific ADP, best-ball (Underdog) ADP, and ADP movement during August.**
+  - FFC is blocked by this environment's network policy. Allowing `fantasyfootballcalculator.com` and
+    running with `ADP_SOURCE=ffc` adds 2010–2014 and 2025.
+  - No public historical Underdog or ADP-movement data was found.
+- **Offensive coordinator changes:** no public structured source was found; only head-coach changes
+  are used.
+- **Preseason win totals:** the public dataset found ends in 2022, so week-1 implied points are used
+  instead.

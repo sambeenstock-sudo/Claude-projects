@@ -1,0 +1,17 @@
+variant,component,hits@3,mean_AP,tier_hits
+"v1 features, fixed params",model,16.0,0.316,10.0
+"v1 features, fixed params",logit,16.0,0.345,11.0
+"v1 features, fixed params",gbm,16.0,0.284,8.0
+"v1 features, fixed params",reg (pts over slot),18.0,0.33,12.0
+"v1 features, nested tuning",model,14.0,0.307,11.0
+"v1 features, nested tuning",logit,14.0,0.326,10.0
+"v1 features, nested tuning",gbm,13.0,0.291,9.0
+"v1 features, nested tuning",reg (pts over slot),18.0,0.315,8.0
+"all features, fixed params",model,15.0,0.319,13.0
+"all features, fixed params",logit,15.0,0.307,12.0
+"all features, fixed params",gbm,13.0,0.261,8.0
+"all features, fixed params",reg (pts over slot),19.0,0.319,13.0
+"all features, nested tuning",model,16.0,0.31,12.0
+"all features, nested tuning",logit,15.0,0.322,13.0
+"all features, nested tuning",gbm,13.0,0.271,8.0
+"all features, nested tuning",reg (pts over slot),19.0,0.318,12.0
