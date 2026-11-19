@@ -9,10 +9,13 @@ import requests
 from leaguewinner.config import RAW_DIR
 
 
-def cached_download(url: str, dest: Path, retries: int = 4) -> Path:
-    """Download ``url`` to ``dest`` unless it is already cached. Returns the path."""
+def cached_download(url: str, dest: Path, retries: int = 4, max_age_hours: float | None = None) -> Path:
+    """Download ``url`` to ``dest`` unless it is already cached (and, if ``max_age_hours`` is
+    given, fresher than that). Returns the path."""
     if dest.exists() and dest.stat().st_size > 0:
-        return dest
+        age_h = (time.time() - dest.stat().st_mtime) / 3600
+        if max_age_hours is None or age_h < max_age_hours:
+            return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     last_err: Exception | None = None
     for attempt in range(retries):

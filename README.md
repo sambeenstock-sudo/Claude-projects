@@ -115,6 +115,24 @@ pytest
 - `model_top3_picks_by_season.csv`, `league_winners_and_model_rank.csv`, `backtest_predictions.csv`
 - `calibration.csv`, `feature_importance.csv`, `chosen_hyperparameters.csv`, `precision_at_k.png`
 
+## Sleeper league assistant (in-season)
+
+`python scripts/sleeper_report.py --username <you> --league <league id>` reads a Sleeper league through
+Sleeper's public, read-only API (no password) and writes `reports/league/<id>.html` (gitignored). The
+report covers:
+
+- **your team:** record, contender/rebuilder status, positional strength vs league average, best
+  assets and picks
+- **trade ideas:** deals that help both teams by their own goals (contenders gain points now,
+  rebuilders gain future value), are within 15% on consensus value, and are spread across partners
+- **waiver adds** with drop suggestions, and the easiest drops on your roster
+- **a league table:** every team's status, rest-of-season and dynasty ranks, core age, weak and
+  strong positions
+
+Values come from DynastyProcess / FantasyPros consensus dynasty values (superflex values in 2-QB
+leagues) plus rest-of-season projections. The projections apply your league's scoring to this
+season's nflverse stats. Code lives in `src/leaguewinner/sleeper/`.
+
 ## Not done / blocked
 
 - **More ADP seasons, PPR-specific ADP, best-ball (Underdog) ADP, and ADP movement during August.**

@@ -25,7 +25,11 @@ src/leaguewinner/
                      #   nested leave-one-season-out tuning
   backtest.py        # walk_forward(), summarize(), tier_eval() (equal-cost), baselines
   simulate.py        # 12-team draft + season simulation, draft policies, walk-forward policy pick
+  sleeper/           # in-season Sleeper league assistant: client (read-only API, cached),
+                     #   scoring (league scoring -> nflverse stats), values (dynasty + ROS),
+                     #   league (rosters, picks, lineups, status), advice (trades, waivers), report
 scripts/run_backtest.py     # writes reports/ (incl. BACKTEST.md)
+scripts/sleeper_report.py   # league advice page -> reports/league/<id>.html (gitignored)
 scripts/predict_season.py   # score an upcoming season's ADP CSV
 tests/                      # parser/ID unit tests + real-data integrity and no-leakage tests
 reports/                    # committed backtest outputs
@@ -46,6 +50,7 @@ data/raw/                   # download cache (gitignored)
 - Backtest: `python scripts/run_backtest.py [--refresh] [--sims 0] [--no-tune]` (about 2 min)
 - ADP source: `ADP_SOURCE=fantasypros` (default) or `ffc` (needs fantasyfootballcalculator.com)
 - Predict: `python scripts/predict_season.py --season 2026 --adp <FantasyPros ADP csv>`
+- League advice: `python scripts/sleeper_report.py --username <name> --league <id>` (needs api.sleeper.app)
 
 ## Conventions
 
