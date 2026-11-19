@@ -162,6 +162,9 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
         + ("superflex/2-QB" if lg.superflex else "1-QB") + " values, refreshed weekly.",
         "Rest-of-season points: this season's stats under your league's scoring, weighted toward the "
         "last 3 games, adjusted for injury designations and bye weeks.",
+        "When you're rebuilding, trades offer only healthy veterans (26+ or about to lose value to age) "
+        "and ask contenders only for bench players, taxi players and draft picks, never a current "
+        "starter or one of their top QBs.",
         "Trades must help both teams by their own goals (contenders want points now, rebuilders want "
         "future value) and be within 15% on consensus value. They're starting points for an offer, "
         "not predictions of what a manager will accept.",
@@ -201,8 +204,8 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
   <p><b>Top picks owned:</b> {pick_html}</p>\n  <p class="sub">You own {int((picks["round"] == 1).sum())} first-round and {int((picks["round"] == 2).sum())} second-round picks from 2027-2029.</p>
 </section>
 <section>
-  <h2>Trade ideas</h2>
-  <p class="sub">Ranked by how much they help you. Ages follow each name; "value" is the consensus dynasty value the other manager will see.</p>
+  <h2>{'Sell your veterans' if me['status'] == 'rebuilder' else 'Trade ideas'}</h2>
+  <p class="sub">{'Veterans who help a contender now, for picks and young players. Partners never give up a current starter or one of their top QBs. ' if me['status'] == 'rebuilder' else ''}Ranked by how much they help you. Ages follow each name; "value" is the consensus dynasty value the other manager will see.</p>
   <div class="trades">{trades_html}</div>
 </section>
 <section>

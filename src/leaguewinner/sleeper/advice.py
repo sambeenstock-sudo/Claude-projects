@@ -40,6 +40,17 @@ def _lineup_total(items: list[tuple[str, str, float]], slots: list[str]) -> floa
     return total
 
 
+def _lineup_ids(items: list[tuple[str, str, float]], slots: list[str]) -> set[str]:
+    items = sorted(items, key=lambda x: -x[2])
+    used: set[str] = set()
+    for slot in sorted((s for s in slots if s in SLOT_ELIGIBLE), key=SLOT_ORDER.index):
+        for pid, pos, _ in items:
+            if pid not in used and pos in SLOT_ELIGIBLE[slot]:
+                used.add(pid)
+                break
+    return used
+
+
 def _dyn_total(values: list[float]) -> float:
     v = np.sort(np.asarray(values, dtype=float))[::-1]
     return float((v * DECAY ** np.arange(len(v))).sum())
@@ -61,6 +72,7 @@ class Asset:
     future: float = 0.0   # value two seasons out: age curve + injury history (rebuild lens)
     age: float | None = None
     injury: str = ""
+    ppg: float = 0.0  # projected points per game when healthy
 
     def value_for(self, status: str) -> float:
         """Dynasty value as this team would weigh it: rebuilders look two years out, contenders
@@ -86,7 +98,8 @@ class TeamModel:
         self.assets = {r.sleeper_id: Asset(r.sleeper_id, label(r), r.pos, r.dyn_value, r.ros_points,
                                            r.sleeper_id not in t["taxi"], r.future_value,
                                            None if pd.isna(r.age) else float(r.age),
-                                           r.injury_status if isinstance(r.injury_status, str) else "")
+                                           r.injury_status if isinstance(r.injury_status, str) else "",
+                                           r.proj_ppg)
                        for r in roster.itertuples()}
         for p in lg.picks[lg.picks["owner"] == rid].itertuples():
             # picks only gain value for a rebuilder as the draft nears; treat as worth today's value
@@ -122,7 +135,27 @@ def find_trades(lg: League, my_rid: int, top_mine: int = 18, top_theirs: int = 2
                        key=lambda a: -a.dyn)[:6]
         return players + picks
 
-    mine = pool(me, top_mine)
+    def starters(tm: TeamModel) -> set[str]:
+        """Their healthy-lineup starters (per-game projection, ignoring this week's injuries), so
+        a starting QB who is out short-term still counts as a starter."""
+        ids = _lineup_ids([(a.id, a.pos, a.ppg) for a in tm.assets.values()
+                           if a.pos != "PICK" and a.startable], lg.slots)
+        # QBs are scarce when two can start: also keep the QB who covers byes and injuries
+        n_qb = sum(s_ in ("QB", "SUPER_FLEX") for s_ in lg.slots) + 1
+        qbs = sorted((a for a in tm.assets.values() if a.pos == "QB" and a.startable), key=lambda a: -a.ppg)
+        return ids | {a.id for a in qbs[:n_qb]}
+
+    selling = me.status == "rebuilder"
+    if selling:
+        # sell mode: offer only healthy veterans who are helping now or about to lose value to age
+        mine = sorted((a for a in me.assets.values() if a.pos != "PICK" and a.ros > 0
+                       and a.injury not in INJURED
+                       and ((a.age or 0) >= 26 or a.future < 0.9 * a.dyn)),
+                      key=lambda a: -a.dyn)[:12]
+        shapes = [(1, 1), (1, 2), (1, 3), (2, 2), (2, 3)]
+    else:
+        mine = pool(me, top_mine)
+        shapes = [(1, 1), (2, 1), (1, 2)]
     rows = []
     for rid in lg.teams.index:
         if rid == my_rid:
@@ -130,8 +163,20 @@ def find_trades(lg: League, my_rid: int, top_mine: int = 18, top_theirs: int = 2
         them = TeamModel(lg, rid)
         u_th0 = them.utility(them.assets, norm_ros, norm_dyn)
         ros_th0, dyn_th0 = them.components(them.assets)
-        theirs = pool(them, top_theirs)
-        shapes = [(1, 1), (2, 1), (1, 2)]
+        if them.status != "rebuilder":
+            # teams chasing a title don't give up their current starters
+            protected = starters(them)
+            if selling:
+                their_players = sorted((a for a in them.assets.values()
+                                        if a.pos != "PICK" and a.id not in protected),
+                                       key=lambda a: -a.future)[:12]
+                their_picks = sorted((a for a in them.assets.values() if a.pos == "PICK" and a.dyn >= 40),
+                                     key=lambda a: -a.dyn)[:8]
+                theirs = their_players + their_picks
+            else:
+                theirs = [a for a in pool(them, top_theirs + 8) if a.id not in protected][:top_theirs + 6]
+        else:
+            theirs = pool(them, top_theirs)
         found = []
         for n_give, n_get in shapes:
             for give in combinations(mine, n_give):
