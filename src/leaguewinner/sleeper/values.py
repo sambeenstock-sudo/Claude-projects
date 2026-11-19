@@ -124,9 +124,61 @@ def build_player_table(players_db: dict, scoring: dict, superflex: bool, season:
     pt["exp_games"] = (pt["games_left"] - missed).clip(lower=0)
     pt.loc[pt["team"] == "FA", "exp_games"] = 0.0
     pt["ros_points"] = pt["proj_ppg"] * pt["exp_games"]
+    pt["missed_2y"] = games_missed_recent(pt, weekly, season)
+    pt["future_value"] = pt["dyn_value"] * age_factor(pt["pos"], pt["age"]) * health_factor(
+        pt["missed_2y"], pt["injury_status"])
     pt.attrs["unmodelled_scoring"] = proj.attrs.get("unmodelled_scoring", [])
     pt.attrs["last_stats_week"] = int(weekly["week"].max())
     return pt.drop(columns=["gsis_id_sleeper"])
+
+
+# ----------------------------------------------------------------------------- rebuild lens
+# Position age curves for value two seasons out: (peak age, yearly decline after it).
+AGE_CURVE = {"RB": (25, 0.12), "WR": (27, 0.08), "TE": (28, 0.08), "QB": (30, 0.05)}
+
+
+def age_factor(pos: pd.Series, age: pd.Series, horizon: float = 2.0) -> pd.Series:
+    """Multiplier on today's dynasty value for what the player is worth ``horizon`` seasons out.
+    Past the position's peak, value decays (RBs fastest; QBs also drop faster after 34); before
+    it, a small bonus for appreciation, capped at +9%."""
+    out = []
+    for p, a in zip(pos, age):
+        if pd.isna(a) or p not in AGE_CURVE:
+            out.append(1.0)
+            continue
+        peak, decline = AGE_CURVE[p]
+        future_age = a + horizon
+        if future_age <= peak:
+            out.append(min(1.09, 1 + 0.03 * (peak - future_age)))
+            continue
+        years_past = future_age - max(a, peak)
+        f = (1 - decline) ** years_past
+        if p == "QB" and future_age > 34:
+            f *= 0.85 ** (future_age - max(a, 34))
+        out.append(max(0.2, f))
+    return pd.Series(out, index=pos.index)
+
+
+def health_factor(missed_2y: pd.Series, injury_status: pd.Series) -> pd.Series:
+    """Discount for recent missed games (2% each, max 30%) and a current IR/Out designation."""
+    f = (1 - 0.02 * missed_2y.fillna(0)).clip(lower=0.7)
+    now = injury_status.map({"IR": 0.88, "PUP": 0.88, "Out": 0.96, "Doubtful": 0.98, "Sus": 0.97}).fillna(1.0)
+    return f * now
+
+
+def games_missed_recent(pt: pd.DataFrame, weekly_now: pd.DataFrame, season: int) -> pd.Series:
+    """Games missed last season plus this season so far, for players already in the league."""
+    from leaguewinner.data.stats import load_weekly
+
+    missed = pd.Series(0.0, index=pt.index)
+    for yr, wk in [(season - 1, load_weekly([season - 1])), (season, weekly_now)]:
+        team_games = wk.groupby("team")["week"].nunique()
+        played = wk.groupby("player_id")["week"].nunique()
+        in_league = pt["years_exp"].fillna(0) >= (season - yr)
+        sched = pt["team"].map(team_games).fillna(17 if yr < season else team_games.median())
+        g = pt["gsis_id"].map(played).fillna(0)
+        missed += ((sched - g).clip(lower=0) * in_league).fillna(0)
+    return missed
 
 
 # ----------------------------------------------------------------------------- draft picks

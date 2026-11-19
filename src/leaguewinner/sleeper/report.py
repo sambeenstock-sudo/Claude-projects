@@ -110,7 +110,9 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
 
     status_line = {
         "rebuilder": "You can't realistically make the playoffs, so the advice favors future value: "
-                     "sell points-now veterans to contenders, consolidate, and keep your early picks.",
+                     "sell veterans who help contenders now, for younger players and picks. Your side "
+                     "of every trade is valued two seasons out, with age curves and injury history, "
+                     "and no idea makes your roster older or adds an injured veteran.",
         "contender": "You're in the playoff hunt, so the advice favors points over the rest of the season.",
         "middle": "You're on the bubble; the advice balances points now with future value.",
     }[me["status"]]
@@ -163,6 +165,10 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
         "Trades must help both teams by their own goals (contenders want points now, rebuilders want "
         "future value) and be within 15% on consensus value. They're starting points for an offer, "
         "not predictions of what a manager will accept.",
+        "Rebuild lens (your side when rebuilding): value two seasons out. Running backs lose about 12% "
+        "a year after 25, wide receivers and tight ends about 8% after 27-28, and quarterbacks 5% after 30 "
+        "(faster after 34). Each game missed over the last two seasons costs 2% (up to 30%), and current "
+        "IR costs 12%.",
         "Kickers and defenses aren't evaluated.",
     ])
 
@@ -196,7 +202,7 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
 </section>
 <section>
   <h2>Trade ideas</h2>
-  <p class="sub">Ranked by how much they help you. Values are consensus dynasty values.</p>
+  <p class="sub">Ranked by how much they help you. Ages follow each name; "value" is the consensus dynasty value the other manager will see.</p>
   <div class="trades">{trades_html}</div>
 </section>
 <section>

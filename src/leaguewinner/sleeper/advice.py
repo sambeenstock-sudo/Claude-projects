@@ -55,9 +55,21 @@ class Asset:
     id: str
     label: str
     pos: str          # QB/RB/WR/TE or PICK
-    dyn: float
+    dyn: float        # consensus dynasty value today (what the market / other managers see)
     ros: float
     startable: bool   # False for injured-reserve / taxi (can't start this week)
+    future: float = 0.0   # value two seasons out: age curve + injury history (rebuild lens)
+    age: float | None = None
+    injury: str = ""
+
+    def value_for(self, status: str) -> float:
+        """Dynasty value as this team would weigh it: rebuilders look two years out, contenders
+        at today's value, bubble teams halfway between."""
+        if status == "rebuilder":
+            return self.future
+        if status == "middle":
+            return 0.5 * (self.dyn + self.future)
+        return self.dyn
 
 
 class TeamModel:
@@ -72,21 +84,24 @@ class TeamModel:
             return f"{r.name} ({inj})" if inj in ("IR", "Out", "PUP", "Sus", "Doubtful") else r.name
 
         self.assets = {r.sleeper_id: Asset(r.sleeper_id, label(r), r.pos, r.dyn_value, r.ros_points,
-                                           r.sleeper_id not in t["taxi"])
+                                           r.sleeper_id not in t["taxi"], r.future_value,
+                                           None if pd.isna(r.age) else float(r.age),
+                                           r.injury_status if isinstance(r.injury_status, str) else "")
                        for r in roster.itertuples()}
         for p in lg.picks[lg.picks["owner"] == rid].itertuples():
-            self.assets[p.pick_id] = Asset(p.pick_id, p.label, "PICK", p.dyn_value, 0.0, False)
+            # picks only gain value for a rebuilder as the draft nears; treat as worth today's value
+            self.assets[p.pick_id] = Asset(p.pick_id, p.label, "PICK", p.dyn_value, 0.0, False, p.dyn_value)
 
     def utility(self, assets: dict[str, Asset], norm_ros: float, norm_dyn: float) -> float:
         lineup = _lineup_total([(a.id, a.pos, a.ros) for a in assets.values()
                                 if a.pos != "PICK" and a.startable], self.lg.slots)
-        dyn = _dyn_total([a.dyn for a in assets.values()])
+        dyn = _dyn_total([a.value_for(self.status) for a in assets.values()])
         return self.lam * lineup / norm_ros + (1 - self.lam) * dyn / norm_dyn
 
     def components(self, assets: dict[str, Asset]) -> tuple[float, float]:
         lineup = _lineup_total([(a.id, a.pos, a.ros) for a in assets.values()
                                 if a.pos != "PICK" and a.startable], self.lg.slots)
-        return lineup, _dyn_total([a.dyn for a in assets.values()])
+        return lineup, _dyn_total([a.value_for(self.status) for a in assets.values()])
 
 
 def _norms(lg: League) -> tuple[float, float]:
@@ -126,6 +141,8 @@ def find_trades(lg: League, my_rid: int, top_mine: int = 18, top_theirs: int = 2
                 if pv_give < 150:
                     continue
                 for get in combinations(theirs, n_get):
+                    if me.status == "rebuilder" and not rebuild_ok(give, get):
+                        continue
                     pv_get = package_value([a.dyn for a in get])
                     if abs(pv_give - pv_get) > FAIRNESS * max(pv_give, pv_get):
                         continue
@@ -142,8 +159,8 @@ def find_trades(lg: League, my_rid: int, top_mine: int = 18, top_theirs: int = 2
                     found.append({
                         "partner_roster": rid, "partner": lg.teams.loc[rid, "team_name"],
                         "partner_status": them.status,
-                        "give": " + ".join(a.label for a in give),
-                        "get": " + ".join(a.label for a in get),
+                        "give": " + ".join(_desc(a) for a in give),
+                        "get": " + ".join(_desc(a) for a in get),
                         "give_ids": [a.id for a in give], "get_ids": [a.id for a in get],
                         "give_value": pv_give, "get_value": pv_get,
                         "give_raw": sum(a.dyn for a in give), "get_raw": sum(a.dyn for a in get),
@@ -163,6 +180,34 @@ def find_trades(lg: League, my_rid: int, top_mine: int = 18, top_theirs: int = 2
             if sum(x["partner_roster"] == rid for x in rows) >= per_team:
                 break
     return pd.DataFrame(rows).sort_values("my_gain", ascending=False).reset_index(drop=True) if rows else pd.DataFrame()
+
+
+INJURED = {"IR", "PUP", "Out", "Sus", "Doubtful"}
+
+
+def _desc(a: Asset) -> str:
+    return a.label if a.pos == "PICK" or a.age is None else f"{a.label}, {a.age:.0f}"
+
+
+def _value_age(assets) -> float | None:
+    """Value-weighted age of the players in a package (picks count as age 21)."""
+    pairs = [((a.age if a.age is not None else 25) if a.pos != "PICK" else 21.0, a.dyn) for a in assets]
+    tot = sum(v for _, v in pairs)
+    return sum(a * v for a, v in pairs) / tot if tot else None
+
+
+def rebuild_ok(give, get) -> bool:
+    """Guardrails when I'm rebuilding: never get older, never take on injured veterans, and
+    don't buy players whose value is about to fall off the age cliff."""
+    for a in get:
+        if a.pos == "PICK":
+            continue
+        if a.injury in INJURED and (a.age or 99) > 24:
+            return False
+        if a.future < 0.85 * a.dyn:
+            return False
+    g_age, r_age = _value_age(give), _value_age(get)
+    return g_age is None or r_age is None or r_age <= g_age
 
 
 def _explain(lg: League, r: dict) -> str:
