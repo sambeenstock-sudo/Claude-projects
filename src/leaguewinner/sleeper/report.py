@@ -198,7 +198,7 @@ def render(lg: League, my_rid: int, trades: pd.DataFrame, waivers: pd.DataFrame,
     {bars}
   </div>
   <p><b>Most valuable players:</b> {top_html}</p>
-  <p><b>Top picks owned:</b> {pick_html}</p>
+  <p><b>Top picks owned:</b> {pick_html}</p>\n  <p class="sub">You own {int((picks["round"] == 1).sum())} first-round and {int((picks["round"] == 2).sum())} second-round picks from 2027-2029.</p>
 </section>
 <section>
   <h2>Trade ideas</h2>

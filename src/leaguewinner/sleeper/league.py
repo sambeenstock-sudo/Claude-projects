@@ -165,7 +165,7 @@ def _future_picks(lg: League, traded: list[dict], rounds: int) -> pd.DataFrame:
         orig_name = lg.teams.loc[orig, "team_name"]
         rows.append({"pick_id": f"PICK:{season}:{rnd}:{orig}", "season": season, "round": rnd,
                      "original_roster": orig, "owner": cur, "dyn_value": value,
-                     "label": label + ("" if cur == orig else f" (from {orig_name})")})
+                     "label": f"{orig_name} {label}"})
     return pd.DataFrame(rows)
 
 
