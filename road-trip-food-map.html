@@ -31,7 +31,7 @@ h2{font-size:28px}
 .fig{position:relative;height:clamp(340px,52vw,560px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{paint-order:stroke;stroke:var(--land);stroke-width:4px;stroke-linejoin:round;font-family:Inter,sans-serif}
-.insets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.insets{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
 .inset{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 14px 8px}
 .inset h3{font-size:22px}
 .inset p{margin:2px 0 0;color:var(--mut);font-size:14px}
@@ -66,7 +66,7 @@ svg text.w{stroke:none}
   <div class="top">
    <div>
     <h1>Marlton to New Haven to Arlington: the food run</h1>
-    <p class="sub">10 food stops, Tue Dec 8 to Thu Dec 10, 2026. Tap a numbered stop to jump to it in the schedule.</p>
+    <p class="sub">7 food stops, Tue Dec 8 to Thu Dec 10, 2026. Tap a numbered stop to jump to it in the schedule.</p>
    </div>
    <div class="key">
     <span><i style="background:var(--tue)"></i>Tue drive north</span>
@@ -77,7 +77,6 @@ svg text.w{stroke:none}
   <div class="mapbox"><div class="fig" id="mapfig"><svg id="map" role="img" aria-label="Route map from Marlton NJ to New Haven CT and on to Arlington VA, with numbered food stops"></svg></div></div>
   <div class="insets">
    <div class="inset"><h3>New Haven, around The Study</h3><p>Stops 2 to 5. Everything but Sally's is a short walk.</p><div class="fig"><svg id="nh"></svg></div></div>
-   <div class="inset"><h3>Baltimore, Thursday afternoon</h3><p>Stops 8 to 10, each about 5 minutes' drive from the last.</p><div class="fig"><svg id="bal"></svg></div></div>
   </div>
  </div>
 </header>
@@ -90,8 +89,8 @@ svg text.w{stroke:none}
 
 <footer class="band" style="padding-top:0">
  <div class="wrap notes">
-  <p><b>Hours were checked Dec 7, 2026, but listings conflict for several stops.</b> Call ahead for any stop where timing is tight: Tops (973) 481-0490, Mike's Deli (718) 295-5033, Louis' Lunch (203) 562-5507, Arethusa (203) 390-5114, Mamoun's (203) 562-8444, Faidley's (410) 727-4898, Attman's (410) 563-2666, Thames Street (443) 449-7726.</p>
-  <p><b>Thursday is a lot of food for one person.</b> Plan on half a hero at Mike's (wrap the rest), the full sandwich at John's, the crab cake at Faidley's, Attman's packed to go for Friday, then the lobster roll as dinner.</p>
+  <p><b>Hours were checked Dec 7, 2026, but listings conflict for several stops.</b> Call ahead for any stop where timing is tight: Tops (973) 481-0490, Louis' Lunch (203) 562-5507, Arethusa (203) 390-5114, Mamoun's (203) 562-8444, Faidley's (410) 727-4898.</p>
+  <p><b>Thursday has two stops:</b> a late lunch in Philly and the crab cake in Baltimore. Faidley's closes at 5 pm, so don't leave New Haven much later than 9:30.</p>
   <p><b>Drive times</b> are typical midday estimates. The GWB and Cross Bronx can add 20 to 40 minutes; if Tuesday is running late, get Tops to go instead of sitting down.</p>
   <p><b>Wednesday's Louis' Lunch</b> assumes the giving-back activity ends near The Study. If it's off-site, move Louis' to Tuesday by leaving Marlton at 8:30 and doing Tops to go.</p>
  </div>
@@ -109,14 +108,11 @@ const P={
  3:{name:"Louis' Lunch",ll:[41.3062,-72.9298],d:"wed",addr:"261 Crown St, New Haven, CT"},
  4:{name:"Arethusa Farm Dairy",ll:[41.3077,-72.9302],d:"wed",addr:"1020 Chapel St, New Haven, CT"},
  5:{name:"Mamoun's Falafel",ll:[41.3098,-72.9350],d:"wed",addr:"85 Howe St, New Haven, CT"},
- 6:{name:"Mike's Deli",ll:[40.8546,-73.8882],d:"thu",addr:"2344 Arthur Ave, Bronx, NY"},
- 7:{name:"John's Roast Pork",ll:[39.9213,-75.1456],d:"thu",addr:"14 E Snyder Ave, Philadelphia, PA"},
- 8:{name:"Faidley's Seafood",ll:[39.2918,-76.6213],d:"thu",addr:"203 N Paca St, Baltimore, MD"},
- 9:{name:"Attman's Deli",ll:[39.2900,-76.6034],d:"thu",addr:"1019 E Lombard St, Baltimore, MD"},
- 10:{name:"Thames Street Oyster House",ll:[39.2818,-76.5920],d:"thu",addr:"1728 Thames St, Baltimore, MD"}
+ 6:{name:"John's Roast Pork",ll:[39.9213,-75.1456],d:"thu",addr:"14 E Snyder Ave, Philadelphia, PA"},
+ 7:{name:"Faidley's Seafood",ll:[39.2918,-76.6213],d:"thu",addr:"203 N Paca St, Baltimore, MD"}
 };
 const TUE=[[39.891,-74.922],[39.938,-74.94],[40.13,-74.70],[40.33,-74.50],[40.47,-74.40],[40.58,-74.26],[40.66,-74.18],[40.7505,-74.1627],[40.80,-74.05],[40.8517,-73.9527],[40.842,-73.89],[40.88,-73.82],[40.95,-73.73],[41.02,-73.62],[41.06,-73.52],[41.10,-73.42],[41.14,-73.29],[41.18,-73.17],[41.22,-73.07],[41.27,-72.98],[41.3083,-72.9345]];
-const THU=[[41.3083,-72.9345],[41.27,-72.98],[41.22,-73.07],[41.18,-73.17],[41.14,-73.29],[41.10,-73.42],[41.06,-73.52],[41.02,-73.62],[40.95,-73.73],[40.88,-73.82],[40.842,-73.89],[40.8546,-73.8882],[40.842,-73.89],[40.8517,-73.9527],[40.80,-74.05],[40.66,-74.18],[40.58,-74.26],[40.47,-74.40],[40.33,-74.50],[40.13,-74.72],[40.12,-74.84],[40.08,-74.95],[40.00,-75.07],[39.95,-75.135],[39.9213,-75.1456],[39.875,-75.24],[39.84,-75.37],[39.74,-75.55],[39.66,-75.73],[39.62,-75.86],[39.55,-76.10],[39.49,-76.20],[39.43,-76.36],[39.38,-76.46],[39.31,-76.56],[39.2918,-76.6213],[39.2900,-76.6034],[39.2818,-76.5920],[39.25,-76.65],[39.15,-76.75],[39.03,-76.86],[38.93,-76.94],[38.875,-77.03],[38.8473,-77.0738]];
+const THU=[[41.3083,-72.9345],[41.27,-72.98],[41.22,-73.07],[41.18,-73.17],[41.14,-73.29],[41.10,-73.42],[41.06,-73.52],[41.02,-73.62],[40.95,-73.73],[40.88,-73.82],[40.842,-73.89],[40.8517,-73.9527],[40.80,-74.05],[40.66,-74.18],[40.58,-74.26],[40.47,-74.40],[40.33,-74.50],[40.13,-74.72],[40.12,-74.84],[40.08,-74.95],[40.00,-75.07],[39.95,-75.135],[39.9213,-75.1456],[39.875,-75.24],[39.84,-75.37],[39.74,-75.55],[39.66,-75.73],[39.62,-75.86],[39.55,-76.10],[39.49,-76.20],[39.43,-76.36],[39.38,-76.46],[39.31,-76.56],[39.2918,-76.6213],[39.25,-76.65],[39.15,-76.75],[39.03,-76.86],[38.93,-76.94],[38.875,-77.03],[38.8473,-77.0738]];
 const gmap=p=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+", "+p.addr);
 const DAYS=[
  {id:"tue",title:"Tuesday",date:"Dec 8 · drive north + New Haven",items:[
@@ -135,13 +131,10 @@ const DAYS=[
   {t:"6:00",fixed:1,n:"Holiday dinner and party"},
   {t:"~11:00",s:5,dish:"Falafel sandwich, or the shawarma plate. A New Haven late-night staple since 1977.",meta:"2 min walk. Closes at midnight Sun to Thu, so go before then."}]},
  {id:"thu",title:"Thursday",date:"Dec 10 · drive south",items:[
-  {t:"8:15",fixed:1,n:"Leave The Study",drive:"About 1 hr 25 min, 70 mi, I-95 to the Cross Bronx, exit at Arthur Ave"},
-  {t:"9:40",s:6,dish:"Eggplant or chicken parm hero. Eat half and wrap the rest for later.",meta:"Inside the Arthur Avenue Retail Market. Opens 7:30 am.",drive:"About 2 hr 15 min, 105 mi, via the GWB, NJ Turnpike and I-95 through Philly"},
-  {t:"12:30",s:7,dish:"Roast pork with sharp provolone and spinach, or the cheesesteak many locals rank first in the city.",meta:"I-95 exit 20, 3 min off the highway. Open Tue to Sat.",drive:"About 1 hr 45 min, 100 mi, I-95 south"},
-  {t:"2:55",s:8,dish:"Jumbo lump crab cake, as a platter or on saltines. The reason people drive to Lexington Market.",meta:"Closes 5 pm on Thursday, so this is the stop to protect.",drive:"5 min drive"},
-  {t:"3:45",s:9,dish:"Corned beef on rye, or the Cloak and Dagger (corned beef, coleslaw, Russian). Get it to go.",meta:"On Baltimore's Corned Beef Row since 1915.",drive:"5 min drive to Fells Point"},
-  {t:"4:30",s:10,dish:"Lobster roll on a buttered bun, plus a few raw oysters. Your early dinner.",meta:"Opens 4:30 pm on Thursday; there's no lunch service that day.",drive:"About 1 hr 15 min, 45 mi, at rush hour via the BW Parkway"},
-  {t:"6:45",fixed:1,n:"Arrive at Avalon, Arlington"}]}
+  {t:"9:30",fixed:1,n:"Leave The Study",drive:"About 3 hr, 170 mi, via I-95, the GWB, the NJ Turnpike and I-95 through Philly"},
+  {t:"12:30",s:6,dish:"Roast pork with sharp provolone and spinach, or the cheesesteak many locals rank first in the city.",meta:"I-95 exit 20, 3 min off the highway. Open Tue to Sat.",drive:"About 1 hr 45 min, 100 mi, I-95 south"},
+  {t:"2:55",s:7,dish:"Jumbo lump crab cake, as a platter or on saltines. The reason people drive to Lexington Market.",meta:"Inside Lexington Market, about 7 min off I-95. Closes 5 pm on Thursday.",drive:"About 1 hr 15 min, 45 mi, via the BW Parkway, ahead of most of rush hour"},
+  {t:"4:50",fixed:1,n:"Arrive at Avalon, Arlington"}]}
 ];
 const C={tue:"var(--tue)",wed:"var(--wed)",thu:"var(--thu)"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -167,10 +160,10 @@ function drawMap(){const f=fit(mapS,{w:-77.35,e:-72.55,s:38.72,n:41.5},10),pr=f.
  h+=dot(P.start,narrow?"Marlton":"Start: Marlton","r");
  h+=dot(P.end,narrow?"Arlington":"End: Avalon, Arlington","r");
  const[nx,ny]=pr(P.study.ll);h+=`<g class="pin" data-n="3" style="cursor:pointer"><circle cx="${nx}" cy="${ny}" r="17" fill="var(--wed)" stroke="var(--land)" stroke-width="2"/><text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="13" font-weight="700" class="w" fill="#fff">2–5</text><text x="${nx-22}" y="${ny+28}" text-anchor="end" font-size="14" font-weight="600" fill="var(--ink)">New Haven</text></g>`;
- const[bx,by]=pr(P[9].ll);h+=`<g class="pin" data-n="8" style="cursor:pointer"><circle cx="${bx}" cy="${by}" r="17" fill="var(--thu)" stroke="var(--land)" stroke-width="2"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="13" font-weight="700" class="w" fill="#fff">8–10</text><text x="${narrow?bx+22:bx-24}" y="${narrow?by+22:by+5}" text-anchor="${narrow?"start":"end"}" font-size="14" font-weight="600" fill="var(--ink)">Baltimore</text></g>`;
+ const[bx,by]=pr(P[7].ll);h+=shield(bx,by,7,"var(--thu)",narrow?"Faidley's":"Faidley's, Baltimore","l");
  const[tx,ty]=pr(P[1].ll);h+=shield(tx,ty,1,"var(--tue)",narrow?"":"Tops Diner","l");
- const[mx,my]=pr(P[6].ll);h+=shield(mx,my+4,6,"var(--thu)",narrow?"":"Mike's Deli","r");
- const[jx,jy]=pr(P[7].ll);h+=shield(jx,jy,7,"var(--thu)",narrow?"":"John's Roast Pork","l");
+
+ const[jx,jy]=pr(P[6].ll);h+=shield(jx,jy,6,"var(--thu)",narrow?"":"John's Roast Pork","l");
  mapS.innerHTML=h}
 function drawInset(svg,ids,box,col,base){const f=fit(svg,box,22),pr=f.pr;let h="";
  if(base){const[sx,sy]=pr(P.study.ll);for(const i of ids){const[x,y]=pr(P[i].ll);h+=`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${y}" stroke="var(--mut)" stroke-dasharray="4 4"/>`}
@@ -180,9 +173,9 @@ function drawInset(svg,ids,box,col,base){const f=fit(svg,box,22),pr=f.pr;let h="
   const nm=f.W<380?p.name.split(" ")[0]:p.name;
   h+=shield(x,y,i,c,nm,lft?"l":"r")}
  svg.innerHTML=h}
-const nhS=document.getElementById("nh"),baS=document.getElementById("bal");
-function drawAll(){drawMap();drawInset(nhS,[2,3,4,5],{w:-72.9375,e:-72.9135,s:41.3015,n:41.3112},"var(--wed)",true);drawInset(baS,[8,9,10],{w:-76.627,e:-76.586,s:39.278,n:39.2955},"var(--thu)",false)}
-const ro=new ResizeObserver(drawAll);[mapS,nhS,baS].forEach(s=>ro.observe(s));
+const nhS=document.getElementById("nh");
+function drawAll(){drawMap();drawInset(nhS,[2,3,4,5],{w:-72.9375,e:-72.9135,s:41.3015,n:41.3112},"var(--wed)",true)}
+const ro=new ResizeObserver(drawAll);[mapS,nhS].forEach(s=>ro.observe(s));
 document.addEventListener("click",e=>{const g=e.target.closest(".pin");if(g)go(g.dataset.n)});
 }
 </script>
