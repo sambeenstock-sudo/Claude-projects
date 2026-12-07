@@ -49,7 +49,7 @@ Hours on this list haven't been checked yet. I'll confirm them for your actual d
 26. **Maison Mathis**, Elm St: Belgian **Liège waffles**. Thu breakfast.
 27. **Pantry**, Whitney Ave: a long-time breakfast favorite, known for pancakes and big omelets. Thu breakfast.
 28. **Libby's Italian Pastry Shop**, Wooster St: **cannoli** for dessert after pizza.
-29. **Arethusa Farm Dairy**, Orange St: farm ice cream. Dessert any day.
+29. **Arethusa Farm Dairy**, 1020 Chapel St: farm ice cream. Dessert any day.
 
 ## F. Philadelphia, I-95 through the city (Thu)
 30. ★ **John's Roast Pork** (I-95 Exit 20): **roast pork with sharp provolone and greens**; many locals' top cheesesteak too. 3 min. Closes mid-afternoon.

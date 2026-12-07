@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Haven Food Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE everyday travel: a working trip sheet you glance at between meetings
+   IDEA a highway road atlas page: real state outlines, coloured route lines, shield-numbered stops
+   PICTURE the corridor map from Marlton to New Haven to Arlington, with New Haven and Baltimore close-ups
+   COLOUR white paper ground, pale water, tomato-red Tuesday, deep blue Thursday, amber Wednesday
+   TYPE Barlow Condensed (highway signage) + Inter
+   LAYOUT title row, wide map, two close-ups, then three day columns with hanging times; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181c,#eef0f2);--mut:light-dark(#5d6670,#a3acb6);--water:light-dark(#dcecf6,#16242f);--land:light-dark(#fbfaf6,#1d2125);--line:light-dark(#c9c4b8,#3a4047);--card:light-dark(#f6f5f1,#1a1d21);--tue:#d7261e;--wed:#d98a00;--thu:light-dark(#1d55b8,#5b8ef0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+h2{font-size:28px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 32px}
+.sub{color:var(--mut);margin:6px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+.key span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.key i{display:inline-block;width:26px;height:6px;border-radius:3px}
+.mapbox{margin-top:18px;background:var(--water);border-radius:10px;overflow:hidden}
+.fig{position:relative;height:clamp(340px,52vw,560px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--land);stroke-width:4px;stroke-linejoin:round;font-family:Inter,sans-serif}
+.insets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.inset{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 14px 8px}
+.inset h3{font-size:22px}
+.inset p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.inset .fig{height:250px}
+.inset svg text{stroke:var(--card)}
+svg text.w{stroke:none}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.day h2{padding-bottom:8px;border-bottom:4px solid var(--c)}
+.day .date{display:block;font:600 14px Inter,sans-serif;color:var(--mut);letter-spacing:0;margin-top:4px}
+.ev{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ev .t{font:700 20px/1.2 "Barlow Condensed",sans-serif;white-space:nowrap}
+.ev .n{font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev p{margin:2px 0 0;font-size:15px}
+.ev .meta{color:var(--mut);font-size:14px}
+.ev a{color:var(--c);font-weight:600;font-size:14px;text-decoration-thickness:1px}
+.ev.fixed .n{font-weight:400;color:var(--mut)}
+.ev.fixed .t{color:var(--mut);font-weight:600}
+.ev.hl{background:color-mix(in srgb,var(--c) 12%,transparent);outline:2px solid var(--c);outline-offset:-2px;border-radius:6px}
+.shield{flex:none;display:inline-grid;place-items:center;width:26px;height:28px;font:700 15px "Barlow Condensed",sans-serif;color:#fff;background:var(--c);clip-path:path("M1 3 Q13 -1 25 3 L25 15 Q25 24 13 28 Q1 24 1 15 Z")}
+.drive{grid-column:2;color:var(--mut);font-size:14px;padding:6px 0 0 0}
+.warn{font-size:14px;color:var(--ink);background:color-mix(in srgb,var(--wed) 18%,transparent);border-radius:6px;padding:6px 10px;margin-top:6px}
+.notes{columns:2 320px;column-gap:40px;font-size:15px;color:var(--mut)}
+.notes p{margin:0 0 10px;break-inside:avoid}
+.notes b{color:var(--ink)}
+@media(max-width:900px){.days{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.insets{grid-template-columns:minmax(0,1fr)}.ev{grid-template-columns:4.2em minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Marlton to New Haven to Arlington: the food run</h1>
+    <p class="sub">10 food stops, Tue Dec 8 to Thu Dec 10, 2026. Tap a numbered stop to jump to it in the schedule.</p>
+   </div>
+   <div class="key">
+    <span><i style="background:var(--tue)"></i>Tue drive north</span>
+    <span><i style="background:var(--wed)"></i>Wed in New Haven</span>
+    <span><i style="background:var(--thu)"></i>Thu drive south</span>
+   </div>
+  </div>
+  <div class="mapbox"><div class="fig" id="mapfig"><svg id="map" role="img" aria-label="Route map from Marlton NJ to New Haven CT and on to Arlington VA, with numbered food stops"></svg></div></div>
+  <div class="insets">
+   <div class="inset"><h3>New Haven, around The Study</h3><p>Stops 2 to 5. Everything but Sally's is a short walk.</p><div class="fig"><svg id="nh"></svg></div></div>
+   <div class="inset"><h3>Baltimore, Thursday afternoon</h3><p>Stops 8 to 10, each about 5 minutes' drive from the last.</p><div class="fig"><svg id="bal"></svg></div></div>
+  </div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <div class="days" id="days"></div>
+ </div>
+</main>
+
+<footer class="band" style="padding-top:0">
+ <div class="wrap notes">
+  <p><b>Hours were checked Dec 7, 2026, but listings conflict for several stops.</b> Call ahead for any stop where timing is tight: Tops (973) 481-0490, Mike's Deli (718) 295-5033, Louis' Lunch (203) 562-5507, Arethusa (203) 390-5114, Mamoun's (203) 562-8444, Faidley's (410) 727-4898, Attman's (410) 563-2666, Thames Street (443) 449-7726.</p>
+  <p><b>Thursday is a lot of food for one person.</b> Plan on half a hero at Mike's (wrap the rest), the full sandwich at John's, the crab cake at Faidley's, Attman's packed to go for Friday, then the lobster roll as dinner.</p>
+  <p><b>Drive times</b> are typical midday estimates. The GWB and Cross Bronx can add 20 to 40 minutes; if Tuesday is running late, get Tops to go instead of sitting down.</p>
+  <p><b>Wednesday's Louis' Lunch</b> assumes the giving-back activity ends near The Study. If it's off-site, move Louis' to Tuesday by leaving Marlton at 8:30 and doing Tops to go.</p>
+ </div>
+</footer>
+
+<script>
+{
+const STATES=[{"ab":"MA","rings":[[[-73.263,42.1],[-72.459,42.1],[-71.745,42.1],[-71.6,42.1],[-71.6,42.089],[-71.6,42.046],[-71.6,42.012],[-71.6,41.987],[-71.6,41.944],[-71.6,41.95],[-71.6,41.93],[-71.6,41.858],[-71.6,41.816],[-71.6,41.774],[-71.6,41.744],[-71.6,41.734],[-71.6,41.714],[-71.6,41.752],[-71.6,41.759],[-71.6,41.787],[-71.6,41.809],[-71.6,41.877],[-71.6,41.929],[-71.6,41.902],[-71.6,41.986],[-71.6,42.033],[-71.6,42.062],[-71.6,42.056],[-71.6,42.023],[-71.6,42.073],[-71.6,42.083],[-71.6,42.067],[-71.6,42.017],[-71.6,41.912],[-71.6,41.809],[-71.6,41.692],[-71.6,41.581],[-71.6,41.543],[-71.6,41.551],[-71.6,41.647],[-71.6,41.667],[-71.6,41.628],[-71.6,41.635],[-71.6,41.611],[-71.6,41.605],[-71.6,41.552],[-71.6,41.543],[-71.6,41.486],[-71.6,41.446],[-71.6,41.422],[-71.6,41.409],[-71.6,41.432],[-71.6,41.461],[-71.6,41.501],[-71.6,41.543],[-71.6,41.578],[-71.6,41.678],[-71.6,41.713],[-71.6,41.736],[-71.6,41.685],[-71.6,41.697],[-71.6,41.654],[-71.6,41.629],[-71.6,41.62],[-71.6,41.578],[-71.6,41.54],[-71.6,41.515],[-71.6,41.495],[-71.6,41.51],[-71.6,41.498],[-71.6,41.66],[-71.6,41.675],[-71.6,41.711],[-71.6,41.752],[-71.6,41.78],[-71.6,41.828],[-71.6,41.898],[-71.6,42.019],[-71.799,42.008],[-71.802,42.023],[-72.527,42.035],[-72.606,42.031],[-72.757,42.036],[-72.768,42.003],[-72.818,41.998],[-72.815,42.036],[-73.008,42.039],[-73.432,42.051],[-73.486,42.05],[-73.507,42.086],[-73.385,42.1],[-73.263,42.1]]]},{"ab":"NJ","rings":[[[-75.56,39.63],[-75.51,39.686],[-75.478,39.713],[-75.46,39.766],[-75.417,39.802],[-75.356,39.84],[-75.219,39.861],[-75.13,39.9],[-75.13,39.959],[-75.072,39.981],[-75.047,40.009],[-74.925,40.071],[-74.86,40.084],[-74.817,40.127],[-74.781,40.121],[-74.72,40.154],[-74.771,40.215],[-74.842,40.25],[-74.868,40.295],[-74.943,40.341],[-74.968,40.4],[-75.058,40.416],[-75.072,40.455],[-75.065,40.536],[-75.101,40.568],[-75.162,40.564],[-75.194,40.576],[-75.201,40.647],[-75.176,40.673],[-75.205,40.692],[-75.173,40.778],[-75.133,40.773],[-75.051,40.871],[-75.137,40.974],[-75.09,41.015],[-75.026,41.04],[-74.968,41.088],[-74.982,41.109],[-74.921,41.139],[-74.882,41.181],[-74.832,41.287],[-74.753,41.346],[-74.695,41.358],[-74.379,41.209],[-73.906,40.998],[-73.895,40.981],[-73.967,40.821],[-74.01,40.765],[-74.024,40.709],[-74.046,40.69],[-74.071,40.661],[-74.204,40.631],[-74.218,40.559],[-74.25,40.545],[-74.261,40.502],[-74.261,40.465],[-74.193,40.441],[-74.135,40.456],[-74.049,40.419],[-73.999,40.411],[-73.985,40.449],[-73.97,40.371],[-73.981,40.28],[-74.031,40.123],[-74.078,39.911],[-74.096,39.762],[-74.239,39.555],[-74.279,39.514],[-74.311,39.506],[-74.3,39.479],[-74.336,39.432],[-74.408,39.378],[-74.412,39.361],[-74.523,39.314],[-74.638,39.221],[-74.713,39.12],[-74.792,38.992],[-74.864,38.94],[-74.932,38.928],[-74.972,38.94],[-74.95,39.016],[-74.896,39.099],[-74.886,39.158],[-74.961,39.19],[-75.026,39.194],[-75.047,39.215],[-75.112,39.213],[-75.137,39.182],[-75.169,39.202],[-75.176,39.243],[-75.241,39.274],[-75.252,39.3],[-75.288,39.29],[-75.341,39.348],[-75.366,39.341],[-75.431,39.391],[-75.467,39.439],[-75.535,39.461],[-75.514,39.581],[-75.557,39.606],[-75.56,39.63]]]},{"ab":"PA","rings":[[[-78.2,41.978],[-78.2,42.03],[-78.2,42.094],[-78.2,42.1],[-78.2,42],[-77.997,41.998],[-77.125,41.999],[-76.748,42.002],[-76.35,41.998],[-75.743,41.998],[-75.359,41.999],[-75.309,41.949],[-75.291,41.952],[-75.262,41.866],[-75.209,41.87],[-75.112,41.84],[-75.076,41.798],[-75.104,41.771],[-75.054,41.753],[-75.047,41.616],[-75.076,41.606],[-74.986,41.509],[-74.982,41.48],[-74.943,41.484],[-74.889,41.456],[-74.896,41.44],[-74.807,41.443],[-74.796,41.424],[-74.738,41.431],[-74.742,41.405],[-74.695,41.358],[-74.753,41.346],[-74.832,41.287],[-74.882,41.181],[-74.921,41.139],[-74.982,41.109],[-74.968,41.088],[-75.026,41.04],[-75.09,41.015],[-75.137,40.974],[-75.051,40.871],[-75.133,40.773],[-75.173,40.778],[-75.205,40.692],[-75.176,40.673],[-75.201,40.647],[-75.194,40.576],[-75.162,40.564],[-75.101,40.568],[-75.065,40.536],[-75.072,40.455],[-75.058,40.416],[-74.968,40.4],[-74.943,40.341],[-74.868,40.295],[-74.842,40.25],[-74.771,40.215],[-74.72,40.154],[-74.781,40.121],[-74.817,40.127],[-74.86,40.084],[-74.925,40.071],[-75.047,40.009],[-75.072,39.981],[-75.13,39.959],[-75.13,39.9],[-75.219,39.861],[-75.356,39.84],[-75.417,39.802],[-75.499,39.834],[-75.578,39.839],[-75.664,39.822],[-75.718,39.792],[-75.79,39.722],[-76.569,39.721],[-76.992,39.72],[-77.534,39.72],[-78.2,39.723],[-78.2,40.639],[-78.2,41.978]]]},{"ab":"CT","rings":[[[-73.486,42.05],[-73.432,42.051],[-73.008,42.039],[-72.815,42.036],[-72.818,41.998],[-72.768,42.003],[-72.757,42.036],[-72.606,42.031],[-72.527,42.035],[-71.802,42.023],[-71.799,42.008],[-71.799,41.916],[-71.788,41.725],[-71.788,41.596],[-71.799,41.417],[-71.842,41.41],[-71.831,41.345],[-71.86,41.32],[-71.885,41.336],[-71.946,41.338],[-72.021,41.317],[-72.086,41.32],[-72.133,41.299],[-72.19,41.323],[-72.212,41.291],[-72.387,41.261],[-72.398,41.279],[-72.452,41.279],[-72.549,41.25],[-72.57,41.268],[-72.664,41.269],[-72.689,41.247],[-72.753,41.267],[-72.897,41.243],[-72.908,41.295],[-72.94,41.28],[-73.008,41.21],[-73.051,41.21],[-73.13,41.147],[-73.177,41.167],[-73.263,41.117],[-73.288,41.128],[-73.371,41.104],[-73.353,41.085],[-73.389,41.058],[-73.493,41.048],[-73.572,41.002],[-73.604,41.015],[-73.658,40.985],[-73.654,41.013],[-73.726,41.101],[-73.482,41.212],[-73.55,41.296],[-73.536,41.434],[-73.518,41.688],[-73.486,42.05]]]},{"ab":"DE","rings":[[[-75.79,39.722],[-75.718,39.792],[-75.664,39.822],[-75.578,39.839],[-75.499,39.834],[-75.417,39.802],[-75.46,39.766],[-75.478,39.713],[-75.51,39.686],[-75.532,39.692],[-75.611,39.622],[-75.603,39.589],[-75.564,39.562],[-75.56,39.52],[-75.589,39.496],[-75.589,39.461],[-75.539,39.416],[-75.514,39.366],[-75.438,39.313],[-75.402,39.255],[-75.392,39.205],[-75.41,39.175],[-75.402,39.067],[-75.345,39.025],[-75.32,38.988],[-75.313,38.925],[-75.191,38.807],[-75.133,38.782],[-75.097,38.803],[-75.083,38.772],[-75.065,38.661],[-75.051,38.451],[-75.428,38.452],[-75.693,38.46],[-75.7,38.522],[-75.79,39.648],[-75.79,39.722]]]},{"ab":"DC","rings":[[[-77.118,38.934],[-77.043,38.994],[-76.91,38.893],[-77.039,38.792],[-77.039,38.872],[-77.118,38.934]]]},{"ab":"MD","rings":[[[-76.397,38.771],[-76.379,38.788],[-76.361,38.749],[-76.397,38.771]],[[-78.2,39.721],[-77.534,39.72],[-76.992,39.72],[-76.569,39.721],[-75.79,39.722],[-75.79,39.648],[-75.7,38.522],[-75.693,38.46],[-75.428,38.452],[-75.051,38.451],[-75.054,38.414],[-75.087,38.324],[-75.104,38.311],[-75.176,38.3],[-75.241,38.3],[-75.625,38.3],[-75.646,38.3],[-75.668,38.3],[-75.715,38.3],[-75.783,38.3],[-75.862,38.3],[-75.894,38.3],[-75.873,38.3],[-75.812,38.3],[-75.873,38.3],[-75.865,38.3],[-75.826,38.3],[-75.901,38.3],[-75.944,38.3],[-75.959,38.3],[-75.941,38.3],[-75.847,38.3],[-75.869,38.3],[-75.901,38.3],[-75.916,38.3],[-75.862,38.36],[-75.916,38.339],[-75.941,38.3],[-75.969,38.3],[-76.009,38.312],[-75.969,38.32],[-75.973,38.366],[-76.002,38.374],[-76.016,38.332],[-76.048,38.304],[-76.027,38.3],[-76.059,38.3],[-76.074,38.3],[-76.135,38.3],[-76.167,38.3],[-76.224,38.314],[-76.257,38.325],[-76.249,38.362],[-76.336,38.492],[-76.264,38.504],[-76.246,38.537],[-76.275,38.531],[-76.307,38.575],[-76.278,38.61],[-76.235,38.628],[-76.214,38.607],[-76.17,38.629],[-76.167,38.598],[-76.088,38.591],[-76.041,38.557],[-76.027,38.566],[-76.084,38.625],[-76.145,38.637],[-76.174,38.673],[-76.199,38.67],[-76.257,38.737],[-76.275,38.713],[-76.318,38.73],[-76.321,38.679],[-76.346,38.686],[-76.336,38.773],[-76.271,38.852],[-76.221,38.813],[-76.192,38.822],[-76.203,38.928],[-76.232,38.943],[-76.293,38.902],[-76.336,38.906],[-76.332,38.865],[-76.375,38.85],[-76.361,38.939],[-76.303,39.026],[-76.278,38.982],[-76.203,38.973],[-76.163,39],[-76.185,39.046],[-76.145,39.093],[-76.203,39.085],[-76.214,39.041],[-76.199,39.014],[-76.242,39.029],[-76.232,39.083],[-76.253,39.134],[-76.278,39.146],[-76.221,39.262],[-76.178,39.298],[-76.185,39.319],[-76.135,39.341],[-76.109,39.372],[-76.002,39.367],[-76.041,39.388],[-75.977,39.448],[-76.013,39.453],[-75.969,39.558],[-76.095,39.537],[-76.117,39.496],[-76.074,39.475],[-76.059,39.448],[-76.102,39.436],[-76.224,39.353],[-76.249,39.379],[-76.224,39.426],[-76.253,39.45],[-76.253,39.412],[-76.285,39.368],[-76.257,39.339],[-76.282,39.299],[-76.303,39.382],[-76.357,39.394],[-76.336,39.305],[-76.364,39.312],[-76.386,39.276],[-76.343,39.257],[-76.418,39.219],[-76.443,39.195],[-76.49,39.202],[-76.497,39.225],[-76.576,39.264],[-76.565,39.225],[-76.533,39.213],[-76.526,39.178],[-76.429,39.132],[-76.422,39.074],[-76.44,39.053],[-76.393,39.012],[-76.476,38.973],[-76.45,38.941],[-76.461,38.907],[-76.494,38.91],[-76.519,38.863],[-76.497,38.817],[-76.558,38.768],[-76.526,38.725],[-76.533,38.678],[-76.511,38.616],[-76.519,38.539],[-76.494,38.483],[-76.415,38.414],[-76.386,38.361],[-76.418,38.323],[-76.468,38.329],[-76.436,38.3],[-76.404,38.311],[-76.375,38.3],[-76.4,38.3],[-76.386,38.3],[-76.321,38.3],[-76.339,38.3],[-76.321,38.3],[-76.354,38.3],[-76.393,38.3],[-76.422,38.3],[-76.44,38.3],[-76.468,38.3],[-76.476,38.3],[-76.501,38.3],[-76.529,38.3],[-76.547,38.3],[-76.59,38.3],[-76.673,38.3],[-76.799,38.3],[-76.827,38.347],[-76.856,38.359],[-76.87,38.332],[-76.835,38.3],[-76.842,38.3],[-76.921,38.3],[-76.928,38.321],[-76.974,38.347],[-77.018,38.445],[-77.089,38.408],[-77.208,38.36],[-77.251,38.383],[-77.276,38.482],[-77.237,38.552],[-77.183,38.601],[-77.111,38.627],[-77.129,38.635],[-77.132,38.674],[-77.107,38.697],[-77.043,38.719],[-77.039,38.792],[-76.91,38.893],[-77.043,38.994],[-77.118,38.934],[-77.15,38.966],[-77.222,38.971],[-77.251,38.986],[-77.247,39.027],[-77.341,39.063],[-77.463,39.076],[-77.484,39.109],[-77.52,39.121],[-77.516,39.17],[-77.484,39.186],[-77.459,39.228],[-77.542,39.265],[-77.563,39.304],[-77.617,39.303],[-77.674,39.324],[-77.721,39.322],[-77.757,39.334],[-77.735,39.388],[-77.753,39.425],[-77.786,39.435],[-77.778,39.463],[-77.847,39.499],[-77.89,39.558],[-77.832,39.571],[-77.832,39.603],[-77.883,39.599],[-77.944,39.619],[-78.008,39.602],[-78.037,39.636],[-78.098,39.678],[-78.184,39.695],[-78.2,39.621],[-78.2,39.64],[-78.2,39.609],[-78.2,39.618],[-78.2,39.591],[-78.2,39.549],[-78.2,39.517],[-78.2,39.536],[-78.2,39.564],[-78.2,39.586],[-78.2,39.602],[-78.2,39.614],[-78.2,39.622],[-78.2,39.487],[-78.2,39.44],[-78.2,39.471],[-78.2,39.408],[-78.2,39.357],[-78.2,39.299],[-78.2,39.212],[-78.2,39.206],[-78.2,39.721]]]},{"ab":"NY","rings":[[[-72.036,41.255],[-72.025,41.271],[-71.928,41.29],[-72.003,41.253],[-72.036,41.255]],[[-72.143,41.098],[-72.125,41.115],[-72.086,41.102],[-72.086,41.059],[-72.107,41.089],[-72.143,41.098]],[[-72.215,41.183],[-72.158,41.197],[-72.201,41.16],[-72.215,41.183]],[[-74.071,40.661],[-74.053,40.603],[-74.085,40.57],[-74.222,40.503],[-74.261,40.502],[-74.25,40.545],[-74.218,40.559],[-74.204,40.631],[-74.071,40.661]],[[-78.2,42.1],[-78.105,42.1],[-77.796,42.1],[-77.714,42.1],[-77.66,42.1],[-77.577,42.1],[-77.534,42.1],[-77.391,42.1],[-77.265,42.1],[-77.111,42.1],[-77.036,42.1],[-76.953,42.1],[-76.903,42.1],[-76.795,42.1],[-76.73,42.1],[-76.698,42.1],[-76.63,42.1],[-76.522,42.1],[-76.486,42.1],[-76.418,42.1],[-76.368,42.1],[-76.296,42.1],[-76.235,42.1],[-76.203,42.1],[-76.196,42.1],[-76.228,42.1],[-76.3,42.1],[-76.26,42.1],[-76.21,42.1],[-76.203,42.1],[-76.127,42.1],[-76.138,42.1],[-76.206,42.1],[-76.285,42.1],[-76.267,42.1],[-76.321,42.1],[-76.375,42.1],[-76.314,42.1],[-76.246,42.1],[-76.163,42.1],[-76.099,42.1],[-76.002,42.1],[-75.969,42.1],[-75.912,42.1],[-75.822,42.1],[-75.808,42.1],[-75.765,42.1],[-75.618,42.1],[-75.506,42.1],[-75.305,42.1],[-75.065,42.1],[-74.972,42.1],[-74.907,42.1],[-74.828,42.1],[-74.731,42.1],[-74.663,42.1],[-74.336,42.1],[-74.146,42.1],[-73.762,42.1],[-73.676,42.1],[-73.342,42.1],[-73.364,42.1],[-73.378,42.1],[-73.331,42.1],[-73.367,42.1],[-73.374,42.1],[-73.389,42.1],[-73.374,42.1],[-73.306,42.1],[-73.292,42.1],[-73.335,42.1],[-73.31,42.1],[-73.324,42.1],[-73.392,42.1],[-73.41,42.1],[-73.439,42.1],[-73.407,42.1],[-73.374,42.1],[-73.392,42.1],[-73.349,42.1],[-73.407,42.1],[-73.432,42.1],[-73.396,42.1],[-73.371,42.1],[-73.303,42.1],[-73.295,42.1],[-73.249,42.1],[-73.256,42.1],[-73.278,42.1],[-73.292,42.1],[-73.263,42.1],[-73.385,42.1],[-73.507,42.086],[-73.486,42.05],[-73.518,41.688],[-73.536,41.434],[-73.55,41.296],[-73.482,41.212],[-73.726,41.101],[-73.654,41.013],[-73.658,40.985],[-73.683,40.949],[-73.758,40.913],[-73.766,40.845],[-73.812,40.846],[-73.78,40.795],[-73.715,40.87],[-73.676,40.857],[-73.64,40.893],[-73.565,40.916],[-73.5,40.918],[-73.486,40.946],[-73.407,40.92],[-73.4,40.956],[-73.367,40.932],[-73.295,40.925],[-73.231,40.905],[-73.148,40.929],[-73.141,40.966],[-73.08,40.973],[-73.044,40.962],[-72.775,40.965],[-72.635,40.982],[-72.585,40.998],[-72.477,41.052],[-72.445,41.086],[-72.402,41.097],[-72.355,41.14],[-72.28,41.158],[-72.237,41.157],[-72.301,41.112],[-72.334,41.107],[-72.28,41.08],[-72.262,41.042],[-72.201,41.032],[-72.161,41.054],[-72.104,40.992],[-72.05,41.006],[-71.967,41.048],[-71.96,41.072],[-71.899,41.081],[-71.856,41.071],[-71.874,41.053],[-72.115,40.972],[-72.395,40.866],[-72.574,40.813],[-72.865,40.733],[-73.055,40.666],[-73.209,40.631],[-73.306,40.621],[-73.328,40.633],[-73.557,40.582],[-73.776,40.59],[-73.942,40.543],[-73.931,40.576],[-74.013,40.574],[-74.003,40.596],[-74.042,40.629],[-74.017,40.659],[-74.046,40.69],[-74.024,40.709],[-74.01,40.765],[-73.967,40.821],[-73.895,40.981],[-73.906,40.998],[-74.379,41.209],[-74.695,41.358],[-74.742,41.405],[-74.738,41.431],[-74.796,41.424],[-74.807,41.443],[-74.896,41.44],[-74.889,41.456],[-74.943,41.484],[-74.982,41.48],[-74.986,41.509],[-75.076,41.606],[-75.047,41.616],[-75.054,41.753],[-75.104,41.771],[-75.076,41.798],[-75.112,41.84],[-75.209,41.87],[-75.262,41.866],[-75.291,41.952],[-75.309,41.949],[-75.359,41.999],[-75.743,41.998],[-76.35,41.998],[-76.748,42.002],[-77.125,41.999],[-77.997,41.998],[-78.2,42],[-78.2,42.1]]]},{"ab":"VA","rings":[[[-78.2,38.3],[-78.2,38.38],[-78.2,38.432],[-78.2,38.488],[-78.2,38.591],[-78.2,38.551],[-78.2,38.457],[-78.2,38.412],[-78.2,38.493],[-78.2,38.611],[-78.2,38.66],[-78.2,38.72],[-78.2,38.791],[-78.2,38.85],[-78.2,38.763],[-78.2,38.875],[-78.2,38.936],[-78.2,38.905],[-78.2,38.926],[-78.2,38.982],[-78.2,38.964],[-78.2,39.018],[-78.2,39.032],[-78.2,39.108],[-78.2,39.114],[-78.2,39.167],[-78.2,39.198],[-78.2,39.244],[-78.2,39.257],[-78.2,39.348],[-78.2,39.358],[-78.2,39.389],[-78.2,39.413],[-78.2,39.466],[-78.109,39.312],[-77.829,39.133],[-77.753,39.283],[-77.721,39.322],[-77.674,39.324],[-77.617,39.303],[-77.563,39.304],[-77.542,39.265],[-77.459,39.228],[-77.484,39.186],[-77.516,39.17],[-77.52,39.121],[-77.484,39.109],[-77.463,39.076],[-77.341,39.063],[-77.247,39.027],[-77.251,38.986],[-77.222,38.971],[-77.15,38.966],[-77.118,38.934],[-77.039,38.872],[-77.039,38.792],[-77.043,38.719],[-77.107,38.697],[-77.132,38.674],[-77.129,38.635],[-77.201,38.617],[-77.247,38.635],[-77.247,38.591],[-77.312,38.494],[-77.326,38.449],[-77.319,38.384],[-77.265,38.333],[-77.161,38.346],[-77.14,38.368],[-77.086,38.368],[-77.043,38.401],[-77.01,38.375],[-77.032,38.311],[-76.964,38.3],[-76.838,38.3],[-76.748,38.3],[-76.723,38.3],[-76.702,38.3],[-76.616,38.3],[-76.601,38.3],[-76.544,38.3],[-76.515,38.3],[-76.468,38.3],[-76.415,38.3],[-76.343,38.3],[-76.235,38.3],[-76.253,38.3],[-76.307,38.3],[-76.314,38.3],[-76.3,38.3],[-76.339,38.3],[-76.293,38.3],[-76.361,38.3],[-76.472,38.3],[-76.511,38.3],[-76.537,38.3],[-76.583,38.3],[-76.651,38.3],[-76.68,38.3],[-76.723,38.3],[-76.799,38.3],[-76.838,38.3],[-76.852,38.3],[-76.899,38.3],[-76.906,38.3],[-76.806,38.3],[-76.734,38.3],[-76.68,38.3],[-76.619,38.3],[-76.583,38.3],[-76.544,38.3],[-76.436,38.3],[-76.411,38.3],[-76.3,38.3],[-76.35,38.3],[-76.307,38.3],[-76.293,38.3],[-76.264,38.3],[-76.246,38.3],[-76.275,38.3],[-76.339,38.3],[-76.415,38.3],[-76.447,38.3],[-76.407,38.3],[-76.382,38.3],[-76.35,38.3],[-76.429,38.3],[-76.494,38.3],[-76.472,38.3],[-76.393,38.3],[-76.4,38.3],[-76.35,38.3],[-76.336,38.3],[-76.293,38.3],[-76.271,38.3],[-76.303,38.3],[-76.318,38.3],[-76.375,38.3],[-76.429,38.3],[-76.465,38.3],[-76.569,38.3],[-76.619,38.3],[-76.605,38.3],[-76.651,38.3],[-76.73,38.3],[-76.759,38.3],[-76.795,38.3],[-76.86,38.3],[-76.874,38.3],[-76.949,38.3],[-76.91,38.3],[-76.867,38.3],[-76.802,38.3],[-76.748,38.3],[-76.716,38.3],[-76.687,38.3],[-76.659,38.3],[-76.576,38.3],[-76.486,38.3],[-76.386,38.3],[-76.354,38.3],[-76.318,38.3],[-76.328,38.3],[-76.267,38.3],[-76.221,38.3],[-76.095,38.3],[-76.034,38.3],[-75.995,38.3],[-75.966,38.3],[-75.923,38.3],[-75.891,38.3],[-75.865,38.3],[-76.375,38.3],[-76.806,38.3],[-76.917,38.3],[-77.298,38.3],[-78.2,38.3]]]},{"ab":"RI","rings":[[[-71.612,41.16],[-71.6,41.229],[-71.6,41.217],[-71.6,41.151],[-71.612,41.16]],[[-71.86,41.32],[-71.831,41.345],[-71.842,41.41],[-71.799,41.417],[-71.788,41.596],[-71.788,41.725],[-71.799,41.916],[-71.799,42.008],[-71.6,42.019],[-71.6,41.893],[-71.6,41.828],[-71.6,41.78],[-71.6,41.752],[-71.6,41.711],[-71.6,41.672],[-71.6,41.637],[-71.6,41.673],[-71.6,41.703],[-71.6,41.749],[-71.6,41.784],[-71.6,41.673],[-71.6,41.688],[-71.6,41.654],[-71.6,41.59],[-71.6,41.58],[-71.6,41.535],[-71.6,41.473],[-71.6,41.434],[-71.6,41.371],[-71.623,41.361],[-71.72,41.332],[-71.856,41.306],[-71.86,41.32]]]}];
+const P={
+ start:{name:"Start: Marlton",ll:[39.891,-74.922]},
+ study:{name:"The Study at Yale",ll:[41.3083,-72.9345],addr:"1157 Chapel St, New Haven, CT"},
+ end:{name:"End: Avalon, Arlington",ll:[38.8473,-77.0738],addr:"2350 26th Ct S, Arlington, VA"},
+ 1:{name:"Tops Diner",ll:[40.7505,-74.1627],d:"tue",addr:"500 Passaic Ave, East Newark, NJ"},
+ 2:{name:"Sally's Apizza",ll:[41.3030,-72.9164],d:"tue",addr:"237 Wooster St, New Haven, CT"},
+ 3:{name:"Louis' Lunch",ll:[41.3062,-72.9298],d:"wed",addr:"261 Crown St, New Haven, CT"},
+ 4:{name:"Arethusa Farm Dairy",ll:[41.3077,-72.9302],d:"wed",addr:"1020 Chapel St, New Haven, CT"},
+ 5:{name:"Mamoun's Falafel",ll:[41.3098,-72.9350],d:"wed",addr:"85 Howe St, New Haven, CT"},
+ 6:{name:"Mike's Deli",ll:[40.8546,-73.8882],d:"thu",addr:"2344 Arthur Ave, Bronx, NY"},
+ 7:{name:"John's Roast Pork",ll:[39.9213,-75.1456],d:"thu",addr:"14 E Snyder Ave, Philadelphia, PA"},
+ 8:{name:"Faidley's Seafood",ll:[39.2918,-76.6213],d:"thu",addr:"203 N Paca St, Baltimore, MD"},
+ 9:{name:"Attman's Deli",ll:[39.2900,-76.6034],d:"thu",addr:"1019 E Lombard St, Baltimore, MD"},
+ 10:{name:"Thames Street Oyster House",ll:[39.2818,-76.5920],d:"thu",addr:"1728 Thames St, Baltimore, MD"}
+};
+const TUE=[[39.891,-74.922],[39.938,-74.94],[40.13,-74.70],[40.33,-74.50],[40.47,-74.40],[40.58,-74.26],[40.66,-74.18],[40.7505,-74.1627],[40.80,-74.05],[40.8517,-73.9527],[40.842,-73.89],[40.88,-73.82],[40.95,-73.73],[41.02,-73.62],[41.06,-73.52],[41.10,-73.42],[41.14,-73.29],[41.18,-73.17],[41.22,-73.07],[41.27,-72.98],[41.3083,-72.9345]];
+const THU=[[41.3083,-72.9345],[41.27,-72.98],[41.22,-73.07],[41.18,-73.17],[41.14,-73.29],[41.10,-73.42],[41.06,-73.52],[41.02,-73.62],[40.95,-73.73],[40.88,-73.82],[40.842,-73.89],[40.8546,-73.8882],[40.842,-73.89],[40.8517,-73.9527],[40.80,-74.05],[40.66,-74.18],[40.58,-74.26],[40.47,-74.40],[40.33,-74.50],[40.13,-74.72],[40.12,-74.84],[40.08,-74.95],[40.00,-75.07],[39.95,-75.135],[39.9213,-75.1456],[39.875,-75.24],[39.84,-75.37],[39.74,-75.55],[39.66,-75.73],[39.62,-75.86],[39.55,-76.10],[39.49,-76.20],[39.43,-76.36],[39.38,-76.46],[39.31,-76.56],[39.2918,-76.6213],[39.2900,-76.6034],[39.2818,-76.5920],[39.25,-76.65],[39.15,-76.75],[39.03,-76.86],[38.93,-76.94],[38.875,-77.03],[38.8473,-77.0738]];
+const gmap=p=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+", "+p.addr);
+const DAYS=[
+ {id:"tue",title:"Tuesday",date:"Dec 8 · drive north + New Haven",items:[
+  {t:"9:00",fixed:1,n:"Leave Marlton",drive:"About 1 hr 20 min, 80 mi, via the NJ Turnpike to Exit 15W"},
+  {t:"10:20",s:1,dish:"Breakfast plate. Portions are famously huge, and the in-house bakery case is the other draw: take a slice to go.",meta:"Open daily from 8 am. ~40 min stop.",drive:"About 1 hr 40 min, 85 mi, via the GWB and I-95"},
+  {t:"12:40",fixed:1,n:"Arrive at The Study"},
+  {t:"1:00",fixed:1,n:"Meetings until 4:00"},
+  {t:"4:15",s:2,dish:"Tomato pie, the classic. A small is easy for one person; add mozzarella if you want cheese.",meta:"5 min drive or 25 min walk. Open Tue from about 11 am. Back by 5:30."},
+  {t:"6:30",fixed:1,n:"Hosted dinner"}]},
+ {id:"wed",title:"Wednesday",date:"Dec 9 · New Haven",items:[
+  {t:"8:00",fixed:1,n:"Breakfast at The Study"},
+  {t:"9:00",fixed:1,n:"Giving-back activity until 11:45"},
+  {t:"11:50",s:3,dish:"Cheeseburger on toast with tomato and onion, cooked in the 1898 vertical broilers. No ketchup, by house rule.",meta:"8 min walk. Open Tue to Thu 11 am to 3:45 pm. A single burger leaves room for lunch."},
+  {t:"12:30",fixed:1,n:"Hosted lunch, then meeting 1:30 to 4:00"},
+  {t:"4:10",s:4,dish:"A scoop or a milkshake made with the farm's own dairy.",meta:"3 min walk. Open until 9 pm."},
+  {t:"6:00",fixed:1,n:"Holiday dinner and party"},
+  {t:"~11:00",s:5,dish:"Falafel sandwich, or the shawarma plate. A New Haven late-night staple since 1977.",meta:"2 min walk. Closes at midnight Sun to Thu, so go before then."}]},
+ {id:"thu",title:"Thursday",date:"Dec 10 · drive south",items:[
+  {t:"8:15",fixed:1,n:"Leave The Study",drive:"About 1 hr 25 min, 70 mi, I-95 to the Cross Bronx, exit at Arthur Ave"},
+  {t:"9:40",s:6,dish:"Eggplant or chicken parm hero. Eat half and wrap the rest for later.",meta:"Inside the Arthur Avenue Retail Market. Opens 7:30 am.",drive:"About 2 hr 15 min, 105 mi, via the GWB, NJ Turnpike and I-95 through Philly"},
+  {t:"12:30",s:7,dish:"Roast pork with sharp provolone and spinach, or the cheesesteak many locals rank first in the city.",meta:"I-95 exit 20, 3 min off the highway. Open Tue to Sat.",drive:"About 1 hr 45 min, 100 mi, I-95 south"},
+  {t:"2:55",s:8,dish:"Jumbo lump crab cake, as a platter or on saltines. The reason people drive to Lexington Market.",meta:"Closes 5 pm on Thursday, so this is the stop to protect.",drive:"5 min drive"},
+  {t:"3:45",s:9,dish:"Corned beef on rye, or the Cloak and Dagger (corned beef, coleslaw, Russian). Get it to go.",meta:"On Baltimore's Corned Beef Row since 1915.",drive:"5 min drive to Fells Point"},
+  {t:"4:30",s:10,dish:"Lobster roll on a buttered bun, plus a few raw oysters. Your early dinner.",meta:"Opens 4:30 pm on Thursday; there's no lunch service that day.",drive:"About 1 hr 15 min, 45 mi, at rush hour via the BW Parkway"},
+  {t:"6:45",fixed:1,n:"Arrive at Avalon, Arlington"}]}
+];
+const C={tue:"var(--tue)",wed:"var(--wed)",thu:"var(--thu)"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("days").innerHTML=DAYS.map(d=>`<section class="day" style="--c:${C[d.id]}"><h2>${d.title}<span class="date">${d.date}</span></h2>${d.items.map(it=>{
+ const p=it.s?P[it.s]:null;
+ const head=p?`<div class="n"><span class="shield">${it.s}</span>${esc(p.name)}</div><p>${esc(it.dish)}</p><p class="meta">${esc(it.meta)}</p><p class="meta">${esc(p.addr)} · <a href="${gmap(p)}" target="_blank" rel="noopener">Directions</a></p>`:`<div class="n">${esc(it.n)}</div>`;
+ return `<div class="ev${p?"":" fixed"}" ${p?`id="stop-${it.s}"`:""}><div class="t">${it.t}</div><div>${head}</div>${it.drive?`<div class="drive">↓ ${esc(it.drive)}</div>`:""}</div>`}).join("")}</section>`).join("");
+
+const K=Math.cos(40*Math.PI/180);
+function fit(svg,box,pad){const W=svg.clientWidth,H=svg.clientHeight;const dx=(box.e-box.w)*K,dy=box.n-box.s;const sc=Math.min((W-2*pad)/dx,(H-2*pad)/dy);const ox=(W-dx*sc)/2,oy=(H-dy*sc)/2;return {W,H,pr:([la,lo])=>[ox+(lo-box.w)*K*sc,oy+(box.n-la)*sc]}}
+const line=(pts,pr)=>pts.map((q,i)=>{const[x,y]=pr(q);return(i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join("");
+function go(n){const el=document.getElementById("stop-"+n);if(!el)return;document.querySelectorAll(".ev.hl").forEach(e=>e.classList.remove("hl"));el.classList.add("hl");el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})}
+function shield(x,y,n,col,lbl,side){const a=side==="l"?"end":"start",lx=side==="l"?x-18:x+18;return `<g class="pin" data-n="${n}" style="cursor:pointer"><path d="M${x-12} ${y-11} Q${x} ${y-15} ${x+12} ${y-11} L${x+12} ${y+1} Q${x+12} ${y+10} ${x} ${y+14} Q${x-12} ${y+10} ${x-12} ${y+1} Z" fill="${col}" stroke="var(--land)" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="700" class="w" fill="#fff">${n}</text>${lbl?`<text x="${lx}" y="${y+5}" text-anchor="${a}" font-size="14" font-weight="600" fill="var(--ink)">${esc(lbl)}</text>`:""}</g>`}
+const LAB={NJ:[39.55,-74.55],PA:[40.45,-76.35],NY:[41.3,-74.4],CT:[41.62,-72.9],DE:[39.05,-75.5],MD:[39.62,-77.0],VA:[38.95,-77.3]};
+const mapS=document.getElementById("map");
+function drawMap(){const f=fit(mapS,{w:-77.35,e:-72.55,s:38.72,n:41.5},10),pr=f.pr,narrow=f.W<560;
+ let h=`<rect width="${f.W}" height="${f.H}" fill="var(--water)"/>`;
+ h+=STATES.map(st=>`<path d="${st.rings.map(r=>r.map((q,i)=>{const[x,y]=pr([q[1],q[0]]);return(i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join("")+"Z").join("")}" fill="var(--land)" stroke="var(--line)" stroke-width="1"/>`).join("");
+ for(const[k,v]of Object.entries(LAB)){const[x,y]=pr(v);h+=`<text x="${x}" y="${y}" font-size="13" fill="var(--mut)" text-anchor="middle">${k}</text>`}
+ h+=`<path d="${line(TUE,pr)}" fill="none" stroke="var(--tue)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+ h+=`<path d="${line(THU,pr)}" fill="none" stroke="var(--thu)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+ const dot=(p,lbl,side)=>{const[x,y]=pr(p.ll);return `<circle cx="${x}" cy="${y}" r="6" fill="var(--ink)" stroke="var(--land)" stroke-width="2"/><text x="${side==="l"?x-11:x+11}" y="${y+5}" text-anchor="${side==="l"?"end":"start"}" font-size="14" font-weight="600" fill="var(--ink)">${esc(lbl)}</text>`};
+ h+=dot(P.start,narrow?"Marlton":"Start: Marlton","r");
+ h+=dot(P.end,narrow?"Arlington":"End: Avalon, Arlington","r");
+ const[nx,ny]=pr(P.study.ll);h+=`<g class="pin" data-n="3" style="cursor:pointer"><circle cx="${nx}" cy="${ny}" r="17" fill="var(--wed)" stroke="var(--land)" stroke-width="2"/><text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="13" font-weight="700" class="w" fill="#fff">2–5</text><text x="${nx-22}" y="${ny+28}" text-anchor="end" font-size="14" font-weight="600" fill="var(--ink)">New Haven</text></g>`;
+ const[bx,by]=pr(P[9].ll);h+=`<g class="pin" data-n="8" style="cursor:pointer"><circle cx="${bx}" cy="${by}" r="17" fill="var(--thu)" stroke="var(--land)" stroke-width="2"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="13" font-weight="700" class="w" fill="#fff">8–10</text><text x="${narrow?bx+22:bx-24}" y="${narrow?by+22:by+5}" text-anchor="${narrow?"start":"end"}" font-size="14" font-weight="600" fill="var(--ink)">Baltimore</text></g>`;
+ const[tx,ty]=pr(P[1].ll);h+=shield(tx,ty,1,"var(--tue)",narrow?"":"Tops Diner","l");
+ const[mx,my]=pr(P[6].ll);h+=shield(mx,my+4,6,"var(--thu)",narrow?"":"Mike's Deli","r");
+ const[jx,jy]=pr(P[7].ll);h+=shield(jx,jy,7,"var(--thu)",narrow?"":"John's Roast Pork","l");
+ mapS.innerHTML=h}
+function drawInset(svg,ids,box,col,base){const f=fit(svg,box,22),pr=f.pr;let h="";
+ if(base){const[sx,sy]=pr(P.study.ll);for(const i of ids){const[x,y]=pr(P[i].ll);h+=`<line x1="${sx}" y1="${sy}" x2="${x}" y2="${y}" stroke="var(--mut)" stroke-dasharray="4 4"/>`}
+  h+=`<rect x="${sx-7}" y="${sy-7}" width="14" height="14" fill="var(--ink)"/><text x="${sx}" y="${sy+24}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">The Study</text>`}
+ else h+=`<path d="${line(ids.map(i=>P[i].ll),pr)}" fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="6 5"/>`;
+ for(const i of ids){const[x,y]=pr(P[i].ll);const p=P[i];const lft=x>f.W*0.62;const c=p.d==="tue"?"var(--tue)":p.d==="wed"?"var(--wed)":"var(--thu)";
+  const nm=f.W<380?p.name.split(" ")[0]:p.name;
+  h+=shield(x,y,i,c,nm,lft?"l":"r")}
+ svg.innerHTML=h}
+const nhS=document.getElementById("nh"),baS=document.getElementById("bal");
+function drawAll(){drawMap();drawInset(nhS,[2,3,4,5],{w:-72.9375,e:-72.9135,s:41.3015,n:41.3112},"var(--wed)",true);drawInset(baS,[8,9,10],{w:-76.627,e:-76.586,s:39.278,n:39.2955},"var(--thu)",false)}
+const ro=new ResizeObserver(drawAll);[mapS,nhS,baS].forEach(s=>ro.observe(s));
+document.addEventListener("click",e=>{const g=e.target.closest(".pin");if(g)go(g.dataset.n)});
+}
+</script>
+</body>
+</html>
