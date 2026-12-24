@@ -296,7 +296,9 @@ svg.addEventListener('pointermove',e=>{const l=loc(e),o=ptr.get(e.pointerId);
   ptr.set(e.pointerId,l);
   if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(d/pinch,(a[0]+b[0])/2,(a[1]+b[1])/2);pinch=d;return}
   moved+=Math.hypot(l[0]-o[0],l[1]-o[1]);if(Z.k>1&&moved>5){$('tip').hidden=true;Z.x+=l[0]-o[0];Z.y+=l[1]-o[1];draw()}});
-const up=e=>{const was=ptr.delete(e.pointerId);if(was&&e.type==='pointerup'&&!ptr.size&&moved<8&&down!=null)choose(down);if(!ptr.size)down=null;pinch=0};
+const up=e=>{ptr.delete(e.pointerId);pinch=0};
+// act on click, not pointerup: on phones the card opens under the finger and would swallow the same tap
+svg.addEventListener('click',()=>{if(moved<8&&down!=null)choose(down);down=null});
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>$('tip').hidden=true);
 svg.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.01),...loc(e))}},{passive:false});
