@@ -12,6 +12,9 @@ A collection of small standalone projects, one per folder.
   The viewer's personal list is kept in localStorage. If the page is published as a Claude artifact
   with the `db` and `user` capabilities, the list syncs across devices too.
 
+- `index.html`: forwards the GitHub Pages base address to `nyc-restaurants/`. Pages deploys from the
+  root of the `claude/nyc-restaurants-interactive-oefdha` branch.
+
 ## Conventions
 
 TODO — capture project-specific conventions as they're established:
