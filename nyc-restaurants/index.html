@@ -41,7 +41,8 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 .leaflet-tooltip{background:var(--ink);color:var(--bg);border:0;font-size:14px;font-weight:600}.leaflet-tooltip::before{display:none}
 .leaflet-bar a{background:var(--bg);color:var(--ink);border-color:var(--line);width:44px!important;height:44px!important;line-height:44px!important}.leaflet-bar a:hover{background:var(--soft);color:var(--ink)}
 .leaflet-container .leaflet-control-attribution{background:var(--bg);color:var(--mute);font-size:11px}.leaflet-control-attribution a{color:inherit}
-@media(prefers-color-scheme:dark){.dim .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.7) brightness(.85)}}
+.leaflet-tile-pane{filter:grayscale(.65) brightness(1.04)}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.7) brightness(.85)}}
 #go{margin-top:10px}#go .mute{flex:1 1 220px}
 #card{border-top:6px solid var(--ink);padding-top:14px}
 #card h2{display:flex;gap:10px;align-items:center;margin:0}#card h2 .bul{width:36px;height:36px;font-size:20px}
@@ -281,12 +282,8 @@ map.attributionControl.setPrefix(false);
 map.on('click focus',()=>map.scrollWheelZoom.enable());$('map').addEventListener('mouseleave',()=>map.scrollWheelZoom.disable());
 // coastline and rivers sit under the street tiles, so there is still a map if the tiles can't load
 fetch('vendor/water.json').then(r=>r.json()).then(b=>{map.createPane('land').style.zIndex=150;L.polygon(b,{pane:'land',interactive:false,stroke:false,fillOpacity:1,className:'water'}).addTo(map)}).catch(()=>{});
-const dark=matchMedia('(prefers-color-scheme:dark)'),osm='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';let tiles;
-function base(){tiles?.remove();$('map').classList.remove('dim');let bad=0,ok=0;
-  const main=L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark.matches?'dark_all':'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`,{subdomains:'abcd',maxZoom:19,attribution:osm+' © <a href="https://carto.com/attributions">CARTO</a>'});
-  main.on('tileload',()=>ok++).on('tileerror',()=>{if(!ok&&++bad===3&&tiles===main){main.remove();$('map').classList.add('dim');tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:osm}).addTo(map)}});
-  tiles=main.addTo(map)}
-base();dark.addEventListener('change',base);
+// OpenStreetMap's own tiles need no key; CSS mutes them so the bullets stand out
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 
 const pins=P.map(p=>{const m=L.marker(p.ll,{icon:L.divIcon({className:'pin'+(p.ok?'':' no'),iconSize:[0,0],html:`<b style="background:var(--${p.g});border-color:var(--${p.g});color:${txt(p.g)}">${p.g}</b>`}),alt:`${p.n}, ${p.ok?'worth it':'not worth it'}`,riseOnHover:true,zIndexOffset:p.ok?500:0});
   m.on('add',()=>{const e=m.getElement();e.setAttribute('aria-label',m.options.alt);paint(p.i)});

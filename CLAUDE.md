@@ -11,7 +11,7 @@ A collection of small standalone projects, one per folder.
   table at the top of the script in `index.html`: x/y are pixels on the original 959px poster (scores
   are computed from them), and lat/lng/address come from Overture Maps (release 2026-12-16.0).
   `vendor/` holds Leaflet 1.9.4 and `water.json`, a fallback shown under the street tiles. Tiles load
-  from CARTO, falling back to OpenStreetMap. The viewer's personal list is kept in localStorage under
+  from OpenStreetMap (no key; CARTO's tiles now need one). The viewer's personal list is kept in localStorage under
   `nyc-marks`, keyed by place id, so don't rename the ids.
 - `index.html`: forwards the GitHub Pages base address to `nyc-restaurants/`. Pages deploys from the
   root of the `claude/nyc-restaurants-interactive-oefdha` branch.
