@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>NYC restaurants & bars</title>
-<meta name="claude:search" content="Interactive map of New York restaurants and bars plotted by hype against worth, recreated from a poster. Tap a colored subway-style bullet to see the verdict, scores, cuisine and neighborhood; search, filter, zoom, pick one at random, and keep a personal want-to-go and been list with star ratings. Black and white transit sign look. Also a restaurant quadrant chart, food guide or bucket list.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f4f4f4);--mute:light-dark(#5c5c5c,#ababab);--line:light-dark(#d9d9d9,#383838);--soft:light-dark(#f2f2f2,#1f1f1f);
 --I:#00933c;--A:#1a6fe0;--E:#b933ad;--M:#ff6319;--C:#ee352e;--S:#fccc0a;--G:#00add0;--B:#a8622a;--D:light-dark(#111,#f4f4f4);--Dt:light-dark(#fff,#111)}
@@ -22,18 +22,27 @@ button{cursor:pointer}button:hover{border-color:var(--ink)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:3px solid #1a6fe0;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#tools{padding-block:16px 12px;display:grid;gap:10px}
+#tools{padding-block:16px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 #q{flex:1 1 200px}#pick{background:var(--ink);color:var(--bg);font-weight:700}
 .bul{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:14px;line-height:1}
 #cu button{display:flex;gap:8px;align-items:center;padding:0 13px 0 9px;font-size:15px}
 #main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
 #plot{position:relative}
-#plot svg{display:block;width:100%;user-select:none;-webkit-user-select:none}
-#zoom{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}#zoom button{min-width:44px;font-weight:700}
-.dot{cursor:pointer;outline:none}.dot:focus-visible circle{stroke:#1a6fe0;stroke-width:4}
-.lab{font-size:13px;font-weight:600;pointer-events:none;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
-.ax{font-size:15px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:6px}
-#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:5px;font-size:14px;font-weight:600;white-space:nowrap;z-index:2}
+.water{fill:light-dark(#cfe0e8,#0d1a22)}
+#map{height:min(76vh,780px);min-height:420px;background:light-dark(#f1efe9,#23282b);z-index:0;font:inherit;--r:13px}
+.pin{width:0!important;height:0!important}
+.pin b{position:absolute;transform:translate(-50%,-50%);width:var(--r);height:var(--r);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--r)*.6);line-height:1;border:0 solid;box-shadow:0 0 0 1.5px var(--bg),0 1px 4px 1px #0006}
+.pin.no b{background:var(--bg)!important;color:var(--ink)!important;border-width:calc(var(--r)*.19)}
+.small .pin b{font-size:0}
+.pin.on b{width:calc(var(--r) + 12px);height:calc(var(--r) + 12px);outline:4px solid var(--ink);outline-offset:2px;font-size:15px}
+.pin:focus-visible{outline:none}.pin:focus-visible b{outline:4px solid #1a6fe0;outline-offset:2px}
+.pin b.want::after,.pin b.been::after{content:"";position:absolute;right:-4px;top:-4px;width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:var(--bg)}.pin b.been::after{background:var(--ink)}
+.pin span{position:absolute;white-space:nowrap;font-weight:700;font-size:13px;line-height:16px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg),0 0 2px var(--bg);pointer-events:none}
+.leaflet-tooltip{background:var(--ink);color:var(--bg);border:0;font-size:14px;font-weight:600}.leaflet-tooltip::before{display:none}
+.leaflet-bar a{background:var(--bg);color:var(--ink);border-color:var(--line);width:44px!important;height:44px!important;line-height:44px!important}.leaflet-bar a:hover{background:var(--soft);color:var(--ink)}
+.leaflet-container .leaflet-control-attribution{background:var(--bg);color:var(--mute);font-size:11px}.leaflet-control-attribution a{color:inherit}
+@media(prefers-color-scheme:dark){.dim .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.7) brightness(.85)}}
+#go{margin-top:10px}#go .mute{flex:1 1 220px}
 #card{border-top:6px solid var(--ink);padding-top:14px}
 #card h2{display:flex;gap:10px;align-items:center;margin:0}#card h2 .bul{width:36px;height:36px;font-size:20px}
 #card p{margin:6px 0}.mute{color:var(--mute)}
@@ -59,10 +68,10 @@ td .link{border:0;min-height:44px;line-height:1.25}td .link small{margin:0;displ
 @media(max-width:899px){#main{grid-template-columns:minmax(0,1fr)}
 #card{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);padding:14px 16px 20px;max-height:62vh;overflow:auto;box-shadow:0 -6px 30px #0005}
 #card:not(.open){display:none}#x{display:block;position:absolute;right:12px;top:10px}#card h2{padding-right:80px}}
-@media(max-width:600px){#cu{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px}#cu button{flex:none}
-#qu button{flex:1 1 40%}.cr{grid-template-columns:minmax(0,1fr) 96px}.cr i{grid-column:1/-1;grid-row:2;height:10px}table .v{display:none}}
+@media(max-width:600px){#cu,#qu{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px}#cu button,#qu button{flex:none}#map{height:64vh}
+.cr{grid-template-columns:minmax(0,1fr) 96px}.cr i{grid-column:1/-1;grid-row:2;height:10px}table .v{display:none}}
 </style></head><body>
-<header><div class="w"><h1>NYC Restaurants & Bars</h1><p>Every place on the poster, from lowkey to hyped and from “worth it” to “don’t waste your time.” Tap a bullet for the verdict.</p></div></header>
+<header><div class="w"><h1>NYC Restaurants & Bars</h1><p>Every place on the poster, on a real map. A solid bullet is worth it; a hollow ring means don’t waste your time. Tap one for the details.</p></div></header>
 <main class="w">
 <div id="tools">
 <div class="row"><input id="q" type="search" placeholder="Search name, dish or neighborhood" aria-label="Search">
@@ -72,186 +81,188 @@ td .link{border:0;min-height:44px;line-height:1.25}td .link small{margin:0;displ
 <div class="row" id="qu"></div><div class="row" id="cu"></div>
 <div class="row"><span id="count" aria-live="polite"></span><button id="reset" hidden>Clear filters</button></div>
 </div>
-<div id="main"><div id="plot"><svg id="svg" role="group" aria-label="Quadrant chart of restaurants, hype across and worth up"></svg><div id="tip" hidden></div><div id="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zr">Fit</button></div></div>
+<div id="main"><div id="plot"><div id="map" role="region" aria-label="Map of New York City restaurants and bars"></div>
+<div class="row" id="go"><button data-v="all">All results</button><button data-v="down">Downtown</button><button data-v="mid">Uptown</button><button data-v="bk">North Brooklyn</button><button id="me">Near me</button><span class="mute" id="msg" aria-live="polite"></span></div></div>
 <aside id="card" aria-live="polite"></aside></div>
-<section><h2>Which cuisines the poster rates highest</h2><p class="mute">Share of each group’s places above the “worth it” line. Tap a row to show only that group on the chart.</p><div id="rank"></div></section>
+<section><h2>Which cuisines the poster rates highest</h2><p class="mute">Share of each group’s places above the “worth it” line. Tap a row to show only that group on the map.</p><div id="rank"></div></section>
 <section><h2>The full list</h2><p class="mute">Follows the filters above. Tap a heading to sort.</p><table><thead><tr><th><button data-s="n">Place</button></th><th class="v">Verdict</th><th class="n"><button data-s="w">Worth</button></th><th class="n"><button data-s="h">Hype</button></th></tr></thead><tbody id="tb"></tbody></table><button id="more"></button></section>
-<footer>Worth and hype scores are measured from where each name sits on the poster: 5 is the dividing line, 10 is the end of the arrow. They are one person’s opinion, not Google or Yelp ratings; the link on each card opens those. Cuisines and neighborhoods aren’t on the poster and were added separately, so check details and opening status before you go. <span id="store">Your list is saved in this browser.</span></footer>
+<footer>Worth and hype scores are measured from where each name sits on the poster: 5 is the dividing line, 10 is the end of the arrow. They are one person’s opinion, not Google or Yelp ratings; the link on each card opens those. Cuisines and neighborhoods aren’t on the poster and were added separately. Locations come from Overture Maps, December 2026; places with several branches are pinned once. Check details and opening status before you go. Your list is saved in this browser only.</footer>
 </main>
+<script src="vendor/leaflet.js"></script>
 <script>
 {
-// name | x | y (label centre on the 959px poster) | group | what it is | neighborhood | borough (M B Q X S)
-const RAW=`The Four Horsemen|601|131|A|Natural wine bar and small plates|Williamsburg|B
-Torrisi|802|131|I|Italian-American|Nolita|M
-Taqueria Ramirez|541|149|M|Mexico City-style tacos|Greenpoint|B
-Bánh Anh Em|684|149|S|Vietnamese|East Village|M
-Keens|565|167|A|Steakhouse|Midtown|M
-Theodora|636|167|G|Mediterranean, seafood|Fort Greene|B
-Semma|790|180|S|South Indian|Greenwich Village|M
-Birria-Landia|565|186|M|Birria taco truck|Jackson Heights|Q
-Le Bernardin|766|198|E|French seafood|Midtown|M
-Le Veau d’Or|577|204|E|French bistro|Upper East Side|M
-L’Industrie|814|216|I|Pizza|Williamsburg|B
-Penny|510|223|A|Seafood counter|East Village|M
-Attaboy|589|222|D|Cocktail bar|Lower East Side|M
-Soothr|645|222|S|Thai noodles|East Village|M
-Dhamaka|601|240|S|Regional Indian|Lower East Side|M
-Russ & Daughters|766|238|B|Smoked fish and bagels|Lower East Side|M
-Miss Ada|517|258|G|Israeli|Fort Greene|B
-Shukette|611|258|G|Middle Eastern|Chelsea|M
-Taverna Kyclades|554|277|G|Greek seafood|Astoria|Q
-Sip & Guzzle|685|276|D|Cocktail bar|Greenwich Village|M
-L&B Spumoni Gardens|576|295|I|Sicilian pizza|Gravesend|B
-Rolo’s|506|313|A|Wood-fired American|Ridgewood|Q
-Thai Diner|707|301|S|Thai-American diner|Nolita|M
-Via Carota|849|301|I|Italian|West Village|M
-Minetta Tavern|697|319|A|Steaks and burgers|Greenwich Village|M
-Tatiana|826|325|A|Afro-Caribbean New York|Lincoln Square|M
-Superiority Burger|544|331|A|Vegetarian diner|East Village|M
-Una Pizza Napoletana|707|338|I|Neapolitan pizza|Lower East Side|M
-Gage & Tollner|532|349|A|Chophouse and oysters|Downtown Brooklyn|B
-Gramercy Tavern|663|356|A|Seasonal American|Flatiron|M
-Cote|739|356|C|Korean steakhouse|Flatiron|M
-Nami Nori|553|367|C|Japanese hand rolls|West Village|M
-Shu Jiao Fu Zhou|540|385|C|Fujianese noodles and dumplings|Chinatown|M
-Roberta’s|672|390|I|Pizza|Bushwick|B
-4 Charles Prime Rib|817|390|A|Prime rib and burgers|West Village|M
-Katz’s|905|385|B|Pastrami deli|Lower East Side|M
-San Sabino|589|404|I|Italian-American seafood|West Village|M
-Laser Wolf|731|408|G|Israeli grill|Williamsburg|B
-Lucali|873|408|I|Pizza|Carroll Gardens|B
-L’Artusi|636|422|I|Italian|West Village|M
-Radio Bakery|766|426|B|Bakery|Greenpoint|B
-Angel’s Share|530|439|D|Japanese cocktail bar|West Village|M
-Mama’s Too|624|440|I|Pizza|Upper West Side|M
-Claud|506|457|E|European wine bar|East Village|M
-Death & Co|660|458|D|Cocktail bar|East Village|M
-Corner Bistro|528|476|A|Burgers and beer|West Village|M
-La Cabra|624|477|B|Danish coffee and pastry|East Village|M
-Don Angie|754|476|I|Italian-American|West Village|M
-Red Hook Tavern|589|495|A|Burgers and steaks|Red Hook|B
-Lilia|778|494|I|Italian, pasta|Williamsburg|B
-Superbueno|648|513|D|Mexican-American cocktail bar|East Village|M
-Double Chicken Please|802|512|D|Cocktail bar|Lower East Side|M
-Absolute Bagels|541|529|B|Bagels|Upper West Side|M|The original closed in December 2024. A successor opened in the same space a year later and was renamed 2788 Bagels in 2026.
-L’Appartement 4F|683|531|B|French bakery|Brooklyn Heights|B
-Raoul’s|518|547|E|French bistro|SoHo|M
-The Dead Rabbit|652|554|D|Irish cocktail bar|Financial District|M
-Emilio’s Ballato|756|549|I|Italian-American|Nolita|M
-Golden Diner|750|567|A|Asian-American diner|Two Bridges|M
-Scarr’s|660|594|I|Pizza|Lower East Side|M
-Los Tacos No. 1|790|594|M|Tacos|Chelsea|M
-Librae Bakery|636|612|B|Middle Eastern-Danish bakery|East Village|M
-J.G. Melon|656|631|A|Burgers|Upper East Side|M
-Rubirosa|723|632|I|Thin-crust pizza and pasta|Nolita|M
-Peter Luger|861|637|A|Steakhouse|Williamsburg|B
-Ess-a-Bagel|695|661|B|Bagels|Midtown East|M
-Veselka|625|669|E|Ukrainian diner|East Village|M
-Tompkins Square Bagels|601|689|B|Bagels|East Village|M
-Bemelmans Bar|826|689|D|Piano and martini bar|Upper East Side|M
-Xi’an Famous Foods|648|707|C|Hand-pulled Xi’an noodles|Chinatown|M
-Apollo Bagels|842|707|B|Sourdough bagels|East Village|M
-Balthazar|762|718|E|French brasserie|SoHo|M
-Dante|695|726|D|Aperitivo and cocktails|Greenwich Village|M
-Levain Bakery|881|726|B|Cookies|Upper West Side|M
-Bar Pisellino|613|746|D|Italian aperitivo bar|West Village|M
-John’s of Bleecker Street|778|744|I|Coal-oven pizza|West Village|M
-Wah Fung No. 1|565|764|C|Cantonese roast meats|Chinatown|M
-PDT|719|762|D|Speakeasy|East Village|M
-The Corner Store|872|772|A|American|SoHo|M
-Bubby’s|589|785|A|Pancakes and comfort food|Tribeca|M
-Clinton St. Baking Company|707|789|A|Pancakes and brunch|Lower East Side|M
-Carbone|897|790|I|Italian-American|Greenwich Village|M
-Di Fara|612|812|I|Pizza|Midwood|B
-Dominique Ansel Bakery|814|808|B|French bakery, the Cronut|SoHo|M
-Joe’s Pizza|861|827|I|Slice shop|Greenwich Village|M
-7th Street Burger|565|835|A|Smash burgers|East Village|M
-Prince Street Pizza|866|845|I|Pepperoni squares|Nolita|M
-Jacob’s Pickles|553|856|A|Southern comfort food|Upper West Side|M
-Sadelle’s|754|867|B|Bagels and brunch|SoHo|M
-The Nines|542|875|D|Piano bar|NoHo|M
-The Smith|519|893|A|American brasserie|East Village|M
-Carnitas Ramirez|419|153|M|Carnitas tacos|East Village|M
-Sunny’s|199|162|D|Neighborhood bar, live music|Red Hook|B
-Tanoreen|296|175|G|Palestinian|Bay Ridge|B
-Khao Kang|190|180|S|Thai curries over rice|Elmhurst|Q
-Dar Lbahja|137|198|G|Moroccan|Astoria|Q
-Lakruwana|128|216|S|Sri Lankan|Stapleton|S
-Defonte’s|253|216|B|Italian-American sandwiches|Red Hook|B
-Astoria Seafood|339|218|G|Pick-your-fish Greek seafood|Long Island City|Q
-Çka Ka Qëllu|104|235|E|Albanian|Belmont|X
-Laghman Express|207|235|C|Uyghur hand-pulled noodles|Bensonhurst|B
-Los Burritos Juarez|210|253|M|Juárez-style burritos|Fort Greene|B
-Mắm|420|245|S|Northern Vietnamese|Lower East Side|M
-AbuQir Seafood|163|271|G|Egyptian seafood|Astoria|Q
-Spicy Village|278|271|C|Henanese noodles|Chinatown|M
-Quique Crudo|402|269|M|Mexican seafood|West Village|M
-Ajo y Orégano|119|289|M|Dominican|Parkchester|X
-The Long Island Bar|244|289|D|Cocktail bar|Cobble Hill|B
-Bar Goto|339|289|D|Japanese cocktail bar|Lower East Side|M
-Sofreh|395|287|G|Persian|Prospect Heights|B
-Dukagjini Burek|82|307|E|Balkan burek|Pelham Parkway|X
-White Bear|229|307|C|Chinese wontons|Flushing|Q
-Ernesto’s|317|310|E|Basque|Lower East Side|M
-Barney Greengrass|412|310|B|Smoked fish and deli|Upper West Side|M
-Louie & Ernie’s|142|326|I|Pizza|Schuylerville|X
-Elias Corner|234|326|G|Greek seafood|Astoria|Q
-Frankies 457 Spuntino|402|328|I|Italian|Carroll Gardens|B
-Jennifer’s Cafe|81|344|M|Mexican cafe|East Village|M|Several places share this name; the East Village one is the likeliest match.
-MáLà Project|428|347|C|Sichuan dry pot|East Village|M
-Nepali Bhanchha Ghar|146|362|S|Nepali momos|Jackson Heights|Q
-Da Toscano|270|371|I|Tuscan Italian|Greenwich Village|M
-Ho Foods|367|368|C|Taiwanese beef noodle soup|East Village|M
-B&H Dairy|288|389|B|Kosher dairy lunch counter|East Village|M
-Win Son|353|396|C|Taiwanese-American|Williamsburg|B
-Cho Dang Gol|429|386|C|Korean tofu|Koreatown|M
-Taiwanese Gourmet|190|409|C|Taiwanese|Elmhurst|Q
-Raku|322|416|C|Japanese udon|East Village|M
-K’Far|362|414|G|Israeli cafe|Williamsburg|B
-Son del North|429|404|M|Northern Mexican burritos|Lower East Side|M
-SriPraPhai|439|423|S|Thai|Woodside|Q
-Gulp|51|435|C|Taiwanese|Long Island City|Q
-Bar Bête|172|447|E|French bistro|Cobble Hill|B
-S&P Lunch|394|441|B|Luncheonette sandwiches|Flatiron|M
-Sailor|453|441|E|European bistro|Fort Greene|B
-Bo’s Bagels|269|455|B|Bagels|Harlem|M
-Denino’s|287|473|I|Pizza|Port Richmond|S
-Cervo’s|358|466|E|Spanish and Portuguese seafood|Lower East Side|M
-New Kim Tuong|97|499|C|Cantonese roast meats|Chinatown|M
-Taco Mix|278|491|M|Al pastor tacos|East Harlem|M
-F&F Pizzeria|252|510|I|Pizza|Carroll Gardens|B
-C&B|322|520|B|Breakfast sandwiches|East Village|M
-Los Mariscos|393|531|M|Mexican seafood tacos|Chelsea|M
-Bamonte’s|349|549|I|Red-sauce Italian|Williamsburg|B
-Ear Inn|384|567|D|Historic pub|Hudson Square|M
-Randazzo’s Clam Bar|225|594|I|Italian-American seafood|Sheepshead Bay|B
-Lonnies|226|612|A|American restaurant and bar|Boerum Hill|B
-Hi-Collar|286|612|C|Japanese cafe and sake bar|East Village|M
-Dear Irving|361|606|D|Cocktail bar|Gramercy|M
-The Odeon|437|604|A|American brasserie|Tribeca|M
-Shuka|314|631|G|Eastern Mediterranean|SoHo|M
-Super Burrito|411|624|M|Mission-style burritos|Williamsburg|B
-Kabab King|252|663|S|Pakistani kebabs|Jackson Heights|Q
-Mamoun’s|437|665|G|Falafel|Greenwich Village|M
-Old Town Bar|324|681|D|Historic pub|Flatiron|M
-Daily Provisions|422|683|B|All-day cafe, crullers|Flatiron|M
-Murray’s Bagels|411|701|B|Bagels|Greenwich Village|M
-Bar Moga|181|734|D|Japanese cocktail bar|Greenwich Village|M
-Fraunces Tavern|420|758|A|Historic tavern|Financial District|M
-Freemans|440|777|A|Rustic American|Lower East Side|M
-The Dutch|305|798|A|American, oysters|SoHo|M
-Pete’s Tavern|402|795|D|Historic tavern|Gramercy|M
-Nobody Told Me|84|823|D|Cocktail bar and kitchen|Upper West Side|M
-Tom’s Restaurant|376|819|A|Diner|Morningside Heights|M
-Walker’s|217|851|D|Neighborhood pub|Tribeca|M
-The Campbell|385|871|D|Cocktail bar in Grand Central|Midtown East|M`;
+// name | x | y (label centre on the 959px poster) | group | what it is | neighborhood | borough (M B Q X S) | lat | lng | address | note
+const RAW=`The Four Horsemen|601|131|A|Natural wine bar and small plates|Williamsburg|B|40.71301|-73.95733|295 Grand St
+Torrisi|802|131|I|Italian-American|Nolita|M|40.72425|-73.99542|275 Mulberry St
+Taqueria Ramirez|541|149|M|Mexico City-style tacos|Greenpoint|B|40.72786|-73.95710|94 Franklin St|Has other locations too; this is the one pinned.
+Bánh Anh Em|684|149|S|Vietnamese|East Village|M|40.73225|-73.98757|99 3rd Ave
+Keens|565|167|A|Steakhouse|Midtown|M|40.75084|-73.98641|72 W 36th St
+Theodora|636|167|G|Mediterranean, seafood|Fort Greene|B|40.68606|-73.97310|7 Greene Ave
+Semma|790|180|S|South Indian|Greenwich Village|M|40.73599|-74.00060|60 Greenwich Ave
+Birria-Landia|565|186|M|Birria taco truck|Jackson Heights|Q|40.74722|-73.88821|77-05 Roosevelt Ave|Has other locations too; this is the one pinned.
+Le Bernardin|766|198|E|French seafood|Midtown|M|40.76138|-73.98178|155 W 51st St
+Le Veau d’Or|577|204|E|French bistro|Upper East Side|M|40.76324|-73.96807|129 E 60th St
+L’Industrie|814|216|I|Pizza|Williamsburg|B|40.71158|-73.95786|254 S 2nd St|Has other locations too; this is the one pinned.
+Penny|510|223|A|Seafood counter|East Village|M|40.73085|-73.98978|90 E 10th St
+Attaboy|589|222|D|Cocktail bar|Lower East Side|M|40.71890|-73.99146|134 Eldridge St
+Soothr|645|222|S|Thai noodles|East Village|M|40.73233|-73.98734|204 E 13th St
+Dhamaka|601|240|S|Regional Indian|Lower East Side|M|40.71818|-73.98807|119 Delancey St
+Russ & Daughters|766|238|B|Smoked fish and bagels|Lower East Side|M|40.72265|-73.98829|179 E Houston St|Has other locations too; this is the one pinned.
+Miss Ada|517|258|G|Israeli|Fort Greene|B|40.68950|-73.97238|184 De Kalb Ave
+Shukette|611|258|G|Middle Eastern|Chelsea|M|40.74724|-74.00059|230 9th Ave
+Taverna Kyclades|554|277|G|Greek seafood|Astoria|Q|40.77439|-73.90793|36-01 Ditmars Blvd|Has other locations too; this is the one pinned.
+Sip & Guzzle|685|276|D|Cocktail bar|Greenwich Village|M|40.73147|-74.00250|29 Cornelia St
+L&B Spumoni Gardens|576|295|I|Sicilian pizza|Gravesend|B|40.59464|-73.98141|2725 86th St|Has other locations too; this is the one pinned.
+Rolo’s|506|313|A|Wood-fired American|Ridgewood|Q|40.70191|-73.90350|8-53 Onderdonk Ave
+Thai Diner|707|301|S|Thai-American diner|Nolita|M|40.72078|-73.99568|186 Mott St
+Via Carota|849|301|I|Italian|West Village|M|40.73318|-74.00365|51 Grove St
+Minetta Tavern|697|319|A|Steaks and burgers|Greenwich Village|M|40.73001|-74.00065|113 MacDougal St
+Tatiana|826|325|A|Afro-Caribbean New York|Lincoln Square|M|40.77277|-73.98333|10 Lincoln Center Plaza
+Superiority Burger|544|331|A|Vegetarian diner|East Village|M|40.72649|-73.98350|119 Avenue A
+Una Pizza Napoletana|707|338|I|Neapolitan pizza|Lower East Side|M|40.72173|-73.98858|175 Orchard St
+Gage & Tollner|532|349|A|Chophouse and oysters|Downtown Brooklyn|B|40.69146|-73.98776|372 Fulton St
+Gramercy Tavern|663|356|A|Seasonal American|Flatiron|M|40.73843|-73.98847|42 E 20th St
+Cote|739|356|C|Korean steakhouse|Flatiron|M|40.74131|-73.99125|16 W 22nd St
+Nami Nori|553|367|C|Japanese hand rolls|West Village|M|40.73022|-74.00322|33 Carmine St
+Shu Jiao Fu Zhou|540|385|C|Fujianese noodles and dumplings|Chinatown|M|40.71848|-73.99176|118 Eldridge St
+Roberta’s|672|390|I|Pizza|Bushwick|B|40.70504|-73.93356|261 Moore St
+4 Charles Prime Rib|817|390|A|Prime rib and burgers|West Village|M|40.73514|-74.00066|4 Charles St
+Katz’s|905|385|B|Pastrami deli|Lower East Side|M|40.72227|-73.98741|205 E Houston St
+San Sabino|589|404|I|Italian-American seafood|West Village|M|40.73803|-74.00216|113 Greenwich Ave
+Laser Wolf|731|408|G|Israeli grill|Williamsburg|B|40.72080|-73.95874|97 Wythe Ave
+Lucali|873|408|I|Pizza|Carroll Gardens|B|40.68183|-74.00037|575 Henry St
+L’Artusi|636|422|I|Italian|West Village|M|40.73382|-74.00515|228 W 10th St
+Radio Bakery|766|426|B|Bakery|Greenpoint|B|40.73235|-73.95506|135 India St|Has other locations too; this is the one pinned.
+Angel’s Share|530|439|D|Japanese cocktail bar|West Village|M|40.73294|-74.00425|45 Grove St
+Mama’s Too|624|440|I|Pizza|Upper West Side|M|40.80084|-73.96768|2750 Broadway|Has other locations too; this is the one pinned.
+Claud|506|457|E|European wine bar|East Village|M|40.73085|-73.98958|90 E 10th St
+Death & Co|660|458|D|Cocktail bar|East Village|M|40.72587|-73.98470|433 E 6th St
+Corner Bistro|528|476|A|Burgers and beer|West Village|M|40.73806|-74.00380|331 W 4th St|Has other locations too; this is the one pinned.
+La Cabra|624|477|B|Danish coffee and pastry|East Village|M|40.72948|-73.98690|152 2nd Ave|Has other locations too; this is the one pinned.
+Don Angie|754|476|I|Italian-American|West Village|M|40.73782|-74.00199|103 Greenwich Ave
+Red Hook Tavern|589|495|A|Burgers and steaks|Red Hook|B|40.67789|-74.01212|329 Van Brunt St
+Lilia|778|494|I|Italian, pasta|Williamsburg|B|40.71755|-73.95235|567 Union Ave
+Superbueno|648|513|D|Mexican-American cocktail bar|East Village|M|40.72344|-73.98857|13 1st Ave
+Double Chicken Please|802|512|D|Cocktail bar|Lower East Side|M|40.71957|-73.99042|115 Allen St
+Absolute Bagels|541|529|B|Bagels|Upper West Side|M|40.80252|-73.96749|2788 Broadway|The original closed in December 2024. A successor opened in the same space a year later and was renamed 2788 Bagels in 2026.
+L’Appartement 4F|683|531|B|French bakery|Brooklyn Heights|B|40.69520|-73.99477|115 Montague St
+Raoul’s|518|547|E|French bistro|SoHo|M|40.72625|-74.00207|180 Prince St
+The Dead Rabbit|652|554|D|Irish cocktail bar|Financial District|M|40.70326|-74.01101|30 Water St
+Emilio’s Ballato|756|549|I|Italian-American|Nolita|M|40.72458|-73.99451|55 E Houston St
+Golden Diner|750|567|A|Asian-American diner|Two Bridges|M|40.71242|-73.99408|123 Madison St
+Scarr’s|660|594|I|Pizza|Lower East Side|M|40.71563|-73.99166|35 Orchard St
+Los Tacos No. 1|790|594|M|Tacos|Chelsea|M|40.74220|-74.00596|75 9th Ave|Has other locations too; this is the one pinned.
+Librae Bakery|636|612|B|Middle Eastern-Danish bakery|East Village|M|40.72818|-73.99065|35 Cooper Sq
+J.G. Melon|656|631|A|Burgers|Upper East Side|M|40.77111|-73.95941|1291 3rd Ave
+Rubirosa|723|632|I|Thin-crust pizza and pasta|Nolita|M|40.72271|-73.99612|235 Mulberry St
+Peter Luger|861|637|A|Steakhouse|Williamsburg|B|40.70984|-73.96256|178 Broadway
+Ess-a-Bagel|695|661|B|Bagels|Midtown East|M|40.75622|-73.97030|831 3rd Ave|Has other locations too; this is the one pinned.
+Veselka|625|669|E|Ukrainian diner|East Village|M|40.72901|-73.98712|144 2nd Ave|Has other locations too; this is the one pinned.
+Tompkins Square Bagels|601|689|B|Bagels|East Village|M|40.72821|-73.98228|165 Avenue A|Has other locations too; this is the one pinned.
+Bemelmans Bar|826|689|D|Piano and martini bar|Upper East Side|M|40.77433|-73.96315|35 E 76th St
+Xi’an Famous Foods|648|707|C|Hand-pulled Xi’an noodles|Chinatown|M|40.71513|-73.99732|45 Bayard St|Has other locations too; this is the one pinned.
+Apollo Bagels|842|707|B|Sourdough bagels|East Village|M|40.72876|-73.98480|242 E 10th St|Has other locations too; this is the one pinned.
+Balthazar|762|718|E|French brasserie|SoHo|M|40.72262|-73.99826|80 Spring St
+Dante|695|726|D|Aperitivo and cocktails|Greenwich Village|M|40.72881|-74.00160|79 MacDougal St|Has other locations too; this is the one pinned.
+Levain Bakery|881|726|B|Cookies|Upper West Side|M|40.77994|-73.98030|167 W 74th St|Has other locations too; this is the one pinned.
+Bar Pisellino|613|746|D|Italian aperitivo bar|West Village|M|40.73303|-74.00342|52 Grove St
+John’s of Bleecker Street|778|744|I|Coal-oven pizza|West Village|M|40.73160|-74.00344|278 Bleecker St
+Wah Fung No. 1|565|764|C|Cantonese roast meats|Chinatown|M|40.71732|-73.99447|79 Chrystie St
+PDT|719|762|D|Speakeasy|East Village|M|40.72706|-73.98383|113 St Marks Pl
+The Corner Store|872|772|A|American|SoHo|M|40.72656|-73.99983|475 W Broadway
+Bubby’s|589|785|A|Pancakes and comfort food|Tribeca|M|40.71987|-74.00831|120 Hudson St
+Clinton St. Baking Company|707|789|A|Pancakes and brunch|Lower East Side|M|40.72123|-73.98391|4 Clinton St
+Carbone|897|790|I|Italian-American|Greenwich Village|M|40.72798|-74.00022|181 Thompson St
+Di Fara|612|812|I|Pizza|Midwood|B|40.62502|-73.96151|1424 Avenue J|Has other locations too; this is the one pinned.
+Dominique Ansel Bakery|814|808|B|French bakery, the Cronut|SoHo|M|40.72519|-74.00293|189 Spring St
+Joe’s Pizza|861|827|I|Slice shop|Greenwich Village|M|40.73058|-74.00214|7 Carmine St|Has other locations too; this is the one pinned.
+7th Street Burger|565|835|A|Smash burgers|East Village|M|40.72689|-73.98537|91 E 7th St|Has other locations too; this is the one pinned.
+Prince Street Pizza|866|845|I|Pepperoni squares|Nolita|M|40.72302|-73.99458|27 Prince St
+Jacob’s Pickles|553|856|A|Southern comfort food|Upper West Side|M|40.79115|-73.96904|680 Columbus Ave|Moved here from 509 Amsterdam Ave in 2025.
+Sadelle’s|754|867|B|Bagels and brunch|SoHo|M|40.72631|-74.00027|463 W Broadway
+The Nines|542|875|D|Piano bar|NoHo|M|40.72723|-73.99404|9 Great Jones St
+The Smith|519|893|A|American brasserie|East Village|M|40.73101|-73.98869|55 3rd Ave|Has other locations too; this is the one pinned.
+Carnitas Ramirez|419|153|M|Carnitas tacos|East Village|M|40.72247|-73.98281|210 E 3rd St
+Sunny’s|199|162|D|Neighborhood bar, live music|Red Hook|B|40.67571|-74.01691|253 Conover St
+Tanoreen|296|175|G|Palestinian|Bay Ridge|B|40.63076|-74.02786|7523 3rd Ave
+Khao Kang|190|180|S|Thai curries over rice|Elmhurst|Q|40.74341|-73.88812|76-20 Woodside Ave
+Dar Lbahja|137|198|G|Moroccan|Astoria|Q|40.76110|-73.90906|47-12 30th Ave
+Lakruwana|128|216|S|Sri Lankan|Stapleton|S|40.62570|-74.07528|668 Bay St
+Defonte’s|253|216|B|Italian-American sandwiches|Red Hook|B|40.67896|-74.00533|379 Columbia St
+Astoria Seafood|339|218|G|Pick-your-fish Greek seafood|Long Island City|Q|40.75400|-73.92986|37-10 33rd St
+Çka Ka Qëllu|104|235|E|Albanian|Belmont|X|40.85390|-73.88812|2321 Hughes Ave
+Laghman Express|207|235|C|Uyghur hand-pulled noodles|Bensonhurst|B|40.61810|-73.98390|6201 20th Ave|Has other locations too; this is the one pinned.
+Los Burritos Juarez|210|253|M|Juárez-style burritos|Fort Greene|B|40.69310|-73.97216|354 Myrtle Ave
+Mắm|420|245|S|Northern Vietnamese|Lower East Side|M|40.71703|-73.99336|70 Forsyth St
+AbuQir Seafood|163|271|G|Egyptian seafood|Astoria|Q|40.76851|-73.91114|24-19 Steinway St
+Spicy Village|278|271|C|Henanese noodles|Chinatown|M|40.71695|-73.99314|68 Forsyth St
+Quique Crudo|402|269|M|Mexican seafood|West Village|M|40.72916|-74.00374|27 Bedford St
+Ajo y Orégano|119|289|M|Dominican|Parkchester|X|40.83955|-73.86370|1556 White Plains Rd|Has other locations too; this is the one pinned.
+The Long Island Bar|244|289|D|Cocktail bar|Cobble Hill|B|40.69068|-73.99634|110 Atlantic Ave
+Bar Goto|339|289|D|Japanese cocktail bar|Lower East Side|M|40.72275|-73.98991|245 Eldridge St
+Sofreh|395|287|G|Persian|Prospect Heights|B|40.67982|-73.97399|75 St Marks Ave
+Dukagjini Burek|82|307|E|Balkan burek|Pelham Parkway|X|40.85439|-73.86546|758 Lydig Ave
+White Bear|229|307|C|Chinese wontons|Flushing|Q|40.75877|-73.83170|135-02 Roosevelt Ave
+Ernesto’s|317|310|E|Basque|Lower East Side|M|40.71431|-73.98544|259 E Broadway
+Barney Greengrass|412|310|B|Smoked fish and deli|Upper West Side|M|40.78799|-73.97467|541 Amsterdam Ave
+Louie & Ernie’s|142|326|I|Pizza|Schuylerville|X|40.83823|-73.82877|1300 Crosby Ave
+Elias Corner|234|326|G|Greek seafood|Astoria|Q|40.77233|-73.91560|24-02 31st St
+Frankies 457 Spuntino|402|328|I|Italian|Carroll Gardens|B|40.67742|-73.99831|457 Court St
+Jennifer’s Cafe|81|344|M|Mexican cafe|East Village|M|40.72544|-73.98734|67 1st Ave|Several places share this name; the East Village one is the likeliest match.
+MáLà Project|428|347|C|Sichuan dry pot|East Village|M|40.72717|-73.98549|122 1st Ave|Has other locations too; this is the one pinned.
+Nepali Bhanchha Ghar|146|362|S|Nepali momos|Jackson Heights|Q|40.74707|-73.89088|74-15 Roosevelt Ave
+Da Toscano|270|371|I|Tuscan Italian|Greenwich Village|M|40.73045|-74.00130|24 Minetta Ln
+Ho Foods|367|368|C|Taiwanese beef noodle soup|East Village|M|40.72627|-73.98482|110 E 7th St
+B&H Dairy|288|389|B|Kosher dairy lunch counter|East Village|M|40.72845|-73.98795|127 2nd Ave
+Win Son|353|396|C|Taiwanese-American|Williamsburg|B|40.70747|-73.94337|159 Graham Ave
+Cho Dang Gol|429|386|C|Korean tofu|Koreatown|M|40.75016|-73.98633|55 W 35th St
+Taiwanese Gourmet|190|409|C|Taiwanese|Elmhurst|Q|40.73981|-73.87874|84-02 Broadway
+Raku|322|416|C|Japanese udon|East Village|M|40.72655|-73.98663|342 E 6th St|Has other locations too; this is the one pinned.
+K’Far|362|414|G|Israeli cafe|Williamsburg|B|40.72071|-73.95879|97 Wythe Ave
+Son del North|429|404|M|Northern Mexican burritos|Lower East Side|M|40.72174|-73.98838|177 Orchard St|Has other locations too; this is the one pinned.
+SriPraPhai|439|423|S|Thai|Woodside|Q|40.74648|-73.89921|64-13 39th Ave
+Gulp|51|435|C|Taiwanese|Long Island City|Q|40.74899|-73.94066|42-45 27th St|Has other locations too; this is the one pinned.
+Bar Bête|172|447|E|French bistro|Cobble Hill|B|40.68294|-73.99288|263 Smith St
+S&P Lunch|394|441|B|Luncheonette sandwiches|Flatiron|M|40.74112|-73.99017|174 5th Ave
+Sailor|453|441|E|European bistro|Fort Greene|B|40.68938|-73.97032|228 Dekalb Ave
+Bo’s Bagels|269|455|B|Bagels|Harlem|M|40.80410|-73.95419|235 W 116th St|Has other locations too; this is the one pinned.
+Denino’s|287|473|I|Pizza|Port Richmond|S|40.63027|-74.14032|524 Port Richmond Ave
+Cervo’s|358|466|E|Spanish and Portuguese seafood|Lower East Side|M|40.71487|-73.99135|43 Canal St
+New Kim Tuong|97|499|C|Cantonese roast meats|Chinatown|M|40.71743|-73.99452|83 Chrystie St
+Taco Mix|278|491|M|Al pastor tacos|East Harlem|M|40.79725|-73.93864|234 E 116th St|Has other locations too; this is the one pinned.
+F&F Pizzeria|252|510|I|Pizza|Carroll Gardens|B|40.67734|-73.99808|459 Court St
+C&B|322|520|B|Breakfast sandwiches|East Village|M|40.72510|-73.98161|178 E 7th St
+Los Mariscos|393|531|M|Mexican seafood tacos|Chelsea|M|40.74214|-74.00583|409 W 15th St
+Bamonte’s|349|549|I|Red-sauce Italian|Williamsburg|B|40.71636|-73.95110|32 Withers St
+Ear Inn|384|567|D|Historic pub|Hudson Square|M|40.72597|-74.00949|326 Spring St
+Randazzo’s Clam Bar|225|594|I|Italian-American seafood|Sheepshead Bay|B|40.58391|-73.94762|2017 Emmons Ave
+Lonnies|226|612|A|American restaurant and bar|Boerum Hill|B|40.68644|-73.98524|112 Bond Street
+Hi-Collar|286|612|C|Japanese cafe and sake bar|East Village|M|40.72954|-73.98786|231 E 9th St
+Dear Irving|361|606|D|Cocktail bar|Gramercy|M|40.73622|-73.98745|55 Irving Place|Has other locations too; this is the one pinned.
+The Odeon|437|604|A|American brasserie|Tribeca|M|40.71701|-74.00792|145 W Broadway
+Shuka|314|631|G|Eastern Mediterranean|SoHo|M|40.72710|-74.00283|38 MacDougal St
+Super Burrito|411|624|M|Mission-style burritos|Williamsburg|B|40.71351|-73.96217|320 Bedford Ave|Has other locations too; this is the one pinned.
+Kabab King|252|663|S|Pakistani kebabs|Jackson Heights|Q|40.74731|-73.89231|73-01 37th Rd
+Mamoun’s|437|665|G|Falafel|Greenwich Village|M|40.73019|-74.00040|119 MacDougal St|Has other locations too; this is the one pinned.
+Old Town Bar|324|681|D|Historic pub|Flatiron|M|40.73754|-73.98920|45 E 18th St
+Daily Provisions|422|683|B|All-day cafe, crullers|Flatiron|M|40.73761|-73.98766|103 E 19th St|Has other locations too; this is the one pinned.
+Murray’s Bagels|411|701|B|Bagels|Greenwich Village|M|40.73642|-73.99737|500 6th Ave
+Bar Moga|181|734|D|Japanese cocktail bar|Greenwich Village|M|40.72781|-74.00108|128 W Houston St
+Fraunces Tavern|420|758|A|Historic tavern|Financial District|M|40.70345|-74.01137|54 Pearl St
+Freemans|440|777|A|Rustic American|Lower East Side|M|40.72170|-73.99240|End of Freeman Alley
+The Dutch|305|798|A|American, oysters|SoHo|M|40.72654|-74.00216|131 Sullivan St
+Pete’s Tavern|402|795|D|Historic tavern|Gramercy|M|40.73653|-73.98678|129 E 18th St
+Nobody Told Me|84|823|D|Cocktail bar and kitchen|Upper West Side|M|40.80085|-73.96529|951 Amsterdam Ave|Has other locations too; this is the one pinned.
+Tom’s Restaurant|376|819|A|Diner|Morningside Heights|M|40.80550|-73.96546|2880 Broadway
+Walker’s|217|851|D|Neighborhood pub|Tribeca|M|40.71967|-74.00702|16 N Moore St
+The Campbell|385|871|D|Cocktail bar in Grand Central|Midtown East|M|40.75260|-73.97782|15 Vanderbilt Ave`;
 const G={I:'Italian & pizza',A:'American & steakhouse',E:'French & European',M:'Mexican & Latin',C:'Chinese, Japanese, Korean & Central Asian',S:'South & Southeast Asian',G:'Greek, Middle Eastern & North African',B:'Bagels, bakery & deli',D:'Drinks & bars'};
 const BO={M:'Manhattan',B:'Brooklyn',Q:'Queens',X:'Bronx',S:'Staten Island'};
 const QN={gem:'Lowkey and worth it',hype:'Hyped and worth it',over:'Hyped, not worth it',skip:'Lowkey, not worth it'};
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').toLowerCase();
-const P=RAW.split('\n').map((l,i)=>{const [n,x,y,g,d,a,b,note]=l.split('|'),X=+x,Y=+y;
-  const p={i,n,X,Y,g,d,a,b:BO[b],note,w:5+5*(580-Y)/(Y<580?477:333),h:5+5*(X-480)/458};
+const P=RAW.split('\n').map((l,i)=>{const [n,x,y,g,d,a,b,lat,lng,ad,note]=l.split('|'),X=+x,Y=+y;
+  const p={i,n,X,Y,g,d,a,b:BO[b],ll:[+lat,+lng],ad,note,w:5+5*(580-Y)/(Y<580?477:333),h:5+5*(X-480)/458};
   p.id=fold(n).replace(/[^a-z0-9]+/g,'-');p.ok=p.w>5;p.q=p.ok?(p.h>5?'hype':'gem'):(p.h>5?'over':'skip');p.s=fold([n,d,a,p.b,G[g]].join(' '));return p});
 [...P].sort((a,b)=>b.w-a.w).forEach((p,i,a)=>p.r=i&&a[i-1].Y===p.Y?a[i-1].r:i+1);
 const txt=g=>g==='D'?'var(--Dt)':'SGM'.includes(g)?'#000':'#fff';
@@ -259,72 +270,88 @@ const bul=g=>`<span class="bul" style="background:var(--${g});color:${txt(g)}" a
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
 const F=Object.assign({q:'',bo:'',my:'',qu:'',cu:[]},load('nyc-filters',{}));
-let marks=load('nyc-marks',{}),sel=0,sort='w',dir=-1,all=false,vis=[],Z={k:1,x:0,y:0};
+let marks=load('nyc-marks',{}),sel=0,sort='w',dir=-1,all=false,vis=[];
 const mk=p=>marks[p.id]||{};
 const hit=p=>(!F.q||fold(F.q).split(/\s+/).every(t=>p.s.includes(t)))&&(!F.bo||p.b===F.bo)&&(!F.qu||p.q===F.qu)&&(!F.cu.length||F.cu.includes(p.g))&&(!F.my||(F.my==='new'?!mk(p).s:mk(p).s===F.my));
 
-/* chart */
-const svg=$('svg'),ctx=document.createElement('canvas').getContext('2d');let W=0,H=0;
-const at=p=>[((p.X-14)/932*W)*Z.k+Z.x,((p.Y-92)/832*H)*Z.k+Z.y];
-const clamp=()=>{Z.k=Math.min(8,Math.max(1,Z.k));Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y))};
-const zoom=(f,cx=W/2,cy=H/2)=>{const k=Z.k;Z.k=Math.min(8,Math.max(1,k*f));const r=Z.k/k;Z.x=cx-(cx-Z.x)*r;Z.y=cy-(cy-Z.y)*r;draw()};
-function draw(){
-  W=svg.clientWidth;if(!W)return;H=W<600?W*1.3:Math.min(W*.92,800);clamp();
-  svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.touchAction=Z.k>1?'none':'pan-y';
-  ctx.font='600 13px "Helvetica Neue",Helvetica,Arial,sans-serif';
-  const on=new Set(vis),R=Math.min(13,(W<600?5.5:8.5)*Math.sqrt(Z.k)),[cx,cy]=at({X:480,Y:580}),boxes=[],hitb=b=>boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
-  const lx=Math.min(W-44,Math.max(44,cx)),ly=Math.min(H-12,Math.max(18,cy-8));
-  const axis=[[lx,16,'middle','Worth it'],[lx,H-6,'middle','Don’t waste your time'],[4,ly,'start','Lowkey'],[W-4,ly,'end','Hyped']];
-  axis.forEach(([x,y,a,t])=>{const w=t.length*8.4,l=a==='middle'?x-w/2:a==='end'?x-w:x;boxes.push([l,y-14,l+w,y+4])});boxes.push([cx-2,0,cx+2,H],[0,cy-2,W,cy+2]);
-  const order=[...P].sort((a,b)=>(a.i===sel)-(b.i===sel)||on.has(a)-on.has(b));
-  let dots='',labs='';
-  for(const p of order){const [x,y]=at(p),o=on.has(p),s=p.i===sel,r=s?R*1.35:R,m=mk(p).s;
-    if(o&&x>-20&&x<W+20&&y>-20&&y<H+20){const b=s?r+5:R;boxes.push([x-b,y-b,x+b,y+b])};
-    dots+=`<g ${o?`class="dot" data-i="${p.i}" tabindex="0" role="button" aria-label="${esc(p.n)}, ${p.ok?'worth it':'not worth it'}"`:'opacity=".13"'} transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${o?`<circle r="${Math.max(r,W<600?11:12)}" fill="transparent"/>`:''}${s?`<circle r="${r+4}" fill="none" stroke="var(--ink)" stroke-width="3"/>`:''}<circle r="${r}" fill="var(--${p.g})" stroke="var(--bg)" stroke-width="1.5"/>${r>7&&o?`<text text-anchor="middle" dy=".36em" font-size="${(r*1.25).toFixed(1)}" font-weight="700" fill="${txt(p.g)}" pointer-events="none">${p.g}</text>`:''}${m&&o?`<circle cx="${r*.8}" cy="${-r*.8}" r="${r*.45}" fill="${m==='been'?'var(--ink)':'var(--bg)'}" stroke="var(--ink)" stroke-width="1.5"/>`:''}</g>`}
-  for(const p of order.filter(p=>on.has(p)).reverse()){const [x,y]=at(p);if(x<0||x>W||y<0||y>H)continue;
-    const w=ctx.measureText(p.n).width+2,d=p.i===sel?R*1.35+7:R+4;
-    for(const [l,t] of [[x+d,y-7],[x-d-w,y-7],[x-w/2,y+d-1],[x-w/2,y-d-13]]){const b=[l,t,l+w,t+14];
-      if(l<2||l+w>W-2||t<2||t>H-16||hitb(b))continue;boxes.push(b);labs+=`<text class="lab" x="${l.toFixed(1)}" y="${(t+11.5).toFixed(1)}">${esc(p.n)}</text>`;break}}
-  svg.innerHTML=`<path d="M${cx} 22V${H-22}M4 ${cy}H${W-4}" stroke="var(--ink)" stroke-width="2"/>${dots}${labs}${axis.map(([x,y,a,t])=>`<text class="ax" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`).join('')}`;
-}
-const near=([x,y])=>{let b=null,m=22;for(const p of vis){const q=at(p),d=Math.hypot(q[0]-x,q[1]-y);if(d<m){m=d;b=p.i}}return b};
-const ptr=new Map();let moved=0,down=null,pinch=0;
-const loc=e=>{const r=svg.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-svg.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,loc(e));if(ptr.size===1){moved=0;down=near(loc(e))}else moved=99;pinch=0});
-svg.addEventListener('pointermove',e=>{const l=loc(e),o=ptr.get(e.pointerId);
-  if(!o){const d=e.target.closest('.dot')&&near(l)!=null;$('tip').hidden=!d||e.pointerType==='touch';if(d){const p=P[near(l)],[x,y]=at(p);$('tip').textContent=`${p.n} · ${p.d}`;const w=$('tip').offsetWidth;$('tip').style.left=Math.max(0,Math.min(W-w,x-w/2))+'px';$('tip').style.top=(y<50?y+18:y-48)+'px'}return}
-  ptr.set(e.pointerId,l);
-  if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(d/pinch,(a[0]+b[0])/2,(a[1]+b[1])/2);pinch=d;return}
-  moved+=Math.hypot(l[0]-o[0],l[1]-o[1]);if(Z.k>1&&moved>5){$('tip').hidden=true;Z.x+=l[0]-o[0];Z.y+=l[1]-o[1];draw()}});
-const up=e=>{ptr.delete(e.pointerId);pinch=0};
-// act on click, not pointerup: on phones the card opens under the finger and would swallow the same tap
-svg.addEventListener('click',()=>{if(moved<8&&down!=null)choose(down);down=null});
-addEventListener('pointerup',up);addEventListener('pointercancel',up);
-svg.addEventListener('pointerleave',()=>$('tip').hidden=true);
-svg.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.01),...loc(e))}},{passive:false});
-svg.addEventListener('keydown',e=>{const d=e.target.closest('.dot');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const i=d.dataset.i;choose(+i);svg.querySelector(`[data-i="${i}"]`)?.focus()}});
-$('zi').onclick=()=>zoom(1.6);$('zo').onclick=()=>zoom(1/1.6);$('zr').onclick=()=>{Z={k:1,x:0,y:0};draw()};
+/* map */
+let shown=false;
+const map=L.map('map',{zoomSnap:.5,minZoom:9,maxZoom:19,maxBounds:[[40.2,-74.8],[41.2,-73.2]],scrollWheelZoom:false}).setView([40.73,-73.96],11);
+map.attributionControl.setPrefix(false);
+map.on('click focus',()=>map.scrollWheelZoom.enable());$('map').addEventListener('mouseleave',()=>map.scrollWheelZoom.disable());
+// coastline and rivers sit under the street tiles, so there is still a map if the tiles can't load
+fetch('vendor/water.json').then(r=>r.json()).then(b=>{map.createPane('land').style.zIndex=150;L.polygon(b,{pane:'land',interactive:false,stroke:false,fillOpacity:1,className:'water'}).addTo(map)}).catch(()=>{});
+const dark=matchMedia('(prefers-color-scheme:dark)'),osm='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';let tiles;
+function base(){tiles?.remove();$('map').classList.remove('dim');let bad=0,ok=0;
+  const main=L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark.matches?'dark_all':'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`,{subdomains:'abcd',maxZoom:19,attribution:osm+' © <a href="https://carto.com/attributions">CARTO</a>'});
+  main.on('tileload',()=>ok++).on('tileerror',()=>{if(!ok&&++bad===3&&tiles===main){main.remove();$('map').classList.add('dim');tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:osm}).addTo(map)}});
+  tiles=main.addTo(map)}
+base();dark.addEventListener('change',base);
+
+const pins=P.map(p=>{const m=L.marker(p.ll,{icon:L.divIcon({className:'pin'+(p.ok?'':' no'),iconSize:[0,0],html:`<b style="background:var(--${p.g});border-color:var(--${p.g});color:${txt(p.g)}">${p.g}</b>`}),alt:`${p.n}, ${p.ok?'worth it':'not worth it'}`,riseOnHover:true,zIndexOffset:p.ok?500:0});
+  m.on('add',()=>{const e=m.getElement();e.setAttribute('aria-label',m.options.alt);paint(p.i)});
+  m.on('click',e=>tap(e.originalEvent,p.i));
+  if(matchMedia('(hover:hover)').matches)m.bindTooltip(`${esc(p.n)} · ${p.ok?'Worth it':'Don’t waste your time'}`,{direction:'top',offset:[0,-10]});return m});
+function paint(i){const e=pins[i].getElement();if(!e)return;const on=shown&&i===sel;e.classList.toggle('on',on);pins[i].setZIndexOffset(on?5000:P[i].ok?500:0);e.querySelector('b').className=mk(P[i]).s||''}
+// a tap picks the nearest bullet; on a crowd that is too tight to tell apart it zooms in instead
+function tap(ev,i){if(i!=null&&(!ev||ev.type!=='click'||!ev.clientX))return choose(i);
+  const c=map.mouseEventToContainerPoint(ev),z=map.getZoom(),near=vis.map(p=>[p,map.latLngToContainerPoint(p.ll).distanceTo(c)]).filter(a=>a[1]<22).sort((a,b)=>a[1]-b[1]);
+  if(!near.length)return;const tight=near.filter(a=>map.latLngToContainerPoint(a[0].ll).distanceTo(map.latLngToContainerPoint(near[0][0].ll))<9);
+  if(tight.length>1&&z<17)return map.setView(near[0][0].ll,Math.min(18,z+2));
+  choose(near[0][0].i)}
+map.on('click',e=>tap(e.originalEvent));
+
+const ctx=document.createElement('canvas').getContext('2d');
+function labels(){const z=map.getZoom(),R=z<11.5?10:z<13?14:z<14.5?19:24,S=map.getSize(),box=[];$('map').style.setProperty('--r',R+'px');$('map').classList.toggle('small',R<16);
+  $('map').querySelectorAll('.pin span').forEach(e=>e.remove());ctx.font='700 13px "Helvetica Neue",Helvetica,Arial,sans-serif';
+  const seen=vis.map(p=>[p,map.latLngToContainerPoint(p.ll)]).filter(([,c])=>c.x>0&&c.y>0&&c.x<S.x&&c.y<S.y);
+  seen.forEach(([p,c])=>{const r=(shown&&p.i===sel?R+22:R)/2;box.push([c.x-r,c.y-r,c.x+r,c.y+r])});
+  seen.sort((a,b)=>(b[0].i===sel)-(a[0].i===sel)||b[0].w-a[0].w);
+  if(z<12.5&&seen.length>45)seen.length=0;
+  for(const [p,c] of seen){const w=ctx.measureText(p.n).width+3,d=(shown&&p.i===sel?R+22:R)/2+4;
+    for(const [l,t] of [[d,-8],[-d-w,-8],[-w/2,d-2],[-w/2,-d-14]]){const b=[c.x+l,c.y+t,c.x+l+w,c.y+t+16];
+      if(b[0]<2||b[2]>S.x-2||b[1]<2||b[3]>S.y-16||box.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+      box.push(b);const e=document.createElement('span');e.textContent=p.n;e.style.left=l+'px';e.style.top=t+'px';pins[p.i].getElement()?.append(e);break}}}
+map.on('zoomend moveend resize',labels);
+function draw(){const s=new Set(vis);P.forEach(p=>{const m=pins[p.i],on=s.has(p);if(on!==map.hasLayer(m))on?m.addTo(map):m.remove()});labels()}
+function view(v){if(v==='all'){if(vis.length)map.fitBounds(L.latLngBounds(vis.map(p=>p.ll)),{padding:[26,26],maxZoom:16,animate:false})}
+  else map.fitBounds({down:[[40.7125,-74.0085],[40.7425,-73.9795]],mid:[[40.7440,-74.0030],[40.8070,-73.9380]],bk:[[40.6950,-73.9750],[40.7360,-73.9300]]}[v],{animate:false})}
+let here=null;
+$('me').onclick=()=>{$('msg').textContent='Finding you…';if(!navigator.geolocation)return $('msg').textContent='This browser can’t share a location.';
+  navigator.geolocation.getCurrentPosition(g=>{const ll=L.latLng(g.coords.latitude,g.coords.longitude);here?.remove();here=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#1a6fe0',fillOpacity:1,interactive:false}).addTo(map);
+    const n=vis.map(p=>[p,map.distance(ll,p.ll)/1609.34]).sort((a,b)=>a[1]-b[1])[0];
+    if(!n)return $('msg').textContent='No places match your filters.';
+    if(n[1]>15)return $('msg').textContent='You look too far from the city to show on this map.';
+    $('msg').textContent=`Nearest: ${n[0].n}, ${n[1].toFixed(1)} mi`;map.setView(ll,15)},
+  ()=>$('msg').textContent='Couldn’t get your location. Check that this site is allowed to use it.',{timeout:10000,maximumAge:60000})};
 
 /* card */
-const link=p=>`<button class="link" data-go="${p.i}">${bul(p.g)}<span>${esc(p.n)}</span><small>${p.ok?'Worth it':'Not worth it'}, ${p.w.toFixed(1)}</small></button>`;
+const mi=(a,b)=>map.distance(a.ll,b.ll)/1609.34;
+const link=(p,d)=>`<button class="link" data-go="${p.i}">${bul(p.g)}<span>${esc(p.n)}</span><small>${p.ok?'Worth it':'Not worth it'}, ${typeof d==='string'?d:p.w.toFixed(1)}</small></button>`;
 function card(){const p=P[sel],m=mk(p),bar=(l,v)=>`<div class="bar"><span>${l}</span><i><b style="width:${v*10}%"></b></i><span>${v.toFixed(1)} / 10</span></div>`;
-  const near=P.filter(o=>o!==p&&o.a===p.a).sort((a,b)=>b.w-a.w).slice(0,4);
+  const near=P.filter(o=>o!==p).map(o=>[o,mi(p,o)]).sort((a,b)=>a[1]-b[1]).slice(0,5);
   const alt=p.ok?[]:P.filter(o=>o.g===p.g&&o.ok).sort((a,b)=>(b.b===p.b)-(a.b===p.b)||b.w-a.w).slice(0,3);
-  $('card').innerHTML=`<button id="x" data-x>Close</button><h2>${bul(p.g)}<span>${esc(p.n)}</span></h2><p>${esc(p.d)}<br><span class="mute">${esc(p.a)}, ${p.b}</span></p>
+  $('card').innerHTML=`<button id="x" data-x>Close</button><h2>${bul(p.g)}<span>${esc(p.n)}</span></h2><p>${esc(p.d)}<br><span class="mute">${esc(p.ad)}, ${esc(p.a)}, ${p.b}</span></p>
   <p class="v">${p.ok?'Worth it':'Don’t waste your time'}</p><p class="mute">${QN[p.q]}. Ranked ${p.r} of ${P.length} for worth.</p>${bar('Worth',p.w)}${bar('Hype',p.h)}${p.note?`<p>${esc(p.note)}</p>`:''}
-  <a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.n} ${p.a} ${p.b} New York`)}">Google rating, hours and directions</a>
+  <a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.n}, ${p.ad}, ${p.b==='Manhattan'?'New York':p.b}, NY`)}">Google rating, hours and directions</a>
   <div class="row"><button data-m="want" aria-pressed="${m.s==='want'}">Want to go</button><button data-m="been" aria-pressed="${m.s==='been'}">Been there</button></div>
   ${m.s==='been'?`<div class="row stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n=>`<button data-r="${n}" aria-label="${n} star${n>1?'s':''}" aria-pressed="false">${n<=(m.r||0)?'★':'☆'}</button>`).join('')}<span class="mute">${m.r?'Your rating':'Rate it'}</span></div>`:''}
-  ${alt.length?`<h3>Try instead</h3>${alt.map(link).join('')}`:''}${near.length?`<h3>Also in ${esc(p.a)}</h3>${near.map(link).join('')}`:''}`}
-function choose(i,open=true){sel=i;const p=P[i];if(Z.k>1){const [x,y]=at(p);if(x<20||x>W-20||y<20||y>H-20){Z.x+=W/2-x;Z.y+=H/2-y}}card();$('card').scrollTop=0;if(open)$('card').classList.add('open');draw()}
+  ${alt.length?`<h3>Try instead</h3>${alt.map(o=>link(o)).join('')}`:''}<h3>Closest on the map</h3>${near.map(([o,d])=>link(o,d<.1?Math.round(d*5280/10)*10+' ft':d.toFixed(1)+' mi')).join('')}`}
+function choose(i,move){const old=sel;sel=i;shown=true;card();$('card').scrollTop=0;$('card').classList.add('open');[old,i].forEach(paint);
+  const p=P[i];if(!vis.includes(p)){pins[i].addTo(map)}
+  if(move){$('map').scrollIntoView({block:'start'});map.setView(p.ll,Math.max(map.getZoom(),15),{animate:false})}
+  // phones: keep the bullet above the card that slides over the page
+  if(innerWidth<900){const y=$('map').getBoundingClientRect().top+map.latLngToContainerPoint(p.ll).y,top=innerHeight-$('card').offsetHeight;if(y>top-30||y<30)map.panBy([0,y-top/2],{animate:!move})}
+  labels()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.go)choose(+d.go);
+  if(d.go)choose(+d.go,true);
+  else if(d.v)view(d.v);
   else if('x' in d)$('card').classList.remove('open');
   else if(d.m||d.r){const p=P[sel],m={...mk(p)};if(d.m){if(m.s===d.m)delete m.s,delete m.r;else{m.s=d.m;if(d.m==='want')delete m.r}}else m.r=m.r===+d.r?0:+d.r;
-    if(m.s)marks[p.id]=m;else delete marks[p.id];save('nyc-marks',marks);push(p.id);card();render()}
-  else if(d.q!=null){F.qu=d.q;render()}
-  else if(d.c){F.cu=F.cu.includes(d.c)?F.cu.filter(c=>c!==d.c):[...F.cu,d.c];render()}
-  else if(d.only){F.cu=F.cu.length===1&&F.cu[0]===d.only?[]:[d.only];render();$('tools').scrollIntoView()}
+    if(m.s)marks[p.id]=m;else delete marks[p.id];save('nyc-marks',marks);card();paint(sel);render()}
+  else if(d.q!=null){F.qu=d.q;refit()}
+  else if(d.c){F.cu=F.cu.includes(d.c)?F.cu.filter(c=>c!==d.c):[...F.cu,d.c];refit()}
+  else if(d.only){F.cu=F.cu.length===1&&F.cu[0]===d.only?[]:[d.only];refit();$('map').scrollIntoView()}
   else if(d.s){dir=sort===d.s?-dir:d.s==='n'?1:-1;sort=d.s;table()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('card').classList.remove('open')});
 
@@ -341,23 +368,12 @@ function render(){vis=P.filter(hit);save('nyc-filters',F);
   document.querySelectorAll('[data-q]').forEach(b=>b.ariaPressed=b.dataset.q===F.qu);document.querySelectorAll('[data-c]').forEach(b=>b.ariaPressed=F.cu.includes(b.dataset.c));
   const n=vis.filter(p=>p.ok).length;$('count').textContent=vis.length?`${vis.length} place${vis.length>1?'s':''}, ${n} worth it`:'No places match. Clear a filter to see more.';
   $('reset').hidden=!(F.q||F.bo||F.my||F.qu||F.cu.length);$('pick').disabled=!vis.length;draw();table()}
+const refit=()=>{render();if(vis.length)view('all')};
 const sync=()=>['q','bo','my'].forEach(k=>$(k).value=F[k]);
-['q','bo','my'].forEach(k=>$(k).addEventListener('input',()=>{F[k]=$(k).value;render()}));
-$('reset').onclick=()=>{Object.assign(F,{q:'',bo:'',my:'',qu:'',cu:[]});sync();render()};
-$('pick').onclick=()=>{const good=vis.filter(p=>p.ok&&p.i!==sel),pool=good.length?good:vis;choose(pool[Math.random()*pool.length|0].i)};
+['q','bo','my'].forEach(k=>$(k).addEventListener('input',()=>{F[k]=$(k).value;refit()}));
+$('reset').onclick=()=>{Object.assign(F,{q:'',bo:'',my:'',qu:'',cu:[]});sync();refit()};
+$('pick').onclick=()=>{const good=vis.filter(p=>p.ok&&p.i!==sel),pool=good.length?good:vis;choose(pool[Math.random()*pool.length|0].i,true)};
 
-/* personal list: browser first, then the viewer's private store so it follows them across devices */
-let col=null;const queue=new Set(load('nyc-queue',[])),busy=new Set();
-async function push(id){queue.add(id);save('nyc-queue',[...queue]);if(!col||busy.has(id))return;busy.add(id);
-  try{while(queue.has(id)){queue.delete(id);const m=marks[id];if(m)await col.doc(id).set({...m});else await col.doc(id).delete()}save('nyc-queue',[...queue])}
-  catch{queue.add(id);save('nyc-queue',[...queue]);$('store').textContent='Your latest change is saved in this browser only for now.'}finally{busy.delete(id)}}
-(async()=>{try{const u=await window.claude?.use('user'),db=await window.claude?.use('db');if(!u||!db)return;const id=await u.id();if(!id)return;
-  col=db.collection('data/users/'+id);
-  col.onSnapshot(s=>{if(s.metadata?.fromCache)return;const m={};s.docs.forEach(d=>m[d.id]=d.data());for(const k of [...queue,...busy])if(marks[k])m[k]=marks[k];else delete m[k];
-    marks=m;save('nyc-marks',marks);$('store').textContent='Your list is private to you and follows you to your other devices.';card();render()},()=>{});
-  [...queue].forEach(push)}catch{}})();
-
-sync();card();render();
-const ro=new ResizeObserver(draw);ro.observe($('plot'));
+sync();card();render();view('all');
 }
 </script></body></html>

@@ -6,12 +6,13 @@ This file gives AI assistants (and future contributors) guidance for working in 
 
 A collection of small standalone projects, one per folder.
 
-- `nyc-restaurants/index.html`: interactive version of the "NYC Restaurants & Bars" hype/worth poster.
-  One self-contained HTML file, with no build step or dependencies; open it in a browser. The places
-  are in the `RAW` table at the top of the script, with x/y in pixels on the original 959px poster.
-  The viewer's personal list is kept in localStorage. If the page is published as a Claude artifact
-  with the `db` and `user` capabilities, the list syncs across devices too.
-
+- `nyc-restaurants/`: the places from the "NYC Restaurants & Bars" hype/worth poster on a real map.
+  Static page with no build step; serve the folder over HTTP to run it. The places are in the `RAW`
+  table at the top of the script in `index.html`: x/y are pixels on the original 959px poster (scores
+  are computed from them), and lat/lng/address come from Overture Maps (release 2026-12-16.0).
+  `vendor/` holds Leaflet 1.9.4 and `water.json`, a fallback shown under the street tiles. Tiles load
+  from CARTO, falling back to OpenStreetMap. The viewer's personal list is kept in localStorage under
+  `nyc-marks`, keyed by place id, so don't rename the ids.
 - `index.html`: forwards the GitHub Pages base address to `nyc-restaurants/`. Pages deploys from the
   root of the `claude/nyc-restaurants-interactive-oefdha` branch.
 
