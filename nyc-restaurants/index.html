@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>NYC restaurants & bars</title>
+<meta name="claude:search" content="Interactive map of New York restaurants and bars plotted by hype against worth, recreated from a poster. Tap a colored subway-style bullet to see the verdict, scores, cuisine and neighborhood; search, filter, zoom, pick one at random, and keep a personal want-to-go and been list with star ratings. Black and white transit sign look. Also a restaurant quadrant chart, food guide or bucket list.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f4f4f4);--mute:light-dark(#5c5c5c,#ababab);--line:light-dark(#d9d9d9,#383838);--soft:light-dark(#f2f2f2,#1f1f1f);
+--I:#00933c;--A:#1a6fe0;--E:#b933ad;--M:#ff6319;--C:#ee352e;--S:#fccc0a;--G:#00add0;--B:#a8622a;--D:light-dark(#111,#f4f4f4);--Dt:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1272px;margin:auto;padding-inline:16px}
+header{background:#000;color:#fff;border-bottom:1px solid var(--line)}
+header .w{padding-block:12px 20px}
+header .w::before{content:"";display:block;height:3px;background:#fff;margin-bottom:14px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0;letter-spacing:-.02em}
+header p{margin:8px 0 0;color:#d0d0d0;max-width:68ch}
+h2{font-size:28px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:16px;margin:20px 0 6px}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 13px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid #1a6fe0;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tools{padding-block:16px 12px;display:grid;gap:10px}
+#q{flex:1 1 200px}#pick{background:var(--ink);color:var(--bg);font-weight:700}
+.bul{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:14px;line-height:1}
+#cu button{display:flex;gap:8px;align-items:center;padding:0 13px 0 9px;font-size:15px}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+#plot{position:relative}
+#plot svg{display:block;width:100%;user-select:none;-webkit-user-select:none}
+#zoom{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}#zoom button{min-width:44px;font-weight:700}
+.dot{cursor:pointer;outline:none}.dot:focus-visible circle{stroke:#1a6fe0;stroke-width:4}
+.lab{font-size:13px;font-weight:600;pointer-events:none;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.ax{font-size:15px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:6px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:5px;font-size:14px;font-weight:600;white-space:nowrap;z-index:2}
+#card{border-top:6px solid var(--ink);padding-top:14px}
+#card h2{display:flex;gap:10px;align-items:center;margin:0}#card h2 .bul{width:36px;height:36px;font-size:20px}
+#card p{margin:6px 0}.mute{color:var(--mute)}
+#card .v{font-size:23px;font-weight:700;line-height:1.15;margin:14px 0 2px}
+.bar{display:grid;grid-template-columns:52px 1fr 64px;gap:10px;align-items:center;margin-top:8px}
+.bar i{height:12px;background:var(--soft);position:relative;border-radius:2px}
+.bar i b{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:2px}
+.bar i::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mute)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#card .row{margin-top:12px}.stars{gap:0!important}.stars button{border:0;padding:0;width:40px;font-size:25px;background:none;color:var(--ink)}
+a{color:inherit;text-underline-offset:3px}a.go{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.link{display:flex;width:100%;gap:9px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:4px 0;text-align:left;background:none}
+.link small{margin-left:auto;font-size:14px;color:var(--mute);text-align:right}
+#x{display:none}
+section{border-top:3px solid var(--ink);margin-top:36px;padding-top:18px}
+.cr{display:grid;grid-template-columns:minmax(0,290px) 1fr 110px;gap:14px;align-items:center;width:100%;border:0;border-radius:0;padding:4px 0;text-align:left;background:none}
+.cr>span:first-child{display:flex;gap:9px;align-items:center;line-height:1.2}
+.cr i{display:block;height:18px;background:var(--soft)}.cr i b{display:block;height:100%;border-radius:0 4px 4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:4px 8px 4px 0;text-align:left;border-bottom:1px solid var(--line)}
+th button{border:0;padding:0;font-weight:700;background:none}td.n,th.n{text-align:right;width:76px;font-variant-numeric:tabular-nums}
+td .link{border:0;min-height:44px;line-height:1.25}td .link small{margin:0;display:block;text-align:left}
+#more{margin-top:14px}footer{color:var(--mute);font-size:15px;padding-block:28px 40px;max-width:75ch}
+@media(max-width:899px){#main{grid-template-columns:minmax(0,1fr)}
+#card{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);padding:14px 16px 20px;max-height:62vh;overflow:auto;box-shadow:0 -6px 30px #0005}
+#card:not(.open){display:none}#x{display:block;position:absolute;right:12px;top:10px}#card h2{padding-right:80px}}
+@media(max-width:600px){#cu{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px}#cu button{flex:none}
+#qu button{flex:1 1 40%}.cr{grid-template-columns:minmax(0,1fr) 96px}.cr i{grid-column:1/-1;grid-row:2;height:10px}table .v{display:none}}
+</style></head><body>
+<header><div class="w"><h1>NYC Restaurants & Bars</h1><p>Every place on the poster, from lowkey to hyped and from “worth it” to “don’t waste your time.” Tap a bullet for the verdict.</p></div></header>
+<main class="w">
+<div id="tools">
+<div class="row"><input id="q" type="search" placeholder="Search name, dish or neighborhood" aria-label="Search">
+<select id="bo" aria-label="Borough"><option value="">All boroughs</option><option>Manhattan</option><option>Brooklyn</option><option>Queens</option><option>Bronx</option><option>Staten Island</option></select>
+<select id="my" aria-label="My list"><option value="">Everyone’s places</option><option value="want">My want to go</option><option value="been">Places I’ve been</option><option value="new">Not on my list yet</option></select>
+<button id="pick">Pick one for me</button></div>
+<div class="row" id="qu"></div><div class="row" id="cu"></div>
+<div class="row"><span id="count" aria-live="polite"></span><button id="reset" hidden>Clear filters</button></div>
+</div>
+<div id="main"><div id="plot"><svg id="svg" role="group" aria-label="Quadrant chart of restaurants, hype across and worth up"></svg><div id="tip" hidden></div><div id="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zr">Fit</button></div></div>
+<aside id="card" aria-live="polite"></aside></div>
+<section><h2>Which cuisines the poster rates highest</h2><p class="mute">Share of each group’s places above the “worth it” line. Tap a row to show only that group on the chart.</p><div id="rank"></div></section>
+<section><h2>The full list</h2><p class="mute">Follows the filters above. Tap a heading to sort.</p><table><thead><tr><th><button data-s="n">Place</button></th><th class="v">Verdict</th><th class="n"><button data-s="w">Worth</button></th><th class="n"><button data-s="h">Hype</button></th></tr></thead><tbody id="tb"></tbody></table><button id="more"></button></section>
+<footer>Worth and hype scores are measured from where each name sits on the poster: 5 is the dividing line, 10 is the end of the arrow. They are one person’s opinion, not Google or Yelp ratings; the link on each card opens those. Cuisines and neighborhoods aren’t on the poster and were added separately, so check details and opening status before you go. <span id="store">Your list is saved in this browser.</span></footer>
+</main>
+<script>
+{
+// name | x | y (label centre on the 959px poster) | group | what it is | neighborhood | borough (M B Q X S)
+const RAW=`The Four Horsemen|601|131|A|Natural wine bar and small plates|Williamsburg|B
+Torrisi|802|131|I|Italian-American|Nolita|M
+Taqueria Ramirez|541|149|M|Mexico City-style tacos|Greenpoint|B
+Bánh Anh Em|684|149|S|Vietnamese|East Village|M
+Keens|565|167|A|Steakhouse|Midtown|M
+Theodora|636|167|G|Mediterranean, seafood|Fort Greene|B
+Semma|790|180|S|South Indian|Greenwich Village|M
+Birria-Landia|565|186|M|Birria taco truck|Jackson Heights|Q
+Le Bernardin|766|198|E|French seafood|Midtown|M
+Le Veau d’Or|577|204|E|French bistro|Upper East Side|M
+L’Industrie|814|216|I|Pizza|Williamsburg|B
+Penny|510|223|A|Seafood counter|East Village|M
+Attaboy|589|222|D|Cocktail bar|Lower East Side|M
+Soothr|645|222|S|Thai noodles|East Village|M
+Dhamaka|601|240|S|Regional Indian|Lower East Side|M
+Russ & Daughters|766|238|B|Smoked fish and bagels|Lower East Side|M
+Miss Ada|517|258|G|Israeli|Fort Greene|B
+Shukette|611|258|G|Middle Eastern|Chelsea|M
+Taverna Kyclades|554|277|G|Greek seafood|Astoria|Q
+Sip & Guzzle|685|276|D|Cocktail bar|Greenwich Village|M
+L&B Spumoni Gardens|576|295|I|Sicilian pizza|Gravesend|B
+Rolo’s|506|313|A|Wood-fired American|Ridgewood|Q
+Thai Diner|707|301|S|Thai-American diner|Nolita|M
+Via Carota|849|301|I|Italian|West Village|M
+Minetta Tavern|697|319|A|Steaks and burgers|Greenwich Village|M
+Tatiana|826|325|A|Afro-Caribbean New York|Lincoln Square|M
+Superiority Burger|544|331|A|Vegetarian diner|East Village|M
+Una Pizza Napoletana|707|338|I|Neapolitan pizza|Lower East Side|M
+Gage & Tollner|532|349|A|Chophouse and oysters|Downtown Brooklyn|B
+Gramercy Tavern|663|356|A|Seasonal American|Flatiron|M
+Cote|739|356|C|Korean steakhouse|Flatiron|M
+Nami Nori|553|367|C|Japanese hand rolls|West Village|M
+Shu Jiao Fu Zhou|540|385|C|Fujianese noodles and dumplings|Chinatown|M
+Roberta’s|672|390|I|Pizza|Bushwick|B
+4 Charles Prime Rib|817|390|A|Prime rib and burgers|West Village|M
+Katz’s|905|385|B|Pastrami deli|Lower East Side|M
+San Sabino|589|404|I|Italian-American seafood|West Village|M
+Laser Wolf|731|408|G|Israeli grill|Williamsburg|B
+Lucali|873|408|I|Pizza|Carroll Gardens|B
+L’Artusi|636|422|I|Italian|West Village|M
+Radio Bakery|766|426|B|Bakery|Greenpoint|B
+Angel’s Share|530|439|D|Japanese cocktail bar|West Village|M
+Mama’s Too|624|440|I|Pizza|Upper West Side|M
+Claud|506|457|E|European wine bar|East Village|M
+Death & Co|660|458|D|Cocktail bar|East Village|M
+Corner Bistro|528|476|A|Burgers and beer|West Village|M
+La Cabra|624|477|B|Danish coffee and pastry|East Village|M
+Don Angie|754|476|I|Italian-American|West Village|M
+Red Hook Tavern|589|495|A|Burgers and steaks|Red Hook|B
+Lilia|778|494|I|Italian, pasta|Williamsburg|B
+Superbueno|648|513|D|Mexican-American cocktail bar|East Village|M
+Double Chicken Please|802|512|D|Cocktail bar|Lower East Side|M
+Absolute Bagels|541|529|B|Bagels|Upper West Side|M|The original closed in December 2024. A successor opened in the same space a year later and was renamed 2788 Bagels in 2026.
+L’Appartement 4F|683|531|B|French bakery|Brooklyn Heights|B
+Raoul’s|518|547|E|French bistro|SoHo|M
+The Dead Rabbit|652|554|D|Irish cocktail bar|Financial District|M
+Emilio’s Ballato|756|549|I|Italian-American|Nolita|M
+Golden Diner|750|567|A|Asian-American diner|Two Bridges|M
+Scarr’s|660|594|I|Pizza|Lower East Side|M
+Los Tacos No. 1|790|594|M|Tacos|Chelsea|M
+Librae Bakery|636|612|B|Middle Eastern-Danish bakery|East Village|M
+J.G. Melon|656|631|A|Burgers|Upper East Side|M
+Rubirosa|723|632|I|Thin-crust pizza and pasta|Nolita|M
+Peter Luger|861|637|A|Steakhouse|Williamsburg|B
+Ess-a-Bagel|695|661|B|Bagels|Midtown East|M
+Veselka|625|669|E|Ukrainian diner|East Village|M
+Tompkins Square Bagels|601|689|B|Bagels|East Village|M
+Bemelmans Bar|826|689|D|Piano and martini bar|Upper East Side|M
+Xi’an Famous Foods|648|707|C|Hand-pulled Xi’an noodles|Chinatown|M
+Apollo Bagels|842|707|B|Sourdough bagels|East Village|M
+Balthazar|762|718|E|French brasserie|SoHo|M
+Dante|695|726|D|Aperitivo and cocktails|Greenwich Village|M
+Levain Bakery|881|726|B|Cookies|Upper West Side|M
+Bar Pisellino|613|746|D|Italian aperitivo bar|West Village|M
+John’s of Bleecker Street|778|744|I|Coal-oven pizza|West Village|M
+Wah Fung No. 1|565|764|C|Cantonese roast meats|Chinatown|M
+PDT|719|762|D|Speakeasy|East Village|M
+The Corner Store|872|772|A|American|SoHo|M
+Bubby’s|589|785|A|Pancakes and comfort food|Tribeca|M
+Clinton St. Baking Company|707|789|A|Pancakes and brunch|Lower East Side|M
+Carbone|897|790|I|Italian-American|Greenwich Village|M
+Di Fara|612|812|I|Pizza|Midwood|B
+Dominique Ansel Bakery|814|808|B|French bakery, the Cronut|SoHo|M
+Joe’s Pizza|861|827|I|Slice shop|Greenwich Village|M
+7th Street Burger|565|835|A|Smash burgers|East Village|M
+Prince Street Pizza|866|845|I|Pepperoni squares|Nolita|M
+Jacob’s Pickles|553|856|A|Southern comfort food|Upper West Side|M
+Sadelle’s|754|867|B|Bagels and brunch|SoHo|M
+The Nines|542|875|D|Piano bar|NoHo|M
+The Smith|519|893|A|American brasserie|East Village|M
+Carnitas Ramirez|419|153|M|Carnitas tacos|East Village|M
+Sunny’s|199|162|D|Neighborhood bar, live music|Red Hook|B
+Tanoreen|296|175|G|Palestinian|Bay Ridge|B
+Khao Kang|190|180|S|Thai curries over rice|Elmhurst|Q
+Dar Lbahja|137|198|G|Moroccan|Astoria|Q
+Lakruwana|128|216|S|Sri Lankan|Stapleton|S
+Defonte’s|253|216|B|Italian-American sandwiches|Red Hook|B
+Astoria Seafood|339|218|G|Pick-your-fish Greek seafood|Long Island City|Q
+Çka Ka Qëllu|104|235|E|Albanian|Belmont|X
+Laghman Express|207|235|C|Uyghur hand-pulled noodles|Bensonhurst|B
+Los Burritos Juarez|210|253|M|Juárez-style burritos|Fort Greene|B
+Mắm|420|245|S|Northern Vietnamese|Lower East Side|M
+AbuQir Seafood|163|271|G|Egyptian seafood|Astoria|Q
+Spicy Village|278|271|C|Henanese noodles|Chinatown|M
+Quique Crudo|402|269|M|Mexican seafood|West Village|M
+Ajo y Orégano|119|289|M|Dominican|Parkchester|X
+The Long Island Bar|244|289|D|Cocktail bar|Cobble Hill|B
+Bar Goto|339|289|D|Japanese cocktail bar|Lower East Side|M
+Sofreh|395|287|G|Persian|Prospect Heights|B
+Dukagjini Burek|82|307|E|Balkan burek|Pelham Parkway|X
+White Bear|229|307|C|Chinese wontons|Flushing|Q
+Ernesto’s|317|310|E|Basque|Lower East Side|M
+Barney Greengrass|412|310|B|Smoked fish and deli|Upper West Side|M
+Louie & Ernie’s|142|326|I|Pizza|Schuylerville|X
+Elias Corner|234|326|G|Greek seafood|Astoria|Q
+Frankies 457 Spuntino|402|328|I|Italian|Carroll Gardens|B
+Jennifer’s Cafe|81|344|M|Mexican cafe|East Village|M|Several places share this name; the East Village one is the likeliest match.
+MáLà Project|428|347|C|Sichuan dry pot|East Village|M
+Nepali Bhanchha Ghar|146|362|S|Nepali momos|Jackson Heights|Q
+Da Toscano|270|371|I|Tuscan Italian|Greenwich Village|M
+Ho Foods|367|368|C|Taiwanese beef noodle soup|East Village|M
+B&H Dairy|288|389|B|Kosher dairy lunch counter|East Village|M
+Win Son|353|396|C|Taiwanese-American|Williamsburg|B
+Cho Dang Gol|429|386|C|Korean tofu|Koreatown|M
+Taiwanese Gourmet|190|409|C|Taiwanese|Elmhurst|Q
+Raku|322|416|C|Japanese udon|East Village|M
+K’Far|362|414|G|Israeli cafe|Williamsburg|B
+Son del North|429|404|M|Northern Mexican burritos|Lower East Side|M
+SriPraPhai|439|423|S|Thai|Woodside|Q
+Gulp|51|435|C|Taiwanese|Long Island City|Q
+Bar Bête|172|447|E|French bistro|Cobble Hill|B
+S&P Lunch|394|441|B|Luncheonette sandwiches|Flatiron|M
+Sailor|453|441|E|European bistro|Fort Greene|B
+Bo’s Bagels|269|455|B|Bagels|Harlem|M
+Denino’s|287|473|I|Pizza|Port Richmond|S
+Cervo’s|358|466|E|Spanish and Portuguese seafood|Lower East Side|M
+New Kim Tuong|97|499|C|Cantonese roast meats|Chinatown|M
+Taco Mix|278|491|M|Al pastor tacos|East Harlem|M
+F&F Pizzeria|252|510|I|Pizza|Carroll Gardens|B
+C&B|322|520|B|Breakfast sandwiches|East Village|M
+Los Mariscos|393|531|M|Mexican seafood tacos|Chelsea|M
+Bamonte’s|349|549|I|Red-sauce Italian|Williamsburg|B
+Ear Inn|384|567|D|Historic pub|Hudson Square|M
+Randazzo’s Clam Bar|225|594|I|Italian-American seafood|Sheepshead Bay|B
+Lonnies|226|612|A|American restaurant and bar|Boerum Hill|B
+Hi-Collar|286|612|C|Japanese cafe and sake bar|East Village|M
+Dear Irving|361|606|D|Cocktail bar|Gramercy|M
+The Odeon|437|604|A|American brasserie|Tribeca|M
+Shuka|314|631|G|Eastern Mediterranean|SoHo|M
+Super Burrito|411|624|M|Mission-style burritos|Williamsburg|B
+Kabab King|252|663|S|Pakistani kebabs|Jackson Heights|Q
+Mamoun’s|437|665|G|Falafel|Greenwich Village|M
+Old Town Bar|324|681|D|Historic pub|Flatiron|M
+Daily Provisions|422|683|B|All-day cafe, crullers|Flatiron|M
+Murray’s Bagels|411|701|B|Bagels|Greenwich Village|M
+Bar Moga|181|734|D|Japanese cocktail bar|Greenwich Village|M
+Fraunces Tavern|420|758|A|Historic tavern|Financial District|M
+Freemans|440|777|A|Rustic American|Lower East Side|M
+The Dutch|305|798|A|American, oysters|SoHo|M
+Pete’s Tavern|402|795|D|Historic tavern|Gramercy|M
+Nobody Told Me|84|823|D|Cocktail bar and kitchen|Upper West Side|M
+Tom’s Restaurant|376|819|A|Diner|Morningside Heights|M
+Walker’s|217|851|D|Neighborhood pub|Tribeca|M
+The Campbell|385|871|D|Cocktail bar in Grand Central|Midtown East|M`;
+const G={I:'Italian & pizza',A:'American & steakhouse',E:'French & European',M:'Mexican & Latin',C:'Chinese, Japanese, Korean & Central Asian',S:'South & Southeast Asian',G:'Greek, Middle Eastern & North African',B:'Bagels, bakery & deli',D:'Drinks & bars'};
+const BO={M:'Manhattan',B:'Brooklyn',Q:'Queens',X:'Bronx',S:'Staten Island'};
+const QN={gem:'Lowkey and worth it',hype:'Hyped and worth it',over:'Hyped, not worth it',skip:'Lowkey, not worth it'};
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').toLowerCase();
+const P=RAW.split('\n').map((l,i)=>{const [n,x,y,g,d,a,b,note]=l.split('|'),X=+x,Y=+y;
+  const p={i,n,X,Y,g,d,a,b:BO[b],note,w:5+5*(580-Y)/(Y<580?477:333),h:5+5*(X-480)/458};
+  p.id=fold(n).replace(/[^a-z0-9]+/g,'-');p.ok=p.w>5;p.q=p.ok?(p.h>5?'hype':'gem'):(p.h>5?'over':'skip');p.s=fold([n,d,a,p.b,G[g]].join(' '));return p});
+[...P].sort((a,b)=>b.w-a.w).forEach((p,i,a)=>p.r=i&&a[i-1].Y===p.Y?a[i-1].r:i+1);
+const txt=g=>g==='D'?'var(--Dt)':'SGM'.includes(g)?'#000':'#fff';
+const bul=g=>`<span class="bul" style="background:var(--${g});color:${txt(g)}" aria-hidden="true">${g}</span>`;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+const F=Object.assign({q:'',bo:'',my:'',qu:'',cu:[]},load('nyc-filters',{}));
+let marks=load('nyc-marks',{}),sel=0,sort='w',dir=-1,all=false,vis=[],Z={k:1,x:0,y:0};
+const mk=p=>marks[p.id]||{};
+const hit=p=>(!F.q||fold(F.q).split(/\s+/).every(t=>p.s.includes(t)))&&(!F.bo||p.b===F.bo)&&(!F.qu||p.q===F.qu)&&(!F.cu.length||F.cu.includes(p.g))&&(!F.my||(F.my==='new'?!mk(p).s:mk(p).s===F.my));
+
+/* chart */
+const svg=$('svg'),ctx=document.createElement('canvas').getContext('2d');let W=0,H=0;
+const at=p=>[((p.X-14)/932*W)*Z.k+Z.x,((p.Y-92)/832*H)*Z.k+Z.y];
+const clamp=()=>{Z.k=Math.min(8,Math.max(1,Z.k));Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y))};
+const zoom=(f,cx=W/2,cy=H/2)=>{const k=Z.k;Z.k=Math.min(8,Math.max(1,k*f));const r=Z.k/k;Z.x=cx-(cx-Z.x)*r;Z.y=cy-(cy-Z.y)*r;draw()};
+function draw(){
+  W=svg.clientWidth;if(!W)return;H=W<600?W*1.3:Math.min(W*.92,800);clamp();
+  svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.touchAction=Z.k>1?'none':'pan-y';
+  ctx.font='600 13px "Helvetica Neue",Helvetica,Arial,sans-serif';
+  const on=new Set(vis),R=Math.min(13,(W<600?5.5:8.5)*Math.sqrt(Z.k)),[cx,cy]=at({X:480,Y:580}),boxes=[],hitb=b=>boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
+  const lx=Math.min(W-44,Math.max(44,cx)),ly=Math.min(H-12,Math.max(18,cy-8));
+  const axis=[[lx,16,'middle','Worth it'],[lx,H-6,'middle','Don’t waste your time'],[4,ly,'start','Lowkey'],[W-4,ly,'end','Hyped']];
+  axis.forEach(([x,y,a,t])=>{const w=t.length*8.4,l=a==='middle'?x-w/2:a==='end'?x-w:x;boxes.push([l,y-14,l+w,y+4])});boxes.push([cx-2,0,cx+2,H],[0,cy-2,W,cy+2]);
+  const order=[...P].sort((a,b)=>(a.i===sel)-(b.i===sel)||on.has(a)-on.has(b));
+  let dots='',labs='';
+  for(const p of order){const [x,y]=at(p),o=on.has(p),s=p.i===sel,r=s?R*1.35:R,m=mk(p).s;
+    if(o&&x>-20&&x<W+20&&y>-20&&y<H+20){const b=s?r+5:R;boxes.push([x-b,y-b,x+b,y+b])};
+    dots+=`<g ${o?`class="dot" data-i="${p.i}" tabindex="0" role="button" aria-label="${esc(p.n)}, ${p.ok?'worth it':'not worth it'}"`:'opacity=".13"'} transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${o?`<circle r="${Math.max(r,W<600?11:12)}" fill="transparent"/>`:''}${s?`<circle r="${r+4}" fill="none" stroke="var(--ink)" stroke-width="3"/>`:''}<circle r="${r}" fill="var(--${p.g})" stroke="var(--bg)" stroke-width="1.5"/>${r>7&&o?`<text text-anchor="middle" dy=".36em" font-size="${(r*1.25).toFixed(1)}" font-weight="700" fill="${txt(p.g)}" pointer-events="none">${p.g}</text>`:''}${m&&o?`<circle cx="${r*.8}" cy="${-r*.8}" r="${r*.45}" fill="${m==='been'?'var(--ink)':'var(--bg)'}" stroke="var(--ink)" stroke-width="1.5"/>`:''}</g>`}
+  for(const p of order.filter(p=>on.has(p)).reverse()){const [x,y]=at(p);if(x<0||x>W||y<0||y>H)continue;
+    const w=ctx.measureText(p.n).width+2,d=p.i===sel?R*1.35+7:R+4;
+    for(const [l,t] of [[x+d,y-7],[x-d-w,y-7],[x-w/2,y+d-1],[x-w/2,y-d-13]]){const b=[l,t,l+w,t+14];
+      if(l<2||l+w>W-2||t<2||t>H-16||hitb(b))continue;boxes.push(b);labs+=`<text class="lab" x="${l.toFixed(1)}" y="${(t+11.5).toFixed(1)}">${esc(p.n)}</text>`;break}}
+  svg.innerHTML=`<path d="M${cx} 22V${H-22}M4 ${cy}H${W-4}" stroke="var(--ink)" stroke-width="2"/>${dots}${labs}${axis.map(([x,y,a,t])=>`<text class="ax" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`).join('')}`;
+}
+const near=([x,y])=>{let b=null,m=22;for(const p of vis){const q=at(p),d=Math.hypot(q[0]-x,q[1]-y);if(d<m){m=d;b=p.i}}return b};
+const ptr=new Map();let moved=0,down=null,pinch=0;
+const loc=e=>{const r=svg.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+svg.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,loc(e));if(ptr.size===1){moved=0;down=near(loc(e))}else moved=99;pinch=0});
+svg.addEventListener('pointermove',e=>{const l=loc(e),o=ptr.get(e.pointerId);
+  if(!o){const d=e.target.closest('.dot')&&near(l)!=null;$('tip').hidden=!d||e.pointerType==='touch';if(d){const p=P[near(l)],[x,y]=at(p);$('tip').textContent=`${p.n} · ${p.d}`;const w=$('tip').offsetWidth;$('tip').style.left=Math.max(0,Math.min(W-w,x-w/2))+'px';$('tip').style.top=(y<50?y+18:y-48)+'px'}return}
+  ptr.set(e.pointerId,l);
+  if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(d/pinch,(a[0]+b[0])/2,(a[1]+b[1])/2);pinch=d;return}
+  moved+=Math.hypot(l[0]-o[0],l[1]-o[1]);if(Z.k>1&&moved>5){$('tip').hidden=true;Z.x+=l[0]-o[0];Z.y+=l[1]-o[1];draw()}});
+const up=e=>{const was=ptr.delete(e.pointerId);if(was&&e.type==='pointerup'&&!ptr.size&&moved<8&&down!=null)choose(down);if(!ptr.size)down=null;pinch=0};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+svg.addEventListener('pointerleave',()=>$('tip').hidden=true);
+svg.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.01),...loc(e))}},{passive:false});
+svg.addEventListener('keydown',e=>{const d=e.target.closest('.dot');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const i=d.dataset.i;choose(+i);svg.querySelector(`[data-i="${i}"]`)?.focus()}});
+$('zi').onclick=()=>zoom(1.6);$('zo').onclick=()=>zoom(1/1.6);$('zr').onclick=()=>{Z={k:1,x:0,y:0};draw()};
+
+/* card */
+const link=p=>`<button class="link" data-go="${p.i}">${bul(p.g)}<span>${esc(p.n)}</span><small>${p.ok?'Worth it':'Not worth it'}, ${p.w.toFixed(1)}</small></button>`;
+function card(){const p=P[sel],m=mk(p),bar=(l,v)=>`<div class="bar"><span>${l}</span><i><b style="width:${v*10}%"></b></i><span>${v.toFixed(1)} / 10</span></div>`;
+  const near=P.filter(o=>o!==p&&o.a===p.a).sort((a,b)=>b.w-a.w).slice(0,4);
+  const alt=p.ok?[]:P.filter(o=>o.g===p.g&&o.ok).sort((a,b)=>(b.b===p.b)-(a.b===p.b)||b.w-a.w).slice(0,3);
+  $('card').innerHTML=`<button id="x" data-x>Close</button><h2>${bul(p.g)}<span>${esc(p.n)}</span></h2><p>${esc(p.d)}<br><span class="mute">${esc(p.a)}, ${p.b}</span></p>
+  <p class="v">${p.ok?'Worth it':'Don’t waste your time'}</p><p class="mute">${QN[p.q]}. Ranked ${p.r} of ${P.length} for worth.</p>${bar('Worth',p.w)}${bar('Hype',p.h)}${p.note?`<p>${esc(p.note)}</p>`:''}
+  <a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.n} ${p.a} ${p.b} New York`)}">Google rating, hours and directions</a>
+  <div class="row"><button data-m="want" aria-pressed="${m.s==='want'}">Want to go</button><button data-m="been" aria-pressed="${m.s==='been'}">Been there</button></div>
+  ${m.s==='been'?`<div class="row stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n=>`<button data-r="${n}" aria-label="${n} star${n>1?'s':''}" aria-pressed="false">${n<=(m.r||0)?'★':'☆'}</button>`).join('')}<span class="mute">${m.r?'Your rating':'Rate it'}</span></div>`:''}
+  ${alt.length?`<h3>Try instead</h3>${alt.map(link).join('')}`:''}${near.length?`<h3>Also in ${esc(p.a)}</h3>${near.map(link).join('')}`:''}`}
+function choose(i,open=true){sel=i;const p=P[i];if(Z.k>1){const [x,y]=at(p);if(x<20||x>W-20||y<20||y>H-20){Z.x+=W/2-x;Z.y+=H/2-y}}card();$('card').scrollTop=0;if(open)$('card').classList.add('open');draw()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.go)choose(+d.go);
+  else if('x' in d)$('card').classList.remove('open');
+  else if(d.m||d.r){const p=P[sel],m={...mk(p)};if(d.m){if(m.s===d.m)delete m.s,delete m.r;else{m.s=d.m;if(d.m==='want')delete m.r}}else m.r=m.r===+d.r?0:+d.r;
+    if(m.s)marks[p.id]=m;else delete marks[p.id];save('nyc-marks',marks);push(p.id);card();render()}
+  else if(d.q!=null){F.qu=d.q;render()}
+  else if(d.c){F.cu=F.cu.includes(d.c)?F.cu.filter(c=>c!==d.c):[...F.cu,d.c];render()}
+  else if(d.only){F.cu=F.cu.length===1&&F.cu[0]===d.only?[]:[d.only];render();$('tools').scrollIntoView()}
+  else if(d.s){dir=sort===d.s?-dir:d.s==='n'?1:-1;sort=d.s;table()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('card').classList.remove('open')});
+
+/* filters, ranking, list */
+$('qu').innerHTML=[['','All'],...Object.entries(QN)].map(([k,v])=>`<button data-q="${k}">${v}</button>`).join('');
+$('cu').innerHTML=Object.entries(G).map(([k,v])=>`<button data-c="${k}">${bul(k)}${esc(v)}</button>`).join('');
+$('rank').innerHTML=Object.keys(G).map(g=>{const a=P.filter(p=>p.g===g),n=a.filter(p=>p.ok).length;return{g,n,t:a.length,s:n/a.length}}).sort((a,b)=>b.s-a.s).map(r=>`<button class="cr" data-only="${r.g}"><span>${bul(r.g)}${esc(G[r.g])}</span><i><b style="width:${r.s*100}%;background:var(--${r.g})"></b></i><span>${r.n} of ${r.t}</span></button>`).join('');
+function table(){const a=[...vis].sort((a,b)=>dir*(sort==='n'?a.n.localeCompare(b.n):a[sort]-b[sort])),s=all?a:a.slice(0,20);
+  $('tb').innerHTML=s.map(p=>`<tr><td><button class="link" data-go="${p.i}">${bul(p.g)}<span>${esc(p.n)}<small>${esc(p.d)}, ${esc(p.a)}</small></span></button></td><td class="v">${p.ok?'Worth it':'Don’t waste your time'}</td><td class="n">${p.w.toFixed(1)}</td><td class="n">${p.h.toFixed(1)}</td></tr>`).join('');
+  document.querySelectorAll('th button').forEach(b=>b.closest('th').ariaSort=b.dataset.s===sort?(dir>0?'ascending':'descending'):null);
+  $('more').hidden=a.length<=20;$('more').textContent=all?'Show fewer':`Show all ${a.length}`}
+$('more').onclick=()=>{all=!all;table()};
+function render(){vis=P.filter(hit);save('nyc-filters',F);
+  document.querySelectorAll('[data-q]').forEach(b=>b.ariaPressed=b.dataset.q===F.qu);document.querySelectorAll('[data-c]').forEach(b=>b.ariaPressed=F.cu.includes(b.dataset.c));
+  const n=vis.filter(p=>p.ok).length;$('count').textContent=vis.length?`${vis.length} place${vis.length>1?'s':''}, ${n} worth it`:'No places match. Clear a filter to see more.';
+  $('reset').hidden=!(F.q||F.bo||F.my||F.qu||F.cu.length);$('pick').disabled=!vis.length;draw();table()}
+const sync=()=>['q','bo','my'].forEach(k=>$(k).value=F[k]);
+['q','bo','my'].forEach(k=>$(k).addEventListener('input',()=>{F[k]=$(k).value;render()}));
+$('reset').onclick=()=>{Object.assign(F,{q:'',bo:'',my:'',qu:'',cu:[]});sync();render()};
+$('pick').onclick=()=>{const good=vis.filter(p=>p.ok&&p.i!==sel),pool=good.length?good:vis;choose(pool[Math.random()*pool.length|0].i)};
+
+/* personal list: browser first, then the viewer's private store so it follows them across devices */
+let col=null;const queue=new Set(load('nyc-queue',[])),busy=new Set();
+async function push(id){queue.add(id);save('nyc-queue',[...queue]);if(!col||busy.has(id))return;busy.add(id);
+  try{while(queue.has(id)){queue.delete(id);const m=marks[id];if(m)await col.doc(id).set({...m});else await col.doc(id).delete()}save('nyc-queue',[...queue])}
+  catch{queue.add(id);save('nyc-queue',[...queue]);$('store').textContent='Your latest change is saved in this browser only for now.'}finally{busy.delete(id)}}
+(async()=>{try{const u=await window.claude?.use('user'),db=await window.claude?.use('db');if(!u||!db)return;const id=await u.id();if(!id)return;
+  col=db.collection('data/users/'+id);
+  col.onSnapshot(s=>{if(s.metadata?.fromCache)return;const m={};s.docs.forEach(d=>m[d.id]=d.data());for(const k of [...queue,...busy])if(marks[k])m[k]=marks[k];else delete m[k];
+    marks=m;save('nyc-marks',marks);$('store').textContent='Your list is private to you and follows you to your other devices.';card();render()},()=>{});
+  [...queue].forEach(push)}catch{}})();
+
+sync();card();render();
+const ro=new ResizeObserver(draw);ro.observe($('plot'));
+}
+</script></body></html>
