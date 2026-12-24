@@ -9,8 +9,8 @@ A collection of small standalone projects, one per folder.
 - `nyc-restaurants/index.html`: interactive version of the "NYC Restaurants & Bars" hype/worth poster.
   One self-contained HTML file, with no build step or dependencies; open it in a browser. The places
   are in the `RAW` table at the top of the script, with x/y in pixels on the original 959px poster.
-  It is also published as a Claude artifact, where the `db` and `user` capabilities sync the
-  viewer's personal list. Without them it uses localStorage.
+  The viewer's personal list is kept in localStorage. If the page is published as a Claude artifact
+  with the `db` and `user` capabilities, the list syncs across devices too.
 
 ## Conventions
 
